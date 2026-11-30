@@ -1,0 +1,2119 @@
+import { DaxianMood, GiftType, PropId, SignMode, WindowScene } from '../types';
+
+export interface PuppetInteractionHit {
+  type: 'daxian_ear' | 'daxian_glasses' | 'daxian_hat' | 'daxian_face' | 'prop';
+  propId?: PropId;
+  x: number;
+  y: number;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  kind: 'heart' | 'sparkle' | 'tear' | 'coin' | 'confetti' | 'snow' | 'smoke' | 'ripple';
+  rot: number;
+  vrot: number;
+  text?: string;
+}
+
+interface GiftEffect {
+  id: string;
+  type: GiftType;
+  t: number;
+  duration: number;
+  sender: string;
+}
+
+interface RainDrop {
+  x: number;
+  y: number;
+  len: number;
+  speed: number;
+}
+
+interface WindowFlake {
+  x: number;
+  y: number;
+  r: number;
+  speed: number;
+  phase: number;
+}
+
+export const STAGE_W = 768;
+export const STAGE_H = 1376;
+
+const SIGN_LABELS: Record<SignMode, [string, string]> = {
+  0: ['心诚则灵', '不准不要钱'],
+  1: ['拿走拿走', '莫拿俗钱'],
+  2: ['开玩笑的', '仙家要吃饭'],
+};
+
+// Desk prop hitboxes strictly inside mobile-safe horizontal band (x=126..642) & above live chat!
+const PROP_LAYOUT: Record<PropId, { x: number; y: number; r: number; label: string }> = {
+  shaker: { x: 128, y: 896, r: 55, label: '摇签筒' },
+  brush: { x: 256, y: 908, r: 52, label: '写符' },
+  sign: { x: 384, y: 912, r: 60, label: '翻牌' },
+  crystal: { x: 512, y: 904, r: 54, label: '水晶球' },
+  piggy: { x: 636, y: 896, r: 55, label: '猜猪猪' },
+};
+
+export class LiveStudioRenderer {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private images: Record<string, HTMLImageElement> = {};
+  private loaded = false;
+  private rafId = 0;
+  private lastTime = 0;
+  private elapsed = 0;
+
+  // Viewport transform from screen CSS px -> virtual 768x1376 stage
+  private scale = 1;
+  private offsetX = 0;
+  private offsetY = 0;
+
+  // Broadcast & studio state
+  private isLive = false;
+  private liveZoom = 0; // 0 = pre-live close-up peeking into webcam; 1 = full studio host framing
+  private windowScene: WindowScene = 'rain';
+  private sceneBlend = 1;
+  private prevWindowScene: WindowScene = 'rain';
+  private signMode: SignMode = 0;
+  private finaleCakeActive = false;
+  private callerPiPActive = false;
+
+  // Living Daxian Puppet state
+  private mood: DaxianMood = 'idle';
+  private moodUntil = 0;
+  private speakingUntil = 0;
+  private hostCaption = '';
+  private hostCaptionUntil = 0;
+
+  // Spring physics & procedural facial animation
+  private lookTargetX = 0; // -1..1
+  private lookTargetY = 0; // -1..1
+  private lookX = 0;
+  private lookY = 0;
+  private autoLookTimer = 0;
+
+  private blinkL = 0; // 0 open, 1 closed
+  private blinkR = 0;
+  private nextBlinkAt = 2.4;
+  private blinkTimer = 0;
+
+  private earLVel = 0;
+  private earLAng = 0;
+  private earRVel = 0;
+  private earRAng = 0;
+  private hatBounce = 0;
+  private hatVel = 0;
+  private glassesCrook = 0;
+  private glassesGlint = 0; // 0..1 sweep across glasses
+  private bodyBounce = 0;
+  private bodyBounceVel = 0;
+  private pokeCount = 0;
+  private lastPokeTime = 0;
+
+  // Prop interactive states
+  private propHover: PropId | null = null;
+  private shakerShake = 0;
+  private crystalCharge = 0;
+  private crystalRubbing = false;
+  private signFlipAnim = 0;
+  private piggyBounce = 0;
+  private heldTalismanImg: HTMLImageElement | null = null;
+  private heldTalismanUntil = 0;
+  private flyingStickText: { rank: string; title: string; timer: number } | null = null;
+
+  // Weather & particles
+  private rainDrops: RainDrop[] = [];
+  private windowFlakes: WindowFlake[] = [];
+  private particles: Particle[] = [];
+  private giftEffects: GiftEffect[] = [];
+  private lightningAlpha = 0;
+  private screenShake = 0;
+
+  // Callbacks
+  public onInteraction?: (hit: PuppetInteractionHit) => void;
+  public onCrystalCharged?: () => void;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not acquire 2D context');
+    this.ctx = ctx;
+
+    // Seed rain & snow for arched window
+    for (let i = 0; i < 58; i++) {
+      this.rainDrops.push({
+        x: 100 + Math.random() * 340,
+        y: 115 + Math.random() * 550,
+        len: 14 + Math.random() * 20,
+        speed: 420 + Math.random() * 260,
+      });
+    }
+    for (let i = 0; i < 48; i++) {
+      this.windowFlakes.push({
+        x: 100 + Math.random() * 340,
+        y: 115 + Math.random() * 550,
+        r: 1.5 + Math.random() * 3.4,
+        speed: 24 + Math.random() * 38,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    this.bindPointerEvents();
+    this.loadAssets();
+  }
+
+  private loadAssets(): void {
+    const base = './assets/';
+    const files: Record<string, string> = {
+      studio_cutout: 'studio_bg_cutout.png',
+      studio_desk: 'studio_desk_fg.png',
+      ear_l: 'daxian_ear_l.png',
+      ear_r: 'daxian_ear_r.png',
+      hat: 'daxian_hat.png',
+      head: 'daxian_head.png',
+      torso: 'daxian_torso.png',
+      arm_l: 'daxian_arm_l.png',
+      arm_r: 'daxian_arm_r.png',
+      tongue: 'daxian_tongue.png',
+      shock: 'daxian_shock.png',
+      piggy_red: 'prop_piggy_red.png',
+      piggy_lemon: 'prop_piggy_lemon.png',
+    };
+
+    let remaining = Object.keys(files).length;
+    for (const [key, filename] of Object.entries(files)) {
+      const img = new Image();
+      img.onload = () => {
+        remaining--;
+        if (remaining === 0) this.loaded = true;
+      };
+      img.onerror = () => {
+        remaining--;
+        if (remaining === 0) this.loaded = true;
+      };
+      img.src = base + filename;
+      this.images[key] = img;
+    }
+  }
+
+  public start(): void {
+    this.resize();
+    window.addEventListener('resize', this.resize);
+    this.lastTime = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+      this.lastTime = now;
+      this.update(dt);
+      this.render();
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  public destroy(): void {
+    cancelAnimationFrame(this.rafId);
+    window.removeEventListener('resize', this.resize);
+  }
+
+  public resize = (): void => {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    this.canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Cover horizontally/vertically while keeping Daxian + desk props framed cleanly
+    const sx = rect.width / STAGE_W;
+    const sy = rect.height / STAGE_H;
+    this.scale = Math.max(sx, sy);
+    this.offsetX = (rect.width - STAGE_W * this.scale) * 0.5;
+    // Slight upward bias so desk props at y=960 always stay above chat area on shorter screens
+    const rawOffsetY = (rect.height - STAGE_H * this.scale) * 0.42;
+    this.offsetY = rawOffsetY;
+  };
+
+  private screenToStage(clientX: number, clientY: number): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    const cx = clientX - rect.left;
+    const cy = clientY - rect.top;
+    return {
+      x: (cx - this.offsetX) / this.scale,
+      y: (cy - this.offsetY) / this.scale,
+    };
+  }
+
+  private bindPointerEvents(): void {
+    const onMove = (e: PointerEvent) => {
+      const pt = this.screenToStage(e.clientX, e.clientY);
+      // Track eye gaze smoothly toward finger/cursor
+      this.lookTargetX = Math.max(-1, Math.min(1, (pt.x - 384) / 280));
+      this.lookTargetY = Math.max(-1, Math.min(1, (pt.y - 490) / 320));
+      this.autoLookTimer = 2.6;
+
+      // Hover detection for desk props
+      this.propHover = this.hitTestProp(pt.x, pt.y);
+      this.canvas.style.cursor =
+        this.propHover || this.hitTestDaxian(pt.x, pt.y) ? 'pointer' : 'default';
+
+      // Rubbing crystal ball charges psychic energy!
+      if (this.crystalRubbing && this.isLive) {
+        const c = PROP_LAYOUT.crystal;
+        if (Math.hypot(pt.x - c.x, pt.y - c.y) < c.r * 1.65) {
+          this.crystalCharge = Math.min(1, this.crystalCharge + 0.045);
+          this.spawnSparkles(pt.x, pt.y, '#c89bff', 2);
+          if (this.crystalCharge >= 0.99) {
+            this.crystalRubbing = false;
+            this.crystalCharge = 0;
+            this.triggerMood('divine', 3.4);
+            this.spawnRipple(c.x, c.y, '#e3b8ff');
+            this.onCrystalCharged?.();
+          }
+        }
+      }
+    };
+
+    const onDown = (e: PointerEvent) => {
+      const pt = this.screenToStage(e.clientX, e.clientY);
+      this.lookTargetX = Math.max(-1, Math.min(1, (pt.x - 384) / 280));
+      this.lookTargetY = Math.max(-1, Math.min(1, (pt.y - 490) / 320));
+
+      if (!this.isLive) return;
+
+      const propId = this.hitTestProp(pt.x, pt.y);
+      if (propId) {
+        if (propId === 'crystal') {
+          this.crystalRubbing = true;
+          this.crystalCharge = Math.min(1, this.crystalCharge + 0.36);
+          this.spawnSparkles(pt.x, pt.y, '#d6b2ff', 6);
+          if (this.crystalCharge >= 0.95) {
+            this.crystalRubbing = false;
+            this.crystalCharge = 0;
+            this.triggerMood('divine', 3.2);
+            this.spawnRipple(PROP_LAYOUT.crystal.x, PROP_LAYOUT.crystal.y, '#e6c2ff');
+            this.onCrystalCharged?.();
+            return;
+          }
+        }
+        this.onInteraction?.({ type: 'prop', propId, x: pt.x, y: pt.y });
+        return;
+      }
+
+      const bodyHit = this.hitTestDaxian(pt.x, pt.y);
+      if (bodyHit) {
+        this.handleDirectDaxianTap(bodyHit, pt.x, pt.y);
+        this.onInteraction?.({ type: bodyHit, x: pt.x, y: pt.y });
+      }
+    };
+
+    const onUp = () => {
+      this.crystalRubbing = false;
+    };
+
+    this.canvas.addEventListener('pointermove', onMove);
+    this.canvas.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  private hitTestProp(x: number, y: number): PropId | null {
+    for (const key of Object.keys(PROP_LAYOUT) as PropId[]) {
+      const p = PROP_LAYOUT[key];
+      if (Math.hypot(x - p.x, y - p.y) <= p.r) {
+        return key;
+      }
+    }
+    return null;
+  }
+
+  private hitTestDaxian(
+    x: number,
+    y: number
+  ): 'daxian_ear' | 'daxian_glasses' | 'daxian_hat' | 'daxian_face' | null {
+    // Daxian sits roughly centered around x=390, head center ~(390, 505), ears y=210..390
+    if (y >= 200 && y <= 375 && ((x >= 210 && x <= 345) || (x >= 440 && x <= 575))) {
+      return 'daxian_ear';
+    }
+    if (x >= 325 && x <= 465 && y >= 295 && y <= 405) {
+      return 'daxian_hat';
+    }
+    if (x >= 245 && x <= 540 && y >= 415 && y <= 555) {
+      return 'daxian_glasses';
+    }
+    if (x >= 240 && x <= 550 && y >= 555 && y <= 845) {
+      return 'daxian_face';
+    }
+    return null;
+  }
+
+  private handleDirectDaxianTap(
+    part: 'daxian_ear' | 'daxian_glasses' | 'daxian_hat' | 'daxian_face',
+    x: number,
+    y: number
+  ): void {
+    const now = this.elapsed;
+    if (now - this.lastPokeTime < 1.1) {
+      this.pokeCount++;
+    } else {
+      this.pokeCount = 1;
+    }
+    this.lastPokeTime = now;
+
+    if (this.pokeCount >= 5) {
+      this.triggerMood('dizzy', 3.0);
+      this.earLVel += 11;
+      this.earRVel -= 11;
+      this.bodyBounceVel = -16;
+      this.spawnSparkles(x, y, '#ffd86b', 12);
+      this.pokeCount = 0;
+      return;
+    }
+
+    if (part === 'daxian_ear') {
+      if (x < 390) this.earLVel -= 16;
+      else this.earRVel += 16;
+      this.bodyBounceVel = -10;
+      this.spawnSparkles(x, y, '#fff1d0', 7);
+    } else if (part === 'daxian_glasses') {
+      this.glassesCrook = this.glassesCrook > 0.02 ? -0.14 : 0.14;
+      this.glassesGlint = 1.0;
+      this.triggerMood('smug', 2.4);
+      this.spawnSparkles(x, y, '#ffffff', 9);
+    } else if (part === 'daxian_hat') {
+      this.hatVel = -22;
+      this.earLVel += 8;
+      this.earRVel -= 8;
+      this.spawnSparkles(x, y, '#f5c451', 10);
+    } else {
+      this.bodyBounceVel = -15;
+      this.earLVel += 10;
+      this.earRVel -= 10;
+      this.triggerMood('laugh', 2.1);
+      this.spawnSparkles(x, y, '#ff9aa2', 8);
+    }
+  }
+
+  // --- Public Director Controls ---
+
+  public setLive(live: boolean): void {
+    this.isLive = live;
+    if (live) {
+      this.bodyBounceVel = -18;
+      this.earLVel = -10;
+      this.earRVel = 10;
+    }
+  }
+
+  public setWindowScene(scene: WindowScene): void {
+    if (scene === this.windowScene) return;
+    this.prevWindowScene = this.windowScene;
+    this.windowScene = scene;
+    this.sceneBlend = 0;
+  }
+
+  public setSignMode(mode: SignMode): void {
+    this.signMode = mode;
+    this.signFlipAnim = 1.0;
+    this.spawnSparkles(PROP_LAYOUT.sign.x, PROP_LAYOUT.sign.y, '#ffd166', 10);
+  }
+
+  public setFinaleCake(active: boolean): void {
+    this.finaleCakeActive = active;
+    if (active) {
+      this.piggyBounce = 1.0;
+      this.spawnSparkles(PROP_LAYOUT.piggy.x, PROP_LAYOUT.piggy.y, '#ffe082', 18);
+    }
+  }
+
+  public setCallerPiPActive(active: boolean): void {
+    this.callerPiPActive = active;
+  }
+
+  public triggerMood(mood: DaxianMood, duration = 2.6): void {
+    this.mood = mood;
+    this.moodUntil = this.elapsed + duration;
+    if (mood === 'smug') {
+      this.glassesGlint = 1.0;
+      this.glassesCrook = 0;
+    } else if (mood === 'shock') {
+      this.screenShake = 0.35;
+      this.earLVel = -18;
+      this.earRVel = 18;
+    } else if (mood === 'laugh' || mood === 'celebrate') {
+      this.bodyBounceVel = -16;
+      this.earLVel = 12;
+      this.earRVel = -12;
+    } else if (mood === 'divine') {
+      this.glassesGlint = 0.85;
+    }
+  }
+
+  public speak(caption: string, duration = 3.2): void {
+    this.hostCaption = caption;
+    this.hostCaptionUntil = this.elapsed + duration;
+    this.speakingUntil = this.elapsed + Math.min(duration, Math.max(1.1, caption.length * 0.095));
+    this.bodyBounceVel = -8;
+  }
+
+  public lookAt(nx: number, ny: number, holdSeconds = 2.0): void {
+    this.lookTargetX = nx;
+    this.lookTargetY = ny;
+    this.autoLookTimer = holdSeconds;
+  }
+
+  public triggerShaker(rank: string, title: string): void {
+    this.shakerShake = 1.0;
+    this.triggerMood('divine', 2.8);
+    this.flyingStickText = { rank, title, timer: 4.2 };
+    this.spawnSparkles(PROP_LAYOUT.shaker.x, PROP_LAYOUT.shaker.y - 30, '#ffd86b', 16);
+  }
+
+  public triggerPiggyBounce(): void {
+    this.piggyBounce = 1.0;
+    this.spawnSparkles(PROP_LAYOUT.piggy.x, PROP_LAYOUT.piggy.y - 20, '#ff8fab', 12);
+  }
+
+  public showHeldTalisman(dataUrl: string, duration = 8.5): void {
+    const img = new Image();
+    img.onload = () => {
+      this.heldTalismanImg = img;
+      this.heldTalismanUntil = this.elapsed + duration;
+      this.triggerMood('smug', 3.2);
+      this.spawnSparkles(210, 620, '#ffd86b', 20);
+    };
+    img.src = dataUrl;
+  }
+
+  public spawnLikeHeart(count = 1): void {
+    const colors = ['#ff5964', '#ff9f1c', '#ffd166', '#ff70a6', '#ff477e'];
+    for (let i = 0; i < count; i++) {
+      this.particles.push({
+        x: STAGE_W - 58 + (Math.random() - 0.5) * 34,
+        y: STAGE_H - 180 + (Math.random() - 0.5) * 20,
+        vx: (Math.random() - 0.5) * 55,
+        vy: -(110 + Math.random() * 115),
+        size: 16 + Math.random() * 14,
+        alpha: 1,
+        life: 0,
+        maxLife: 1.8 + Math.random() * 1.1,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        kind: 'heart',
+        rot: (Math.random() - 0.5) * 0.4,
+        vrot: (Math.random() - 0.5) * 1.5,
+      });
+    }
+  }
+
+  public triggerGiftEffect(type: GiftType, sender: string): void {
+    const duration = type === 'rocket' ? 3.8 : type === 'cake' ? 4.2 : 3.2;
+    this.giftEffects.push({
+      id: `${Date.now()}-${Math.random()}`,
+      type,
+      t: 0,
+      duration,
+      sender,
+    });
+
+    if (type === 'rocket') {
+      this.screenShake = 0.5;
+      this.triggerMood('celebrate', 3.6);
+      this.spawnConfetti(32);
+    } else if (type === 'ingot') {
+      this.triggerMood('greedy', 2.8);
+      for (let i = 0; i < 22; i++) {
+        this.particles.push({
+          x: 80 + Math.random() * (STAGE_W - 160),
+          y: -40 - Math.random() * 260,
+          vx: (Math.random() - 0.5) * 90,
+          vy: 240 + Math.random() * 260,
+          size: 20 + Math.random() * 12,
+          alpha: 1,
+          life: 0,
+          maxLife: 2.6 + Math.random() * 0.8,
+          color: '#ffd166',
+          kind: 'coin',
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 8,
+        });
+      }
+    } else if (type === 'snowglobe') {
+      this.triggerMood('celebrate', 3.0);
+      for (let i = 0; i < 45; i++) {
+        this.particles.push({
+          x: Math.random() * STAGE_W,
+          y: -20 - Math.random() * 220,
+          vx: (Math.random() - 0.5) * 70,
+          vy: 90 + Math.random() * 120,
+          size: 4 + Math.random() * 6,
+          alpha: 0.95,
+          life: 0,
+          maxLife: 3.8 + Math.random() * 1.2,
+          color: '#e8f6ff',
+          kind: 'snow',
+          rot: 0,
+          vrot: 0,
+        });
+      }
+    } else if (type === 'cake') {
+      this.setFinaleCake(true);
+      this.triggerMood('celebrate', 4.5);
+      this.spawnConfetti(48);
+    } else {
+      this.triggerMood('laugh', 2.5);
+      this.spawnSparkles(STAGE_W * 0.5, STAGE_H * 0.45, '#ffd86b', 18);
+    }
+  }
+
+  public spawnConfetti(count = 30): void {
+    const cols = ['#ff5964', '#ffd166', '#5ce1e6', '#a8ff78', '#ff99c8', '#ffffff'];
+    for (let i = 0; i < count; i++) {
+      this.particles.push({
+        x: STAGE_W * 0.5 + (Math.random() - 0.5) * 460,
+        y: -20 - Math.random() * 180,
+        vx: (Math.random() - 0.5) * 180,
+        vy: 140 + Math.random() * 240,
+        size: 7 + Math.random() * 7,
+        alpha: 1,
+        life: 0,
+        maxLife: 2.8 + Math.random() * 1.4,
+        color: cols[Math.floor(Math.random() * cols.length)],
+        kind: 'confetti',
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 10,
+      });
+    }
+  }
+
+  public spawnSparkles(x: number, y: number, color: string, count = 10): void {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 50 + Math.random() * 150;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 30,
+        size: 4 + Math.random() * 6,
+        alpha: 1,
+        life: 0,
+        maxLife: 0.65 + Math.random() * 0.55,
+        color,
+        kind: 'sparkle',
+        rot: Math.random() * Math.PI,
+        vrot: 4,
+      });
+    }
+  }
+
+  private spawnRipple(x: number, y: number, color: string): void {
+    this.particles.push({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      size: 20,
+      alpha: 0.9,
+      life: 0,
+      maxLife: 1.0,
+      color,
+      kind: 'ripple',
+      rot: 0,
+      vrot: 0,
+    });
+  }
+
+  // --- Update Simulation ---
+
+  private update(dt: number): void {
+    this.elapsed += dt;
+
+    // Smooth camera zoom-out on Go Live
+    const targetZoom = this.isLive ? 1 : 0;
+    this.liveZoom += (targetZoom - this.liveZoom) * Math.min(1, dt * 4.5);
+
+    // Scene blend
+    if (this.sceneBlend < 1) {
+      this.sceneBlend = Math.min(1, this.sceneBlend + dt * 0.55);
+    }
+
+    // Reset expired mood
+    if (this.mood !== 'idle' && this.elapsed > this.moodUntil) {
+      this.mood = 'idle';
+    }
+
+    // Autonomous organic eye wandering (reads chat, checks caller, glances around!)
+    this.autoLookTimer -= dt;
+    if (this.autoLookTimer <= 0) {
+      this.autoLookTimer = 1.4 + Math.random() * 2.4;
+      const roll = Math.random();
+      if (roll < 0.35) {
+        // Glance down at scrolling chat!
+        this.lookTargetX = -0.35 + Math.random() * 0.5;
+        this.lookTargetY = 0.65;
+      } else if (roll < 0.55) {
+        // Glance at viewer / camera center
+        this.lookTargetX = (Math.random() - 0.5) * 0.25;
+        this.lookTargetY = -0.05;
+      } else {
+        // Goofy side glance
+        this.lookTargetX = (Math.random() - 0.5) * 1.4;
+        this.lookTargetY = (Math.random() - 0.5) * 0.8;
+      }
+      // Subtle random ear twitch!
+      if (Math.random() < 0.45) {
+        if (Math.random() < 0.5) this.earLVel += (Math.random() - 0.5) * 9;
+        else this.earRVel += (Math.random() - 0.5) * 9;
+      }
+    }
+
+    this.lookX += (this.lookTargetX - this.lookX) * Math.min(1, dt * 7);
+    this.lookY += (this.lookTargetY - this.lookY) * Math.min(1, dt * 7);
+
+    // Asymmetrical natural rabbit blink!
+    this.blinkTimer += dt;
+    if (this.blinkTimer >= this.nextBlinkAt) {
+      const p = (this.blinkTimer - this.nextBlinkAt) / 0.22;
+      const pR = (this.blinkTimer - this.nextBlinkAt - 0.032) / 0.22; // Slight crazy delay on right eye!
+      this.blinkL = p > 0 && p < 1 ? Math.sin(p * Math.PI) : 0;
+      this.blinkR = pR > 0 && pR < 1 ? Math.sin(pR * Math.PI) : 0;
+      if (pR >= 1) {
+        this.blinkTimer = 0;
+        this.nextBlinkAt = 1.9 + Math.random() * 3.1;
+        this.blinkL = 0;
+        this.blinkR = 0;
+      }
+    }
+
+    // Spring physics for ears, hat, body bounce, glasses
+    const spring = (pos: number, vel: number, k: number, d: number): [number, number] => {
+      const acc = -k * pos - d * vel;
+      const nv = vel + acc * dt;
+      return [pos + nv * dt, nv];
+    };
+    [this.earLAng, this.earLVel] = spring(this.earLAng, this.earLVel, 110, 8.5);
+    [this.earRAng, this.earRVel] = spring(this.earRAng, this.earRVel, 110, 8.5);
+    [this.hatBounce, this.hatVel] = spring(this.hatBounce, this.hatVel, 160, 11);
+    [this.bodyBounce, this.bodyBounceVel] = spring(this.bodyBounce, this.bodyBounceVel, 140, 10);
+
+    this.glassesCrook *= Math.pow(0.28, dt);
+    this.glassesGlint = Math.max(0, this.glassesGlint - dt * 1.45);
+    this.shakerShake = Math.max(0, this.shakerShake - dt * 1.15);
+    this.signFlipAnim = Math.max(0, this.signFlipAnim - dt * 2.4);
+    this.piggyBounce = Math.max(0, this.piggyBounce - dt * 1.8);
+    this.screenShake = Math.max(0, this.screenShake - dt * 1.5);
+    if (!this.crystalRubbing) {
+      this.crystalCharge = Math.max(0, this.crystalCharge - dt * 0.25);
+    }
+
+    // Flying comic laugh tears when laughing!
+    if (this.mood === 'laugh' && Math.random() < dt * 10) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      this.particles.push({
+        x: 388 + side * 95,
+        y: 515,
+        vx: side * (95 + Math.random() * 80),
+        vy: -55 - Math.random() * 60,
+        size: 7 + Math.random() * 4,
+        alpha: 0.95,
+        life: 0,
+        maxLife: 0.75,
+        color: '#7ce8ff',
+        kind: 'tear',
+        rot: 0,
+        vrot: 0,
+      });
+    }
+
+    if (this.flyingStickText) {
+      this.flyingStickText.timer -= dt;
+      if (this.flyingStickText.timer <= 0) this.flyingStickText = null;
+    }
+
+    // Weather particles
+    for (const r of this.rainDrops) {
+      r.x -= r.speed * 0.22 * dt;
+      r.y += r.speed * dt;
+      if (r.y > 670 || r.x < 95) {
+        r.x = 120 + Math.random() * 320;
+        r.y = 110 - Math.random() * 40;
+      }
+    }
+    if (this.windowScene === 'rain' && Math.random() < dt * 0.08) {
+      this.lightningAlpha = 0.55;
+    }
+    this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 2.2);
+
+    for (const f of this.windowFlakes) {
+      f.y += f.speed * dt;
+      f.x += Math.sin(this.elapsed * 1.6 + f.phase) * 18 * dt;
+      if (f.y > 670) {
+        f.y = 115;
+        f.x = 105 + Math.random() * 315;
+      }
+    }
+
+    // Update general VFX particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      const prog = p.life / p.maxLife;
+      if (p.kind === 'ripple') {
+        p.size += dt * 320;
+        p.alpha = 1 - prog;
+      } else {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.kind === 'heart') {
+          p.x += Math.sin(this.elapsed * 5 + p.rot * 10) * 24 * dt;
+          p.alpha = prog < 0.7 ? 1 : 1 - (prog - 0.7) / 0.3;
+        } else if (p.kind === 'tear' || p.kind === 'coin' || p.kind === 'confetti') {
+          p.vy += (p.kind === 'confetti' ? 110 : 380) * dt;
+          p.alpha = prog < 0.75 ? 1 : 1 - (prog - 0.75) / 0.25;
+        } else {
+          p.alpha = 1 - prog;
+        }
+        p.rot += p.vrot * dt;
+      }
+    }
+
+    // Update gift spectacles
+    for (let i = this.giftEffects.length - 1; i >= 0; i--) {
+      const g = this.giftEffects[i];
+      g.t += dt;
+      if (g.type === 'rocket' && g.t < g.duration * 0.75 && Math.random() < dt * 42) {
+        const p = Math.min(1, g.t / (g.duration * 0.65));
+        const rx = -60 + p * (STAGE_W + 180);
+        const ry = STAGE_H * 0.78 - p * STAGE_H * 0.72;
+        this.particles.push({
+          x: rx - 24,
+          y: ry + 20,
+          vx: -60 + (Math.random() - 0.5) * 80,
+          vy: 40 + (Math.random() - 0.5) * 80,
+          size: 10 + Math.random() * 14,
+          alpha: 0.9,
+          life: 0,
+          maxLife: 0.55,
+          color: Math.random() < 0.5 ? '#ff9f1c' : '#ffe66d',
+          kind: 'sparkle',
+          rot: 0,
+          vrot: 4,
+        });
+      }
+      if (g.t >= g.duration) {
+        this.giftEffects.splice(i, 1);
+      }
+    }
+  }
+
+  // --- Rendering ---
+
+  private render(): void {
+    const ctx = this.ctx;
+    const rect = this.canvas.getBoundingClientRect();
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    ctx.save();
+    // Subtle camera shake on shock/rocket
+    const shakeX = this.screenShake > 0 ? (Math.random() - 0.5) * 18 * this.screenShake : 0;
+    const shakeY = this.screenShake > 0 ? (Math.random() - 0.5) * 14 * this.screenShake : 0;
+    ctx.translate(this.offsetX + shakeX, this.offsetY + shakeY);
+    ctx.scale(this.scale, this.scale);
+
+    // Pre-live webcam close-up zoom onto Daxian's face!
+    const zScale = 1 + (1 - this.liveZoom) * 0.48;
+    const focusX = 392;
+    const focusY = 485;
+    if (zScale > 1.001) {
+      ctx.translate(focusX, focusY);
+      ctx.scale(zScale, zScale);
+      ctx.translate(-focusX, -focusY);
+    }
+
+    // 1. Dynamic Window Sky behind mullions
+    this.renderWindowSky(ctx);
+
+    // 2. Studio room cutout (lanterns, arched mullions, shelves, chair, Christmas tree)
+    if (this.images.studio_cutout?.complete) {
+      ctx.drawImage(this.images.studio_cutout, 0, 0, STAGE_W, STAGE_H);
+    } else {
+      ctx.fillStyle = '#1b0f0a';
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    }
+
+    // 3. Ambient live studio lighting (flickering candles, twinkling Christmas tree, glowing lanterns)
+    this.renderStudioAmbientFX(ctx);
+
+    // 4. Mystic aura behind Daxian when divining or celebrating
+    if (this.mood === 'divine' || this.mood === 'celebrate' || this.mood === 'smug') {
+      this.renderDaxianAura(ctx);
+    }
+
+    // 5. THE LIVING 2.5D ARTICULATED DAXIAN PUPPET!
+    this.renderDaxianPuppet(ctx);
+
+    // 6. Foreground wooden altar desk (Daxian sits organically BEHIND it!)
+    if (this.images.studio_desk?.complete) {
+      ctx.drawImage(this.images.studio_desk, 0, 0, STAGE_W, STAGE_H);
+    }
+
+    // 7. Interactive Direct-Manipulation Altar Props right on the desk!
+    if (this.liveZoom > 0.45) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (this.liveZoom - 0.45) / 0.55);
+      this.renderAltarProps(ctx);
+      ctx.restore();
+    }
+
+    // 8. Daxian's held hand-drawn talisman (in front of desk!)
+    if (this.heldTalismanImg && this.elapsed < this.heldTalismanUntil) {
+      this.renderHeldTalisman(ctx);
+    }
+
+    // 9. Drawn Fortune Stick reveal banner
+    if (this.flyingStickText) {
+      this.renderFortuneStickPop(ctx);
+    }
+
+    // 10. Host comic speech bubble
+    if (this.hostCaption && this.elapsed < this.hostCaptionUntil && this.isLive) {
+      this.renderHostBubble(ctx);
+    }
+
+    // 11. Full-screen Gift Showpieces & Particles
+    this.renderGiftEffects(ctx);
+    this.renderParticles(ctx);
+
+    ctx.restore();
+  }
+
+  private renderWindowSky(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(102, 118, 318, 548);
+    ctx.clip();
+
+    const drawScene = (scene: WindowScene, alpha: number) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const grad = ctx.createLinearGradient(0, 120, 0, 665);
+      if (scene === 'rain') {
+        grad.addColorStop(0, '#0a1226');
+        grad.addColorStop(0.55, '#182942');
+        grad.addColorStop(1, '#22354f');
+      } else if (scene === 'clearing') {
+        grad.addColorStop(0, '#0d1b3e');
+        grad.addColorStop(0.6, '#1f3b6e');
+        grad.addColorStop(1, '#31537c');
+      } else if (scene === 'la_sunset') {
+        grad.addColorStop(0, '#1e1b4b');
+        grad.addColorStop(0.38, '#9d3c72');
+        grad.addColorStop(0.72, '#f2785c');
+        grad.addColorStop(1, '#ffcf75');
+      } else if (scene === 'london_lights') {
+        grad.addColorStop(0, '#0b1530');
+        grad.addColorStop(0.55, '#1d3257');
+        grad.addColorStop(1, '#444b6e');
+      } else if (scene === 'alps_finale') {
+        grad.addColorStop(0, '#061229');
+        grad.addColorStop(0.42, '#0f2d52');
+        grad.addColorStop(0.75, '#1b4965');
+        grad.addColorStop(1, '#4f7ea3');
+      } else {
+        // snow
+        grad.addColorStop(0, '#091533');
+        grad.addColorStop(0.55, '#163160');
+        grad.addColorStop(1, '#2b5280');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(102, 118, 318, 548);
+
+      // Stars & Moon for clear / snow / alps / london / la
+      if (scene !== 'rain') {
+        for (let i = 0; i < 28; i++) {
+          const sx = 115 + ((i * 73) % 290);
+          const sy = 135 + ((i * 47) % 290);
+          const tw = 0.4 + 0.6 * Math.sin(this.elapsed * (1.8 + (i % 4) * 0.6) + i);
+          ctx.fillStyle = `rgba(255, 248, 220, ${tw * 0.9})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, i % 5 === 0 ? 2.4 : 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Luminous Crescent Moon!
+        const mx = scene === 'alps_finale' ? 285 : 292;
+        const my = scene === 'alps_finale' ? 235 : 225;
+        const glow = ctx.createRadialGradient(mx, my, 8, mx, my, 76);
+        glow.addColorStop(0, 'rgba(255, 243, 196, 0.72)');
+        glow.addColorStop(0.5, 'rgba(255, 224, 150, 0.22)');
+        glow.addColorStop(1, 'rgba(255, 224, 150, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(mx, my, 76, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff5cc';
+        ctx.beginPath();
+        ctx.arc(mx, my, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = scene === 'la_sunset' ? '#632960' : '#0c1f42';
+        ctx.beginPath();
+        ctx.arc(mx - 10, my - 5, 21, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Shimmering Aurora Ribbon in Alps Finale!
+      if (scene === 'alps_finale') {
+        for (let band = 0; band < 2; band++) {
+          ctx.beginPath();
+          for (let x = 100; x <= 425; x += 12) {
+            const y =
+              275 +
+              band * 42 +
+              Math.sin(x * 0.022 + this.elapsed * (1.1 + band * 0.3)) * 26 +
+              Math.cos(x * 0.012 - this.elapsed * 0.7) * 14;
+            if (x === 100) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle =
+            band === 0 ? 'rgba(110, 247, 212, 0.34)' : 'rgba(255, 214, 122, 0.28)';
+          ctx.lineWidth = 34;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      }
+
+      // Distant landscape silhouette
+      if (scene === 'la_sunset') {
+        // Warm California palm silhouettes
+        ctx.fillStyle = '#261433';
+        ctx.fillRect(102, 575, 318, 95);
+        // Palm trunks
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = '#1d0d29';
+        ctx.beginPath();
+        ctx.moveTo(155, 650);
+        ctx.quadraticCurveTo(170, 560, 198, 490);
+        ctx.moveTo(355, 655);
+        ctx.quadraticCurveTo(335, 575, 318, 515);
+        ctx.stroke();
+        // Palm fronds
+        const drawFronds = (px: number, py: number) => {
+          for (let a = 0; a < 6; a++) {
+            const ang = (a / 6) * Math.PI * 2 + Math.sin(this.elapsed * 1.4) * 0.07;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.quadraticCurveTo(
+              px + Math.cos(ang) * 28,
+              py + Math.sin(ang) * 12 - 12,
+              px + Math.cos(ang) * 48,
+              py + Math.sin(ang) * 26 + 8
+            );
+            ctx.lineWidth = 4;
+            ctx.stroke();
+          }
+        };
+        drawFronds(198, 490);
+        drawFronds(318, 515);
+      } else if (scene === 'london_lights') {
+        // London skyline + Big Ben glowing clock silhouette
+        ctx.fillStyle = '#151c33';
+        ctx.beginPath();
+        ctx.moveTo(100, 665);
+        ctx.lineTo(100, 560);
+        ctx.lineTo(165, 560);
+        ctx.lineTo(165, 520);
+        ctx.lineTo(220, 520);
+        ctx.lineTo(220, 560);
+        ctx.lineTo(310, 560);
+        ctx.lineTo(310, 440);
+        ctx.lineTo(332, 395); // Big Ben spire
+        ctx.lineTo(354, 440);
+        ctx.lineTo(354, 560);
+        ctx.lineTo(425, 560);
+        ctx.lineTo(425, 665);
+        ctx.fill();
+        // Glowing clock face
+        ctx.fillStyle = '#ffe58f';
+        ctx.beginPath();
+        ctx.arc(332, 466, 12, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Snow-capped Alpine mountains!
+        ctx.fillStyle = scene === 'rain' ? '#132136' : '#1b3556';
+        ctx.beginPath();
+        ctx.moveTo(100, 665);
+        ctx.lineTo(155, 505);
+        ctx.lineTo(228, 585);
+        ctx.lineTo(318, 468);
+        ctx.lineTo(425, 575);
+        ctx.lineTo(425, 665);
+        ctx.closePath();
+        ctx.fill();
+
+        // Moonlit snowy ridge highlight
+        ctx.fillStyle = scene === 'rain' ? 'rgba(130,165,205,0.22)' : 'rgba(225,242,255,0.58)';
+        ctx.beginPath();
+        ctx.moveTo(318, 468);
+        ctx.lineTo(345, 515);
+        ctx.lineTo(324, 512);
+        ctx.lineTo(312, 528);
+        ctx.lineTo(295, 505);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(155, 505);
+        ctx.lineTo(176, 540);
+        ctx.lineTo(156, 535);
+        ctx.lineTo(140, 546);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Falling rain streaks or snow flakes!
+      if (scene === 'rain' || scene === 'clearing') {
+        const rainOp = scene === 'rain' ? 0.65 : 0.22;
+        ctx.strokeStyle = `rgba(185, 220, 255, ${rainOp})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (const r of this.rainDrops) {
+          ctx.moveTo(r.x, r.y);
+          ctx.lineTo(r.x - r.len * 0.22, r.y + r.len);
+        }
+        ctx.stroke();
+        if (this.lightningAlpha > 0.01 && scene === 'rain') {
+          ctx.fillStyle = `rgba(215, 235, 255, ${this.lightningAlpha * 0.55})`;
+          ctx.fillRect(102, 118, 318, 548);
+        }
+      } else if (scene === 'snow' || scene === 'alps_finale' || scene === 'london_lights') {
+        for (const f of this.windowFlakes) {
+          ctx.fillStyle =
+            scene === 'alps_finale' ? 'rgba(255, 248, 225, 0.85)' : 'rgba(235, 247, 255, 0.82)';
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    };
+
+    if (this.sceneBlend < 1) {
+      drawScene(this.prevWindowScene, 1);
+      drawScene(this.windowScene, this.sceneBlend);
+    } else {
+      drawScene(this.windowScene, 1);
+    }
+    ctx.restore();
+  }
+
+  private renderStudioAmbientFX(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Warm lantern soft glow breathing
+    const lanternPulse = 0.14 + 0.04 * Math.sin(this.elapsed * 2.1);
+    const drawGlow = (x: number, y: number, r: number, rgba: string) => {
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      g.addColorStop(0, rgba);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    drawGlow(72, 130, 140, `rgba(255, 115, 40, ${lanternPulse})`);
+    drawGlow(698, 132, 140, `rgba(255, 115, 40, ${lanternPulse})`);
+
+    // Flickering desk candle glow (bottom-left)
+    const candleFlicker = 0.25 + 0.08 * Math.sin(this.elapsed * 13) + 0.05 * Math.cos(this.elapsed * 21);
+    drawGlow(26, 912, 65, `rgba(255, 196, 86, ${candleFlicker})`);
+    drawGlow(75, 938, 52, `rgba(255, 180, 72, ${candleFlicker * 0.9})`);
+
+    // Twinkling Christmas tree baubles & fairy lights on the right!
+    const treeLights = [
+      [718, 410], [670, 505], [730, 535], [648, 590], [705, 620],
+      [625, 690], [685, 725], [740, 710], [610, 780], [665, 815],
+      [530, 320], [532, 460], [534, 600], [108, 360], [112, 510],
+    ];
+    for (let i = 0; i < treeLights.length; i++) {
+      const [lx, ly] = treeLights[i];
+      const tw = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(this.elapsed * (2.6 + (i % 5) * 0.5) + i * 1.3));
+      drawGlow(lx, ly, 16, i % 3 === 0 ? `rgba(255, 224, 130, ${tw * 0.45})` : `rgba(255, 168, 92, ${tw * 0.35})`);
+    }
+    ctx.restore();
+  }
+
+  private renderDaxianAura(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    const cx = 392;
+    const cy = 540;
+    ctx.translate(cx, cy);
+    ctx.rotate(this.elapsed * 0.55);
+
+    const grad = ctx.createRadialGradient(0, 0, 55, 0, 0, 290);
+    if (this.mood === 'divine') {
+      grad.addColorStop(0, 'rgba(245, 196, 81, 0.34)');
+      grad.addColorStop(0.6, 'rgba(176, 120, 255, 0.16)');
+      grad.addColorStop(1, 'rgba(245, 196, 81, 0)');
+    } else {
+      grad.addColorStop(0, 'rgba(255, 220, 110, 0.44)');
+      grad.addColorStop(0.65, 'rgba(255, 145, 66, 0.18)');
+      grad.addColorStop(1, 'rgba(255, 145, 66, 0)');
+    }
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 290, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle rotating Bagua / celestial compass ring
+    ctx.strokeStyle = 'rgba(255, 224, 132, 0.32)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([14, 10]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 225, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  private renderDaxianPuppet(ctx: CanvasRenderingContext2D): void {
+    if (!this.loaded) return;
+
+    // Daxian source plates are 896x1200; place him grandly behind the altar desk!
+    const pScale = 0.65; // ~582px wide x 780px tall on 768x1376 stage!
+    const anchorX = 392;
+    const anchorY = 1018; // Bottom of waist tucks seamlessly right behind desk edge (y=996)!
+
+    const breath = Math.sin(this.elapsed * 2.4);
+    const sway = Math.sin(this.elapsed * 1.15) * 0.018;
+    const isSpeaking = this.elapsed < this.speakingUntil;
+    const speakBob = isSpeaking ? Math.abs(Math.sin(this.elapsed * 19)) * -10 : 0;
+    const laughBob = this.mood === 'laugh' || this.mood === 'celebrate'
+      ? Math.sin(this.elapsed * 22) * 11
+      : 0;
+    const shockJitterX = this.mood === 'shock' ? (Math.random() - 0.5) * 8 : 0;
+    const shockJitterY = this.mood === 'shock' ? (Math.random() - 0.5) * 6 : 0;
+
+    ctx.save();
+    ctx.translate(
+      anchorX + shockJitterX,
+      anchorY + this.bodyBounce + breath * 5 + speakBob + laughBob + shockJitterY
+    );
+    ctx.scale(pScale, pScale);
+    // Shift so drawing uses native 896x1200 coordinates centered at (448, 1200)
+    ctx.translate(-448, -1185);
+
+    // --- SHOCK MODE: Dedicated full 3D shocked plate with live frantic eyes! ---
+    if (this.mood === 'shock' && this.images.shock?.complete) {
+      ctx.save();
+      ctx.translate(448, 860);
+      ctx.rotate(Math.sin(this.elapsed * 32) * 0.03);
+      ctx.translate(-448, -860);
+      ctx.drawImage(this.images.shock, 0, 0);
+      this.renderLiveEyes(ctx, true);
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // --- ARTICULATED 2.5D LIVE2D PUPPET ---
+
+    // 1. Left & Right Arms (pivoted cleanly at shoulders behind robe lapels!)
+    const leftArmLift =
+      this.shakerShake > 0
+        ? -0.58 + Math.sin(this.elapsed * 36) * 0.25
+        : this.mood === 'celebrate' || this.mood === 'laugh'
+        ? -0.45 + Math.sin(this.elapsed * 16) * 0.22
+        : this.heldTalismanImg && this.elapsed < this.heldTalismanUntil
+        ? -0.52
+        : Math.sin(this.elapsed * 1.8) * 0.04;
+
+    const rightArmLift =
+      this.mood === 'smug' || this.mood === 'divine'
+        ? 0.52 + Math.sin(this.elapsed * 6) * 0.08
+        : this.mood === 'celebrate' || this.mood === 'laugh'
+        ? 0.45 - Math.sin(this.elapsed * 16) * 0.22
+        : -Math.sin(this.elapsed * 1.8) * 0.04;
+
+    if (this.images.arm_l?.complete) {
+      ctx.save();
+      ctx.translate(250, 895);
+      ctx.rotate(leftArmLift);
+      ctx.translate(-250, -895);
+      ctx.drawImage(this.images.arm_l, 0, 0);
+      ctx.restore();
+    }
+
+    if (this.images.arm_r?.complete) {
+      ctx.save();
+      ctx.translate(648, 895);
+      ctx.rotate(rightArmLift);
+      ctx.translate(-648, -895);
+      ctx.drawImage(this.images.arm_r, 0, 0);
+      ctx.restore();
+    }
+
+    // 2. Torso (black-gold robe + prayer beads + taiji pendant)
+    if (this.images.torso?.complete) {
+      ctx.save();
+      ctx.translate(448, 1020);
+      ctx.scale(1 + breath * 0.012, 1 - breath * 0.008);
+      ctx.rotate(sway * 0.5);
+      ctx.translate(-448, -1020);
+      ctx.drawImage(this.images.torso, 0, 0);
+      ctx.restore();
+    }
+
+    // 3. Head Group (Ears + Head + Live Eyes + Live Mouth/Tongue + Hat!)
+    const headTilt =
+      sway * 1.4 +
+      this.lookX * 0.055 +
+      (this.mood === 'divine' ? -0.055 : 0) +
+      (this.mood === 'laugh' ? Math.sin(this.elapsed * 20) * 0.065 : 0) +
+      (this.mood === 'dizzy' ? Math.sin(this.elapsed * 11) * 0.11 : 0);
+
+    const headScale = this.mood === 'divine' ? 1.035 : 1.0;
+
+    ctx.save();
+    ctx.translate(454, 825); // Neck pivot!
+    ctx.rotate(headTilt);
+    ctx.scale(headScale, headScale);
+    ctx.translate(-454, -825);
+
+    // 3a. Left & Right Ears (independent spring physics behind forehead & hat!)
+    const earIdleL = Math.sin(this.elapsed * 2.1) * 0.035 + (this.mood === 'divine' ? -0.1 : 0);
+    const earIdleR = Math.sin(this.elapsed * 2.1 + 0.9) * 0.035 + (this.mood === 'divine' ? 0.1 : 0);
+
+    if (this.images.ear_l?.complete) {
+      ctx.save();
+      ctx.translate(348, 392);
+      ctx.rotate(this.earLAng * 0.055 + earIdleL);
+      ctx.translate(-348, -392);
+      ctx.drawImage(this.images.ear_l, 0, 0);
+      ctx.restore();
+    }
+    if (this.images.ear_r?.complete) {
+      ctx.save();
+      ctx.translate(566, 396);
+      ctx.rotate(this.earRAng * 0.055 + earIdleR);
+      ctx.translate(-566, -396);
+      ctx.drawImage(this.images.ear_r, 0, 0);
+      ctx.restore();
+    }
+
+    // 3b. Head base (with clean white sclera & authentic tortoiseshell glasses!)
+    ctx.save();
+    if (Math.abs(this.glassesCrook) > 0.004) {
+      ctx.translate(454, 535);
+      ctx.rotate(this.glassesCrook * 0.25);
+      ctx.translate(-454, -535);
+    }
+    if (this.images.head?.complete) {
+      ctx.drawImage(this.images.head, 0, 0);
+    }
+
+    // 3c. REAL-TIME LIVING 3D EYES & EYELIDS & GLASSES GLARE!
+    this.renderLiveEyes(ctx, false);
+
+    // 3d. REAL-TIME LIP-SYNC MOUTH & WIGGLING TONGUE!
+    this.renderLiveMouth(ctx, isSpeaking);
+    ctx.restore();
+
+    // 3e. Embroidered Taoist Hat (independent bounce & tiny festive holly accent!)
+    if (this.images.hat?.complete) {
+      ctx.save();
+      ctx.translate(456, 392 + this.hatBounce * 1.4);
+      ctx.rotate(this.hatBounce * 0.008 - headTilt * 0.25);
+      ctx.translate(-456, -392);
+      ctx.drawImage(this.images.hat, 0, 0);
+      // Cute subtle 2026 Christmas holly pin tucked on the corner of his Taoist hat!
+      this.renderHatHolly(ctx);
+      ctx.restore();
+    }
+
+    ctx.restore(); // End head group
+    ctx.restore(); // End puppet transform
+  }
+
+  private renderLiveEyes(ctx: CanvasRenderingContext2D, isShock: boolean): void {
+    // Exact eyeball centers in native 896x1200 space
+    const leftEye = { cx: 328, cy: 516, rx: 69, ry: 68, defX: -28, defY: -6 };
+    const rightEye = { cx: 583, cy: 536, rx: 64, ry: 63, defX: 34, defY: -2 };
+
+    const drawSingleEye = (
+      eye: typeof leftEye,
+      blinkAmt: number,
+      isLeft: boolean
+    ) => {
+      ctx.save();
+      // Clip tightly to the 3D eyeball dome so iris & eyelids never spill over the tortoiseshell glasses frame!
+      ctx.beginPath();
+      ctx.ellipse(eye.cx, eye.cy, eye.rx, eye.ry, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      if (this.mood === 'laugh') {
+        // Fill eyelid fur over eyeball & draw joyful squeezed laughing crescent!
+        ctx.fillStyle = '#ede2d8';
+        ctx.fillRect(eye.cx - eye.rx - 5, eye.cy - eye.ry - 5, eye.rx * 2 + 10, eye.ry * 2 + 10);
+        ctx.strokeStyle = '#3a2318';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(eye.cx, eye.cy + 14, 34, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      // Compute authentic slightly wall-eyed crazy rabbit iris position + live tracking!
+      const crazyBiasX = isLeft ? -16 : 18; // Iconic Daxian asymmetrical stare!
+      const jitterX = isShock ? (Math.random() - 0.5) * 14 : 0;
+      const jitterY = isShock ? (Math.random() - 0.5) * 14 : 0;
+      const maxOffset = isShock ? 24 : 31;
+      const ix = eye.cx + crazyBiasX * 0.48 + this.lookX * maxOffset + jitterX;
+      const iy = eye.cy - 4 + this.lookY * (maxOffset * 0.8) + jitterY;
+
+      if (this.mood === 'dizzy') {
+        // Spinning dizzy spiral eyes!
+        ctx.save();
+        ctx.translate(eye.cx, eye.cy);
+        ctx.rotate(this.elapsed * (isLeft ? 9 : -9));
+        ctx.strokeStyle = '#1d7e91';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        for (let a = 0; a < Math.PI * 6; a += 0.25) {
+          const r = a * 2.3;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (a === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      } else if (this.mood === 'greedy') {
+        // Sparkling golden coin eyes (俗钱模式)!
+        ctx.save();
+        ctx.translate(ix, iy);
+        ctx.rotate(this.elapsed * 3.5);
+        const cg = ctx.createRadialGradient(0, 0, 4, 0, 0, 31);
+        cg.addColorStop(0, '#fff7b0');
+        cg.addColorStop(0.55, '#f5b82e');
+        cg.addColorStop(1, '#a6630a');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#6b3a00';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        // Square coin hole in center!
+        ctx.fillStyle = '#472500';
+        ctx.fillRect(-7, -7, 14, 14);
+        ctx.restore();
+      } else {
+        // Signature 3D-shaded cyan-blue Daxian iris matching the character sheet!
+        const irisR = isShock ? 23 : 27;
+        const pupilR = isShock ? 9 : 13;
+
+        // Outer iris dark cyan ring
+        const ig = ctx.createRadialGradient(ix - 5, iy - 5, 3, ix, iy, irisR);
+        ig.addColorStop(0, '#62d7eb');
+        ig.addColorStop(0.58, '#289bb0');
+        ig.addColorStop(0.88, '#176273');
+        ig.addColorStop(1, '#0e3c47');
+        ctx.fillStyle = ig;
+        ctx.beginPath();
+        ctx.arc(ix, iy, irisR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Deep glossy pupil
+        ctx.fillStyle = '#091114';
+        ctx.beginPath();
+        ctx.arc(ix, iy, pupilR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Primary & secondary studio ring-light catchlights!
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.beginPath();
+        ctx.ellipse(ix - 9, iy - 9, 6.5, 5, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.beginPath();
+        ctx.arc(ix + 8, iy + 8, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Eyelids (natural blinking + scheming squint for divine + half-lid cool smug!)
+      let topLid = blinkAmt;
+      let botLid = blinkAmt * 0.25;
+      if (this.mood === 'divine') {
+        topLid = Math.max(topLid, 0.42);
+        botLid = Math.max(botLid, 0.34);
+      } else if (this.mood === 'smug') {
+        topLid = Math.max(topLid, isLeft ? 0.36 : 0.48); // Cheeky asymmetrical eyebrow squint!
+      }
+
+      if (topLid > 0.01) {
+        const lidY = eye.cy - eye.ry + topLid * (eye.ry * 1.9);
+        const lg = ctx.createLinearGradient(0, eye.cy - eye.ry, 0, lidY);
+        lg.addColorStop(0, '#efe5dc');
+        lg.addColorStop(0.85, '#dfd1c5');
+        lg.addColorStop(1, '#9e8474');
+        ctx.fillStyle = lg;
+        ctx.fillRect(eye.cx - eye.rx - 4, eye.cy - eye.ry - 4, eye.rx * 2 + 8, lidY - (eye.cy - eye.ry - 4));
+        ctx.strokeStyle = '#5c4033';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(eye.cx - eye.rx, lidY);
+        ctx.quadraticCurveTo(eye.cx, lidY + 8, eye.cx + eye.rx, lidY);
+        ctx.stroke();
+      }
+      if (botLid > 0.01) {
+        const lidY = eye.cy + eye.ry - botLid * (eye.ry * 1.45);
+        ctx.fillStyle = '#e5d8cd';
+        ctx.fillRect(eye.cx - eye.rx - 4, lidY, eye.rx * 2 + 8, eye.cy + eye.ry - lidY + 6);
+        ctx.strokeStyle = '#755748';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(eye.cx - eye.rx, lidY);
+        ctx.quadraticCurveTo(eye.cx, lidY - 6, eye.cx + eye.rx, lidY);
+        ctx.stroke();
+      }
+
+      // Dramatic diagonal anime lens glare sweep when pushing glasses!
+      if (this.glassesGlint > 0.01) {
+        const sweepX = eye.cx - eye.rx * 1.6 + (1 - this.glassesGlint) * (eye.rx * 3.2);
+        ctx.save();
+        ctx.translate(sweepX, eye.cy);
+        ctx.rotate(0.45);
+        ctx.fillStyle = `rgba(255, 255, 255, ${this.glassesGlint * 0.72})`;
+        ctx.fillRect(-14, -eye.ry * 1.5, 28, eye.ry * 3);
+        ctx.fillRect(20, -eye.ry * 1.5, 8, eye.ry * 3);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    };
+
+    drawSingleEye(leftEye, this.blinkL, true);
+    drawSingleEye(rightEye, this.blinkR, false);
+  }
+
+  private renderLiveMouth(ctx: CanvasRenderingContext2D, isSpeaking: boolean): void {
+    // Seamless 3D lip-sync: modulate inner cavity pulse & dynamic floppy tongue bounce!
+    if (isSpeaking) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 24);
+      ctx.save();
+      // Subtle warm tongue-shadow vibration inside mouth cavity during syllables
+      ctx.fillStyle = `rgba(38, 12, 10, ${(1 - pulse) * 0.42})`;
+      ctx.beginPath();
+      ctx.ellipse(455, 720, 74, 26 + pulse * 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Playful independent animated tongue overlay (bounces & wiggles vividly while talking or laughing!)
+    if (this.images.tongue?.complete) {
+      const wiggle = isSpeaking
+        ? Math.sin(this.elapsed * 26) * 0.13
+        : this.mood === 'laugh'
+        ? Math.sin(this.elapsed * 28) * 0.14
+        : Math.sin(this.elapsed * 3.2) * 0.035;
+      const scaleY = isSpeaking ? 0.9 + Math.abs(Math.sin(this.elapsed * 22)) * 0.18 : 1.0;
+      const bounceY = isSpeaking ? Math.sin(this.elapsed * 24) * 8 : Math.sin(this.elapsed * 2.4) * 2.5;
+      ctx.save();
+      ctx.translate(485, 735);
+      ctx.rotate(wiggle);
+      ctx.scale(1, scaleY);
+      ctx.translate(-485, -735 + bounceY);
+      ctx.drawImage(this.images.tongue, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  private renderHatHolly(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.translate(546, 266);
+    ctx.rotate(0.28);
+    // Two tiny dark green holly leaves
+    ctx.fillStyle = '#2a8f46';
+    ctx.beginPath();
+    ctx.ellipse(-12, 0, 14, 7, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(12, 2, 14, 7, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    // Three bright red berries
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+    ctx.arc(-5, 6, 4.8, 0, Math.PI * 2);
+    ctx.arc(6, 6, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.arc(-1.5, -1.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private renderAltarProps(ctx: CanvasRenderingContext2D): void {
+    const drawPropBadge = (x: number, y: number, label: string, hovered: boolean) => {
+      ctx.save();
+      ctx.font = '700 18px "Noto Sans SC", sans-serif';
+      const w = ctx.measureText(label).width + 22;
+      const bx = x - w / 2;
+      const by = y + 40;
+      ctx.fillStyle = hovered ? 'rgba(245, 196, 81, 0.94)' : 'rgba(20, 11, 8, 0.72)';
+      ctx.strokeStyle = hovered ? '#fff3cc' : 'rgba(245, 196, 81, 0.48)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, w, 28, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = hovered ? '#231108' : '#ffe8b0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x, by + 14.5);
+      ctx.restore();
+    };
+
+    // 1. Bamboo Divination Cup (签筒)
+    {
+      const p = PROP_LAYOUT.shaker;
+      const hov = this.propHover === 'shaker';
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      const shakeRot = this.shakerShake > 0 ? Math.sin(this.elapsed * 48) * 0.34 * this.shakerShake : 0;
+      const lift = hov ? -6 : 0;
+      ctx.translate(0, lift);
+      ctx.rotate(shakeRot);
+
+      // Soft contact shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 34, 34, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fortune sticks poking out of bamboo cup!
+      for (let i = -3; i <= 3; i++) {
+        ctx.save();
+        ctx.rotate(i * 0.085);
+        ctx.fillStyle = i === 0 ? '#f7d060' : '#d6a46c';
+        ctx.fillRect(-3.5, -52 - Math.abs(i % 2) * 8, 7, 46);
+        ctx.fillStyle = '#c1292e';
+        ctx.fillRect(-3.5, -52 - Math.abs(i % 2) * 8, 7, 10);
+        ctx.restore();
+      }
+      // Bamboo cylinder
+      const bg = ctx.createLinearGradient(-28, 0, 28, 0);
+      bg.addColorStop(0, '#5a3216');
+      bg.addColorStop(0.35, '#9d6233');
+      bg.addColorStop(0.7, '#75421f');
+      bg.addColorStop(1, '#3d1e0c');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.roundRect(-27, -22, 54, 58, 8);
+      ctx.fill();
+      ctx.strokeStyle = hov ? '#ffe17d' : '#c98e4b';
+      ctx.lineWidth = hov ? 2.5 : 1.5;
+      ctx.stroke();
+      // Gold band + 签 character
+      ctx.fillStyle = '#f5c451';
+      ctx.font = '700 22px "Ma Shan Zheng", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('签', 0, 8);
+      ctx.restore();
+      drawPropBadge(p.x, p.y, p.label, hov);
+    }
+
+    // 2. Cinnabar Brush & Yellow Talisman Pad (写符)
+    {
+      const p = PROP_LAYOUT.brush;
+      const hov = this.propHover === 'brush';
+      ctx.save();
+      ctx.translate(p.x, p.y + (hov ? -6 : 0));
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      ctx.beginPath();
+      ctx.ellipse(0, 32, 42, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Yellow talisman parchment stack
+      ctx.save();
+      ctx.rotate(-0.08);
+      ctx.fillStyle = '#f2c14e';
+      ctx.strokeStyle = hov ? '#fff2b2' : '#9c6615';
+      ctx.lineWidth = hov ? 2.5 : 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-30, -24, 56, 52, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Red cinnabar brush strokes preview
+      ctx.strokeStyle = '#c81d25';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-14, -12);
+      ctx.lineTo(12, -12);
+      ctx.moveTo(-1, -16);
+      ctx.lineTo(-1, 16);
+      ctx.moveTo(-12, 4);
+      ctx.quadraticCurveTo(0, -4, 14, 10);
+      ctx.stroke();
+      ctx.restore();
+
+      // Wooden brush resting diagonally across
+      ctx.save();
+      ctx.rotate(0.58);
+      ctx.fillStyle = '#5c2a18';
+      ctx.fillRect(-4, -44, 8, 66);
+      ctx.fillStyle = '#d62828';
+      ctx.beginPath();
+      ctx.moveTo(-4, 22);
+      ctx.lineTo(4, 22);
+      ctx.lineTo(0, 38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+      drawPropBadge(p.x, p.y, p.label, hov);
+    }
+
+    // 3. Flippable Wooden Sign (不准不要钱 / 俗钱退散 / 仙家也要吃饭)
+    {
+      const p = PROP_LAYOUT.sign;
+      const hov = this.propHover === 'sign';
+      ctx.save();
+      ctx.translate(p.x, p.y + (hov ? -6 : 0));
+      const scaleX = this.signFlipAnim > 0 ? Math.abs(Math.cos(this.signFlipAnim * Math.PI)) : 1;
+      ctx.scale(Math.max(0.08, scaleX), 1);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 32, 48, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const sg = ctx.createLinearGradient(-48, -28, 48, 28);
+      sg.addColorStop(0, '#c89b62');
+      sg.addColorStop(0.5, '#e8c284');
+      sg.addColorStop(1, '#a97740');
+      ctx.fillStyle = sg;
+      ctx.strokeStyle = hov ? '#fff0a8' : '#4a2811';
+      ctx.lineWidth = hov ? 3.5 : 3;
+      ctx.beginPath();
+      ctx.roundRect(-50, -28, 100, 58, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      const [line1, line2] = SIGN_LABELS[this.signMode];
+      ctx.fillStyle = this.signMode === 2 ? '#b5171e' : '#2e1608';
+      ctx.font = '900 17px "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(line1, 0, -9);
+      ctx.font = '700 16px "Noto Sans SC", sans-serif';
+      ctx.fillText(line2, 0, 12);
+
+      ctx.restore();
+      drawPropBadge(p.x, p.y, p.label, hov);
+    }
+
+    // 4. Mystic Crystal Ball (水晶球 — tap or rub to charge!)
+    {
+      const p = PROP_LAYOUT.crystal;
+      const hov = this.propHover === 'crystal';
+      ctx.save();
+      ctx.translate(p.x, p.y + (hov ? -6 : 0));
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 33, 36, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ornate bronze stand
+      ctx.fillStyle = '#4e311d';
+      ctx.beginPath();
+      ctx.roundRect(-24, 16, 48, 16, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#d4a24c';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Outer psychic glow
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 3.5) + this.crystalCharge * 0.9;
+      const og = ctx.createRadialGradient(0, -8, 10, 0, -8, 50 + this.crystalCharge * 22);
+      og.addColorStop(0, `rgba(196, 125, 255, ${0.35 + pulse * 0.2})`);
+      og.addColorStop(1, 'rgba(130, 60, 220, 0)');
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(0, -8, 52 + this.crystalCharge * 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crystal sphere
+      const cg = ctx.createRadialGradient(-10, -20, 4, 0, -8, 32);
+      cg.addColorStop(0, '#f3dcff');
+      cg.addColorStop(0.35, '#9d4edd');
+      cg.addColorStop(0.75, '#4c1d95');
+      cg.addColorStop(1, '#1e0b42');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, -8, 31, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Internal swirling golden nebula dots
+      for (let i = 0; i < 6; i++) {
+        const a = this.elapsed * (1.8 + this.crystalCharge * 5) + i * 1.05;
+        const rr = 10 + (i % 3) * 6;
+        ctx.fillStyle = 'rgba(255, 232, 160, 0.85)';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * rr, -8 + Math.sin(a * 1.2) * rr * 0.7, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Specular glass highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.beginPath();
+      ctx.ellipse(-11, -21, 9, 5, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawPropBadge(p.x, p.y, this.crystalCharge > 0.1 ? '揉搓起卦中…' : p.label, hov);
+    }
+
+    // 5. Daily Piggy Mascot (小红猪) OR Christmas Cake in Finale!
+    {
+      const p = PROP_LAYOUT.piggy;
+      const hov = this.propHover === 'piggy';
+      const hop = this.piggyBounce > 0 ? Math.sin(this.piggyBounce * Math.PI) * -22 : 0;
+      ctx.save();
+      ctx.translate(p.x, p.y + (hov ? -6 : 0) + hop);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 32 - hop * 0.4, 42, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.finaleCakeActive) {
+        // Warm glowing Christmas Cake on the altar!
+        ctx.fillStyle = '#fff5e4';
+        ctx.beginPath();
+        ctx.roundRect(-36, -10, 72, 40, 10);
+        ctx.fill();
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath();
+        ctx.roundRect(-38, -14, 76, 15, 8);
+        ctx.fill();
+        // Candle & flickering flame
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(-3.5, -38, 7, 24);
+        const fSize = 7 + Math.sin(this.elapsed * 18) * 1.5;
+        ctx.fillStyle = '#ff9f1c';
+        ctx.beginPath();
+        ctx.ellipse(0, -45, fSize * 0.65, fSize, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff3b0';
+        ctx.beginPath();
+        ctx.arc(0, -43, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (this.images.piggy_red?.complete) {
+        const w = 104;
+        const h = 76;
+        ctx.drawImage(this.images.piggy_red, -w / 2, -h / 2 - 2, w, h);
+      }
+      ctx.restore();
+      drawPropBadge(p.x, p.y, this.finaleCakeActive ? '圣诞蛋糕' : p.label, hov);
+    }
+  }
+
+  private renderHeldTalisman(ctx: CanvasRenderingContext2D): void {
+    if (!this.heldTalismanImg) return;
+    const rem = this.heldTalismanUntil - this.elapsed;
+    const alpha = Math.min(1, rem * 1.5);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(182, 650 + Math.sin(this.elapsed * 3.5) * 8);
+    ctx.rotate(-0.14 + Math.sin(this.elapsed * 2.4) * 0.04);
+
+    // Golden shadow glow
+    ctx.shadowColor = 'rgba(255, 208, 82, 0.72)';
+    ctx.shadowBlur = 24;
+    ctx.drawImage(this.heldTalismanImg, -82, -124, 164, 248);
+    ctx.restore();
+  }
+
+  private renderFortuneStickPop(ctx: CanvasRenderingContext2D): void {
+    const st = this.flyingStickText;
+    if (!st) return;
+    const alpha = Math.min(1, st.timer * 1.4);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const cx = 195;
+    const cy = 620 + Math.sin(this.elapsed * 4) * 5;
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.08);
+
+    // Bamboo fortune stick plaque
+    const grad = ctx.createLinearGradient(-58, -110, 58, 110);
+    grad.addColorStop(0, '#f5d284');
+    grad.addColorStop(1, '#c98b3e');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#6b2d0c';
+    ctx.lineWidth = 3.5;
+    ctx.shadowColor = 'rgba(255, 206, 92, 0.65)';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.roundRect(-64, -95, 128, 188, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#b5171e';
+    ctx.font = '900 26px "ZCOOL KuaiLe", "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(st.rank, 0, -48);
+
+    ctx.fillStyle = '#2d1407';
+    ctx.font = '700 20px "Noto Sans SC", sans-serif';
+    const chars = st.title;
+    // Wrap into two lines if needed
+    if (chars.length > 5) {
+      ctx.fillText(chars.slice(0, 5), 0, 2);
+      ctx.fillText(chars.slice(5, 10), 0, 32);
+    } else {
+      ctx.fillText(chars, 0, 12);
+    }
+    ctx.restore();
+  }
+
+  private renderHostBubble(ctx: CanvasRenderingContext2D): void {
+    const rem = this.hostCaptionUntil - this.elapsed;
+    const alpha = Math.min(1, rem * 2.2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    ctx.font = '700 20px "PingFang SC", "Noto Sans CJK SC", sans-serif';
+    const maxW = this.callerPiPActive ? 355 : 410;
+    const words = Array.from(this.hostCaption);
+    const lines: string[] = [];
+    let cur = '';
+    for (const ch of words) {
+      if (ctx.measureText(cur + ch).width > maxW - 32) {
+        lines.push(cur);
+        cur = ch;
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur) lines.push(cur);
+    const shown = lines.slice(0, 3);
+
+    const bw = Math.min(
+      maxW,
+      Math.max(...shown.map((l) => ctx.measureText(l).width)) + 32
+    );
+    const bh = shown.length * 28 + 20;
+    // Stay strictly inside mobile visible horizontal frame (x >= 88) AND left of Caller PiP (x <= 462)!
+    const bx = this.callerPiPActive
+      ? Math.max(88, Math.min(458 - bw, 92))
+      : Math.max(88, Math.min(680 - bw, 155));
+    const by = Math.max(176, 294 - bh);
+
+    ctx.fillStyle = 'rgba(255, 249, 235, 0.94)';
+    ctx.strokeStyle = '#d49a3a';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tail pointing toward Daxian
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.moveTo(bx + bw * 0.65, by + bh - 2);
+    ctx.lineTo(bx + bw * 0.78, by + bh + 15);
+    ctx.lineTo(bx + bw * 0.82, by + bh - 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#2b1509';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    shown.forEach((line, idx) => {
+      ctx.fillText(line, bx + 17, by + 12 + idx * 29);
+    });
+    ctx.restore();
+  }
+
+  private renderGiftEffects(ctx: CanvasRenderingContext2D): void {
+    for (const g of this.giftEffects) {
+      const p = g.t / g.duration;
+      if (g.type === 'rocket') {
+        // Giant Golden Rocket blazing diagonally across screen!
+        const fp = Math.min(1, p / 0.68);
+        const rx = -80 + fp * (STAGE_W + 220);
+        const ry = STAGE_H * 0.8 - fp * STAGE_H * 0.78;
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(-0.72);
+        // Flame
+        const fl = 44 + Math.sin(this.elapsed * 45) * 14;
+        ctx.fillStyle = '#ff9f1c';
+        ctx.beginPath();
+        ctx.moveTo(-18, 35);
+        ctx.lineTo(18, 35);
+        ctx.lineTo(0, 35 + fl);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff3b0';
+        ctx.beginPath();
+        ctx.moveTo(-9, 35);
+        ctx.lineTo(9, 35);
+        ctx.lineTo(0, 35 + fl * 0.6);
+        ctx.closePath();
+        ctx.fill();
+        // Rocket body
+        const rg = ctx.createLinearGradient(-28, 0, 28, 0);
+        rg.addColorStop(0, '#c1121f');
+        rg.addColorStop(0.5, '#ffd166');
+        rg.addColorStop(1, '#c1121f');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(0, -68);
+        ctx.quadraticCurveTo(32, -20, 26, 36);
+        ctx.lineTo(-26, 36);
+        ctx.quadraticCurveTo(-32, -20, 0, -68);
+        ctx.fill();
+        // Fins
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath();
+        ctx.moveTo(-24, 12);
+        ctx.lineTo(-46, 44);
+        ctx.lineTo(-20, 36);
+        ctx.moveTo(24, 12);
+        ctx.lineTo(46, 44);
+        ctx.lineTo(20, 36);
+        ctx.fill();
+        // Taiji porthole!
+        ctx.fillStyle = '#141414';
+        ctx.beginPath();
+        ctx.arc(0, -8, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff9e6';
+        ctx.beginPath();
+        ctx.arc(0, -8, 10, -Math.PI / 2, Math.PI / 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (g.type === 'koi') {
+        // Shimmering Lucky Koi leaping in a golden arc across the studio!
+        const x = -80 + p * (STAGE_W + 160);
+        const y = 780 - Math.sin(p * Math.PI) * 380;
+        const slope = -Math.cos(p * Math.PI) * 0.85;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(slope);
+        ctx.shadowColor = '#ffbe0b';
+        ctx.shadowBlur = 22;
+        ctx.fillStyle = '#ff595e';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 56, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.moveTo(-48, 0);
+        ctx.lineTo(-86, -24 + Math.sin(this.elapsed * 22) * 8);
+        ctx.lineTo(-82, 24 + Math.sin(this.elapsed * 22) * 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(34, -5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#111';
+        ctx.beginPath();
+        ctx.arc(35, -5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (g.type === 'piggy_balloon' && this.images.piggy_red?.complete) {
+        const x = STAGE_W * 0.25 + Math.sin(p * Math.PI * 2) * 120;
+        const y = STAGE_H * 0.85 - p * (STAGE_H * 0.9);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.sin(this.elapsed * 4) * 0.08);
+        ctx.drawImage(this.images.piggy_red, -76, -56, 152, 112);
+        ctx.restore();
+      }
+    }
+  }
+
+  private renderParticles(ctx: CanvasRenderingContext2D): void {
+    for (const p of this.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+
+      if (p.kind === 'heart') {
+        const s = p.size * 0.55;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.65);
+        ctx.bezierCurveTo(-s * 1.3, -s * 0.3, -s * 0.7, -s * 1.25, 0, -s * 0.4);
+        ctx.bezierCurveTo(s * 0.7, -s * 1.25, s * 1.3, -s * 0.3, 0, s * 0.65);
+        ctx.fill();
+      } else if (p.kind === 'sparkle') {
+        ctx.fillStyle = p.color;
+        const s = p.size;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.quadraticCurveTo(0, 0, s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, s);
+        ctx.quadraticCurveTo(0, 0, -s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, -s);
+        ctx.fill();
+      } else if (p.kind === 'coin') {
+        // Spinning 3D Gold Ingot (元宝)
+        ctx.fillStyle = '#f5b82e';
+        ctx.strokeStyle = '#9c5a00';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 3, p.size * 0.75, p.size * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffe985';
+        ctx.beginPath();
+        ctx.arc(0, -2, p.size * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'tear') {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'confetti') {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size * 0.6, -p.size * 0.35, p.size * 1.2, p.size * 0.7);
+      } else if (p.kind === 'snow') {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'ripple') {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
