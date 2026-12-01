@@ -122,6 +122,8 @@ export class LiveStudioRenderer {
 
   // Prop interactive states
   private propHover: PropId | null = null;
+  private highlightedProp: PropId | null = null;
+  private pendingTap: { propId?: PropId; bodyHit?: 'daxian_ear' | 'daxian_glasses' | 'daxian_hat' | 'daxian_face'; startX: number; startY: number; stageX: number; stageY: number } | null = null;
   private shakerShake = 0;
   private crystalCharge = 0;
   private crystalRubbing = false;
@@ -188,6 +190,9 @@ export class LiveStudioRenderer {
       shock: 'daxian_shock.png',
       piggy_red: 'prop_piggy_red.png',
       piggy_lemon: 'prop_piggy_lemon.png',
+      journey_la: 'journey_la.jpg',
+      journey_london: 'journey_london.jpg',
+      journey_alps: 'journey_alps.jpg',
     };
 
     let remaining = Object.keys(files).length;
@@ -232,13 +237,19 @@ export class LiveStudioRenderer {
     this.canvas.height = Math.max(1, Math.round(rect.height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Cover horizontally/vertically while keeping Daxian + desk props framed cleanly
+    // Cover cleanly while guaranteeing desk props + badges (stage y <= 972) stay above bottom chat area
     const sx = rect.width / STAGE_W;
     const sy = rect.height / STAGE_H;
     this.scale = Math.max(sx, sy);
     this.offsetX = (rect.width - STAGE_W * this.scale) * 0.5;
-    // Slight upward bias so desk props at y=960 always stay above chat area on shorter screens
-    const rawOffsetY = (rect.height - STAGE_H * this.scale) * 0.42;
+    let rawOffsetY = (rect.height - STAGE_H * this.scale) * 0.42;
+    // On shorter mobile viewports (e.g., 390x664 / 375x667), bias upward slightly so desk badges never collide with chat
+    const desiredPropBottom = rect.height - Math.max(198, rect.height * 0.285);
+    const maxOffsetForProps = desiredPropBottom - 968 * this.scale;
+    const minOffsetForHat = 56 - 210 * this.scale; // Keep Daxian's ears/hat safely below top HUD
+    if (rawOffsetY > maxOffsetForProps) {
+      rawOffsetY = Math.max(minOffsetForHat, maxOffsetForProps);
+    }
     this.offsetY = rawOffsetY;
   };
 
@@ -291,6 +302,8 @@ export class LiveStudioRenderer {
 
       const propId = this.hitTestProp(pt.x, pt.y);
       if (propId) {
+        // Prevent mobile browsers from synthesizing a delayed click that penetrates newly opened overlays!
+        e.preventDefault();
         if (propId === 'crystal') {
           this.crystalRubbing = true;
           this.crystalCharge = Math.min(1, this.crystalCharge + 0.36);
@@ -303,25 +316,67 @@ export class LiveStudioRenderer {
             this.onCrystalCharged?.();
             return;
           }
+          this.onInteraction?.({ type: 'prop', propId, x: pt.x, y: pt.y });
+          return;
         }
-        this.onInteraction?.({ type: 'prop', propId, x: pt.x, y: pt.y });
+        // Defer modal-opening/discrete prop activation to pointerup so touch cannot click-through
+        this.pendingTap = {
+          propId,
+          startX: e.clientX,
+          startY: e.clientY,
+          stageX: pt.x,
+          stageY: pt.y,
+        };
         return;
       }
 
       const bodyHit = this.hitTestDaxian(pt.x, pt.y);
       if (bodyHit) {
-        this.handleDirectDaxianTap(bodyHit, pt.x, pt.y);
-        this.onInteraction?.({ type: bodyHit, x: pt.x, y: pt.y });
+        this.pendingTap = {
+          bodyHit,
+          startX: e.clientX,
+          startY: e.clientY,
+          stageX: pt.x,
+          stageY: pt.y,
+        };
       }
     };
 
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       this.crystalRubbing = false;
+      const tap = this.pendingTap;
+      this.pendingTap = null;
+      if (!tap || !this.isLive) return;
+
+      const moveDist = Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY);
+      if (moveDist > 26) return;
+
+      if (tap.propId) {
+        this.onInteraction?.({
+          type: 'prop',
+          propId: tap.propId,
+          x: tap.stageX,
+          y: tap.stageY,
+        });
+      } else if (tap.bodyHit) {
+        this.handleDirectDaxianTap(tap.bodyHit, tap.stageX, tap.stageY);
+        this.onInteraction?.({
+          type: tap.bodyHit,
+          x: tap.stageX,
+          y: tap.stageY,
+        });
+      }
+    };
+
+    const onCancel = () => {
+      this.crystalRubbing = false;
+      this.pendingTap = null;
     };
 
     this.canvas.addEventListener('pointermove', onMove);
     this.canvas.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
   }
 
   private hitTestProp(x: number, y: number): PropId | null {
@@ -412,11 +467,21 @@ export class LiveStudioRenderer {
     }
   }
 
-  public setWindowScene(scene: WindowScene): void {
+  public setWindowScene(scene: WindowScene, instant = false): void {
+    if (instant) {
+      this.prevWindowScene = scene;
+      this.windowScene = scene;
+      this.sceneBlend = 1;
+      return;
+    }
     if (scene === this.windowScene) return;
     this.prevWindowScene = this.windowScene;
     this.windowScene = scene;
     this.sceneBlend = 0;
+  }
+
+  public setHighlightedProp(prop: PropId | null): void {
+    this.highlightedProp = prop;
   }
 
   public setSignMode(mode: SignMode): void {
@@ -907,6 +972,32 @@ export class LiveStudioRenderer {
     const drawScene = (scene: WindowScene, alpha: number) => {
       ctx.save();
       ctx.globalAlpha = alpha;
+
+      // Use generated 3D holiday art inside the arched window for destination scenes!
+      const artKey =
+        scene === 'la_sunset'
+          ? 'journey_la'
+          : scene === 'london_lights'
+          ? 'journey_london'
+          : scene === 'alps_finale'
+          ? 'journey_alps'
+          : null;
+      const artImg = artKey ? this.images[artKey] : null;
+      if (artImg && artImg.complete && artImg.naturalWidth > 0) {
+        ctx.drawImage(artImg, 102, 118, 318, 548);
+        if (scene === 'alps_finale' || scene === 'london_lights') {
+          for (const f of this.windowFlakes) {
+            ctx.fillStyle =
+              scene === 'alps_finale' ? 'rgba(255, 248, 225, 0.85)' : 'rgba(235, 247, 255, 0.82)';
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        return;
+      }
+
       const grad = ctx.createLinearGradient(0, 120, 0, 665);
       if (scene === 'rain') {
         grad.addColorStop(0, '#0a1226');
@@ -1568,6 +1659,27 @@ export class LiveStudioRenderer {
   }
 
   private renderAltarProps(ctx: CanvasRenderingContext2D): void {
+    // Organic zero-clutter story cue: subtle golden breathing aura behind the relevant prop
+    if (this.highlightedProp && this.isLive) {
+      const hp = PROP_LAYOUT[this.highlightedProp];
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 4.2);
+      ctx.save();
+      const hg = ctx.createRadialGradient(hp.x, hp.y, 12, hp.x, hp.y, hp.r + 18 + pulse * 10);
+      hg.addColorStop(0, `rgba(255, 224, 122, ${0.32 + pulse * 0.22})`);
+      hg.addColorStop(0.65, `rgba(245, 180, 60, ${0.14 + pulse * 0.12})`);
+      hg.addColorStop(1, 'rgba(245, 180, 60, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(hp.x, hp.y, hp.r + 22 + pulse * 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 232, 146, ${0.45 + pulse * 0.4})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(hp.x, hp.y, hp.r - 4 + pulse * 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     const drawPropBadge = (x: number, y: number, label: string, hovered: boolean) => {
       ctx.save();
       ctx.font = '700 18px "Noto Sans SC", sans-serif';
@@ -1901,30 +2013,47 @@ export class LiveStudioRenderer {
 
     ctx.font = '700 20px "PingFang SC", "Noto Sans CJK SC", sans-serif';
     const maxW = this.callerPiPActive ? 355 : 410;
+    const noLineStart = /^[，。！？、；：）》】”’…~—.,!?;:]/;
     const words = Array.from(this.hostCaption);
     const lines: string[] = [];
     let cur = '';
     for (const ch of words) {
-      if (ctx.measureText(cur + ch).width > maxW - 32) {
-        lines.push(cur);
-        cur = ch;
+      if (ctx.measureText(cur + ch).width > maxW - 32 && cur.length > 0) {
+        if (noLineStart.test(ch) && cur.length > 1) {
+          // Pull punctuation onto current line if barely over, or pull last char down with it
+          if (ctx.measureText(cur + ch).width <= maxW - 14) {
+            lines.push(cur + ch);
+            cur = '';
+          } else {
+            const prevArr = Array.from(cur);
+            const carry = prevArr.pop() || '';
+            lines.push(prevArr.join(''));
+            cur = carry + ch;
+          }
+        } else {
+          lines.push(cur);
+          cur = ch;
+        }
       } else {
         cur += ch;
       }
     }
     if (cur) lines.push(cur);
     const shown = lines.slice(0, 3);
+    if (lines.length > 3 && shown[2]) {
+      shown[2] = shown[2].slice(0, -1) + '…';
+    }
 
     const bw = Math.min(
-      maxW,
-      Math.max(...shown.map((l) => ctx.measureText(l).width)) + 32
+      maxW + 10,
+      Math.max(...shown.map((l) => ctx.measureText(l).width)) + 34
     );
     const bh = shown.length * 28 + 20;
     // Stay strictly inside mobile visible horizontal frame (x >= 88) AND left of Caller PiP (x <= 462)!
     const bx = this.callerPiPActive
       ? Math.max(88, Math.min(458 - bw, 92))
       : Math.max(88, Math.min(680 - bw, 155));
-    const by = Math.max(176, 294 - bh);
+    const by = Math.max(198, 298 - bh);
 
     ctx.fillStyle = 'rgba(255, 249, 235, 0.94)';
     ctx.strokeStyle = '#d49a3a';

@@ -24,6 +24,7 @@ export class TalismanDrawer {
   private strokeCount = 0;
   private activeGuide = '';
   private activeLabel = '大仙亲笔灵符';
+  private armedAt = 0;
   private onComplete: (result: TalismanResult) => void;
   private onCancel: () => void;
 
@@ -34,6 +35,7 @@ export class TalismanDrawer {
   ) {
     this.onComplete = onComplete;
     this.onCancel = onCancel;
+    this.armedAt = performance.now() + 360;
 
     this.overlay = document.createElement('div');
     this.overlay.className = 'talisman-modal';
@@ -145,6 +147,8 @@ export class TalismanDrawer {
   private bindEvents(): void {
     const onDown = (e: PointerEvent) => {
       e.preventDefault();
+      e.stopPropagation();
+      if (performance.now() < this.armedAt) return;
       this.canvas.setPointerCapture(e.pointerId);
       this.drawing = true;
       this.lastPt = this.getCanvasPoint(e);
@@ -189,7 +193,13 @@ export class TalismanDrawer {
     this.canvas.addEventListener('pointerup', onUp);
     this.canvas.addEventListener('pointercancel', onUp);
 
+    this.overlay.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.overlay.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (performance.now() < this.armedAt) {
+        e.preventDefault();
+        return;
+      }
       const target = (e.target as HTMLElement).closest('button');
       if (!target) return;
       const action = target.dataset.action;

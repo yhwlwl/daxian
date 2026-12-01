@@ -1,46 +1,97 @@
-import { TanPunishmentType } from '../types';
+import {
+  BickerCulpritCanon,
+  FishColorCanon,
+  FishFacingCanon,
+  FishPostureCanon,
+  SkepticItemCanon,
+  TanActivityCanon,
+  TanFacingCanon,
+  TanPunishmentType,
+  WeatherPredictionKind,
+} from '../types';
+
+export type UtteranceIntent =
+  | 'cancel_punishment'
+  | 'punish_tan'
+  | 'refusal_or_hangup'
+  | 'rematch'
+  | 'final_confirm'
+  | 'absurd_joke'
+  | 'negate_candidate'
+  | 'revise_guess'
+  | 'probe_question'
+  | 'tentative_guess'
+  | 'direct_guess'
+  | 'chitchat';
 
 export interface ParsedUtterance {
   raw: string;
+  intent: UtteranceIntent;
   isQuestion: boolean;
+  isTentative: boolean;
   isRevision: boolean;
   isRevealIntent: boolean;
   isRefusalOrHangup: boolean;
   isAbsurdJoke: boolean;
   isRematchRequest: boolean;
-  // Multi-question attribute probes (supports asking multiple things in one sentence!)
+  isNegation: boolean;
+  cancelledAction?: TanPunishmentType;
   probes: {
     temp: boolean;
     light: boolean;
     sound: boolean;
     smell: boolean;
     weight: boolean;
+    edible: boolean;
     posture: boolean;
+    furniture: boolean;
+    legMotion: boolean;
     direction: boolean;
     clothes: boolean;
+    colorTone: boolean;
     activity: boolean;
+    location: boolean;
+    timeline: boolean;
+    window: boolean;
+    trash: boolean;
+    roommateAsk: boolean;
     clueRequest: boolean;
   };
-  // Semantic canonical guess extraction (synonym-normalized!)
   guesses: {
-    posture?: 'crossleg' | 'crossed_knee' | 'leaning' | 'standing';
-    facing?: 'north' | 'south' | 'east' | 'west' | 'window' | 'lamp';
-    color?: 'red' | 'green' | 'white' | 'blue';
-    activity?: 'sweet_potato' | 'spin_pen' | 'milk_tea' | 'screenshot';
-    item?: 'coffee_potato' | 'mulled_wine' | 'luosifen' | 'cat_figure' | 'candy_tin' | 'empty';
-    culprit?: 'roommate' | 'self' | 'cat';
+    posture?: FishPostureCanon;
+    postureLabel?: string;
+    facing?: FishFacingCanon | TanFacingCanon;
+    facingLabel?: string;
+    color?: FishColorCanon;
+    colorLabel?: string;
+    outfitHint?: string;
+    activity?: TanActivityCanon;
+    activityLabel?: string;
+    item?: SkepticItemCanon;
+    itemLabel?: string;
+    culprit?: BickerCulpritCanon;
+    culpritLabel?: string;
     destination?: string;
     destinationScene?: 'alps_finale' | 'la_sunset' | 'london_lights';
   };
-  // Direct free-text punishment / rule commands toward Tan Daoyou!
+  negatedGuesses: {
+    posture?: FishPostureCanon;
+    facing?: FishFacingCanon | TanFacingCanon;
+    color?: FishColorCanon;
+    activity?: TanActivityCanon;
+    item?: SkepticItemCanon;
+    culprit?: BickerCulpritCanon;
+    label?: string;
+  };
   tanCommand?: {
     action: TanPunishmentType;
+    mentionsTan: boolean;
     customRuleText?: string;
   };
-  // Global live intents
   globalIntents: {
     rainStop: boolean;
     rainChaos: boolean;
+    weatherPredict?: WeatherPredictionKind;
     namingRule: boolean;
     thankRocket: boolean;
     feeBanter: boolean;
@@ -49,178 +100,422 @@ export interface ParsedUtterance {
   };
 }
 
+const NEGATION_PREFIX =
+  /(?:千万别|先不要|先别|不要|不用|不必|别把|别给|别再|别|不许|不能|暂停|取消|算了不|先不|还是别|还是不要|别乱|不是|并非|不像|绝对不是|肯定不是|应该不是|不像是|排除|不算|没必要|不用给)\s*$/;
+
+function isPatternNegated(text: string, pattern: RegExp): boolean {
+  const m = pattern.exec(text);
+  if (!m || m.index === undefined) return false;
+  const before = text.slice(Math.max(0, m.index - 10), m.index);
+  return NEGATION_PREFIX.test(before);
+}
+
+function matchWithNegation(
+  text: string,
+  pattern: RegExp
+): { matched: boolean; negated: boolean } {
+  const m = pattern.exec(text);
+  if (!m || m.index === undefined) return { matched: false, negated: false };
+  const before = text.slice(Math.max(0, m.index - 10), m.index);
+  return { matched: true, negated: NEGATION_PREFIX.test(before) };
+}
+
+export const POSTURE_LABELS: Record<FishPostureCanon, string> = {
+  crossleg: '盘腿窝沙发',
+  crossed_knee: '翘二郎腿',
+  lounging: '窝床躺着',
+  leaning: '趴桌/坐桌旁',
+  standing: '站着',
+};
+
+export const FACING_LABELS: Record<FishFacingCanon | TanFacingCanon, string> = {
+  window: '靠窗/背窗',
+  lamp: '对着台灯',
+  front: '朝正前方',
+  north: '朝正北',
+  south: '朝正南',
+  east: '朝正东',
+  west: '朝正西',
+};
+
+export const COLOR_LABELS: Record<FishColorCanon, string> = {
+  red: '红色系',
+  green: '绿色系',
+  white: '浅色/奶白',
+  blue: '深蓝/深色',
+};
+
+export const ACTIVITY_LABELS: Record<TanActivityCanon, string> = {
+  sweet_potato: '吃烤红薯',
+  spin_pen: '转笔',
+  milk_tea: '喝热奶茶',
+  screenshot: '偷截黑图',
+};
+
+export const ITEM_LABELS: Record<SkepticItemCanon, string> = {
+  coffee_potato: '冰美式+烤红薯',
+  mulled_wine: '热红酒',
+  luosifen: '螺蛳粉',
+  cat_figure: '橘猫手办',
+  candy_tin: '薄荷糖铁盒',
+  empty: '空的/空气',
+};
+
+export const CULPRIT_LABELS: Record<BickerCulpritCanon, string> = {
+  roommate: '室友偷吃',
+  self: '自己梦游吃的',
+  cat: '窗台野猫顺走',
+};
+
 /**
- * Rich Chinese Natural-Language & Synonym Parser for Live Broadcast Free-Text Play.
- * Supports synonyms, multi-question sentences, guess revision ("改猜..."), absurd improv,
- * and direct free-text punishments against Tan Daoyou — 100% local & offline!
+ * V2.0 Natural-Language Intent, Negation, Multi-Question & Colloquial Synonym Engine.
+ * Strictly separates inquiry, negation, tentative guessing, revision, and explicit confirmation
+ * so players can speak freely without accidentally triggering irreversible settlements or punishments.
  */
 export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
   const raw = rawInput.trim();
   const lower = raw.toLowerCase();
 
-  const isQuestion = /[?？]|吗|嘛|呢|啥|什么|是不是|有没有|哪|几|怎么/.test(raw);
-  const isRevision = /不对|改猜|改口|重猜|撤回|算了还是|换一个|刚才不算|我觉得其实/.test(raw);
-  const isRevealIntent = /揭晓|开镜头|关磨砂|亮答案|拍板|锁定答案|公布|开盖|打开看/.test(raw);
-  const isRefusalOrHangup = /不给算|拒算|下麦|挂麦|下一个|下一位|不算了|滚下麦|换人/.test(raw);
-  const isRematchRequest = /加赛|再来一局|再来一把|重来|不服|再猜/.test(raw);
-  const isAbsurdJoke = /倒立|火星|外星|奥特曼|披着|飞天|修仙|御剑|猪精|洗头|劈叉|隐身|吞剑|变身/.test(raw);
+  // 1. Structural Discourse Markers
+  const hasQuestionMark = /[?？]/.test(raw);
+  const hasInterrogativeWord =
+    /(?:吗|嘛|呢|啥|什么|哪里|在哪|哪儿|哪边|哪个|几点|几时|何时|多久|怎么|如何|是不是|有没有|可不可以|能不能|还是|请问|到底|查一下|看看有没有|听听|告诉我|说说看)/.test(
+      raw
+    );
+  const isQuestion = hasQuestionMark || hasInterrogativeWord;
 
+  const isRevision =
+    /(?:不对|改猜|改口|重猜|撤回|换成|改成|换一个|刚才不算|我觉得其实|算了还是|应该改成|修正为)/.test(
+      raw
+    );
+  const isTentative =
+    /(?:先猜|我猜|猜是|盲猜|感觉是|我感觉|我觉得|估计|暂定|大概|像是|应该是|可能是|试试看|猜一下|猜测)/.test(
+      raw
+    );
+  const isRevealIntent =
+    /(?:揭晓|开镜头|关磨砂|亮答案|拍板|锁定答案|公布答案|开盖|打开看|就这个答案|就这个了|确定答案|最终答案|最终确认|定案|宣判|揭开谜底)/.test(
+      raw
+    );
+  const isFinalAssert =
+    /(?:我断定|我宣布|真凶就是|凶手就是|肯定是|绝对是|一定是|铁定是|就是这个)/.test(raw) &&
+    !isQuestion;
+  const isRematchRequest = /(?:加赛|再来一局|再来一把|重来一局|不服再来|再猜一次|再来一次)/.test(raw);
+  const isAbsurdJoke =
+    /(?:倒立|火星|外星|奥特曼|飞天|修仙|御剑|猪精|洗头|劈叉|隐身|吞剑|变身|宇宙|开飞机|骑恐龙|搓螺旋丸|念咒飞升)/.test(
+      raw
+    );
+
+  // Explicit hangup/refusal (never triggered by casual "算了不要禁言")
+  const isRefusalOrHangup =
+    /(?:不给算|拒算|挂麦|下麦吧|下一位|换下一位|不算了|滚下麦|挂断连麦)/.test(raw) &&
+    !isPatternNegated(raw, /(?:挂麦|下麦|拒算)/);
+
+  // 2. Check Punishment Commands WITH Negation Protection (Fixes P0-4!)
+  const mentionsTan = /(?:谭|道友|榜一|场控|房管|小谭)/.test(raw);
+  const punishSpecs: Array<{ action: TanPunishmentType; regex: RegExp }> = [
+    { action: 'unmute', regex: /(?:解禁|放出|解除禁言|放你出来|取消禁言)/ },
+    { action: 'mute', regex: /(?:禁言|闭嘴吧|捂嘴|关小黑屋|封嘴)/ },
+    { action: 'restore_mod', regex: /(?:恢复房管|还你房管|重新当房管)/ },
+    { action: 'demote', regex: /(?:撤.*房管|取消房管|剥夺房管|降为平民|撸了房管|撸掉房管)/ },
+    { action: 'kick_mic', regex: /(?:踢下麦|踢出去|踹下麦|拉下麦)/ },
+    { action: 'confiscate', regex: /(?:没收俗钱|充公|把元宝交出来|没收元宝)/ },
+    { action: 'fine_milktea', regex: /(?:罚.*奶茶|交奶茶|请喝奶茶)/ },
+    { action: 'fine_dumpling', regex: /(?:罚.*饺子|交饺子|请吃饺子)/ },
+    { action: 'fine_rocket', regex: /(?:罚.*火箭|刷火箭赎罪)/ },
+    { action: 'fine_cake', regex: /(?:罚.*蛋糕|交蛋糕)/ },
+    { action: 'apology', regex: /(?:写检讨|罚检讨|公开检讨|写道歉信)/ },
+    { action: 'talisman_seal', regex: /(?:贴符|封印|镇住谭|糊.*一脸符|糊脑门)/ },
+    { action: 'forgive', regex: /(?:原谅你|饶了你|赦免|放过你|饶他一回)/ },
+  ];
+
+  let tanCommand: ParsedUtterance['tanCommand'];
+  let cancelledAction: TanPunishmentType | undefined;
+
+  const ruleMatch = raw.match(/(?:新行规|立个行规|定个行规|宣布行规|以后规定)[：:：\s]*(.+)/);
+  if (ruleMatch && ruleMatch[1]?.trim().length >= 2 && !isPatternNegated(raw, /(?:新行规|立个行规|定个行规)/)) {
+    tanCommand = {
+      action: 'new_rule',
+      mentionsTan: true,
+      customRuleText: ruleMatch[1].trim().slice(0, 26),
+    };
+  } else {
+    for (const spec of punishSpecs) {
+      const res = matchWithNegation(raw, spec.regex);
+      if (res.matched) {
+        if (res.negated) {
+          cancelledAction = spec.action;
+        } else if (!isQuestion || /要不要/.test(raw) === false) {
+          // Do not execute punishments when the player is only asking a question ("要不要禁言他？")
+          if (!/(?:要不要|该不该|是不是该|能不能)/.test(raw)) {
+            tanCommand = { action: spec.action, mentionsTan };
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // 3. Rich Multi-Dimensional Attribute Probes
   const probes = {
-    temp: /冷|热|暖|冰|烫|凉|温度|空调|暖气/.test(raw),
-    light: /亮|暗|光|灯|太阳|黑|阴影|窗户/.test(raw),
-    sound: /声|响|听|晃|敲|动静|安静|嘎吱|吵/.test(raw),
-    smell: /味|闻|香|臭|甜|辣|酒气|气味/.test(raw),
-    weight: /重|轻|沉|满|晃起来|分量/.test(raw),
-    posture: /姿势|坐着|站着|躺|趴|腿/.test(raw) && isQuestion,
-    direction: /朝哪|面向|方向|东|南|西|北|窗户|台灯/.test(raw) && isQuestion,
-    clothes: /穿啥|衣服|颜色|毛衣|睡衣|卫衣/.test(raw) && isQuestion,
-    activity: /干嘛|做什么|手里|拿着|吃啥|喝啥/.test(raw) && isQuestion,
-    clueRequest: /线索|提示|透露|暗示|套话|给点|说说/.test(raw),
+    temp: /(?:冷|热|暖|冰|烫|凉|温度|空调|暖气|温热|常温|暖烘烘)/.test(raw),
+    light: /(?:亮|暗|光|灯|太阳|黑|阴影|台灯|屏幕光|光线|采光|反光)/.test(raw),
+    sound: /(?:声|响|听|晃|敲|动静|安静|嘎吱|吵|音乐|咔哒|哗啦)/.test(raw),
+    smell: /(?:味|闻|香|臭|甜|辣|酒气|气味|橘子味|柑橘|香水|酸)/.test(raw),
+    weight: /(?:重|轻|沉|满|晃起来|分量|多重|轻重|实心|空心)/.test(raw),
+    edible: /(?:能吃|能喝|吃的|喝的|食物|饮料|液体|固体|液体还是固体|吃喝)/.test(raw),
+    posture: /(?:姿势|坐着|站着|躺着|趴着|腿|靠着|沙发|床上|桌子|椅子|蹲|蜷)/.test(raw) && isQuestion,
+    furniture: /(?:床|被窝|抱枕|沙发|椅子|电竞椅|桌子|书桌|地上|地板|窗边)/.test(raw) && isQuestion,
+    legMotion: /(?:抖脚|抖腿|脚在动|腿交叠|盘着|跷着|翘着|脚放哪|双脚|腿直)/.test(raw) && isQuestion,
+    direction: /(?:朝哪|面向|方向|面朝|东|南|西|北|窗户|台灯|屏幕|正前方|背对|面对)/.test(raw) && isQuestion,
+    clothes: /(?:穿啥|穿什么|衣服|颜色|毛衣|睡衣|卫衣|外套|厚不厚|浅色|深色)/.test(raw) && isQuestion,
+    colorTone: /(?:浅色|深色|亮色|暗色|暖色|冷色|鲜艳|素色|白|红|蓝|绿)/.test(raw) && isQuestion,
+    activity: /(?:干嘛|做什么|手里|拿着|吃啥|喝啥|玩啥|在干什么|偷干)/.test(raw) && isQuestion,
+    location: /(?:放哪|放在哪|在哪|哪里|哪儿|盘子|桌角|位置|原来在)/.test(raw),
+    timeline: /(?:什么时候|几点|昨晚|半夜|回来|时间|睡着|睡了|几时)/.test(raw),
+    window: /(?:窗户|阳台|纱窗|开了吗|关着|窗台|脚印|缝|进风)/.test(raw),
+    trash: /(?:垃圾桶|果皮|橘子皮|皮呢|抽屉|床边|地上有没有)/.test(raw),
+    roommateAsk: /(?:室友|物理课代表).*(?:干嘛|在哪|回来|几点|说啥|口渴|闻|抽屉|证明|不在场)/.test(raw),
+    clueRequest: /(?:线索|提示|透露|暗示|套话|给点|再说说|问一下|细说|查一查)/.test(raw),
   };
 
-  // --- Synonym-Normalized Canonical Guess Extraction ---
+  // 4. Synonym-Normalized Canonical Guesses WITH Negation Separation (Fixes P0-3 & P0-4!)
   const guesses: ParsedUtterance['guesses'] = {};
+  const negatedGuesses: ParsedUtterance['negatedGuesses'] = {};
 
-  // Posture synonyms
-  if (/盘腿|盘着|盘坐|盘膝|窝沙发|瘫在|盘在/.test(raw)) {
-    guesses.posture = 'crossleg';
-  } else if (/二郎腿|翘腿|跷腿|翘着|抖脚|抖腿|交叠/.test(raw)) {
-    guesses.posture = 'crossed_knee';
-  } else if (/趴着|趴桌|趴在|伏案|托腮|撑着下巴|低头趴/.test(raw)) {
-    guesses.posture = 'leaning';
-  } else if (/站着|站起来|站窗边|立着|插兜站/.test(raw)) {
-    guesses.posture = 'standing';
+  // 4a. Posture synonyms (supports colloquial "窝在床上躺着", "坐在桌子旁", etc.)
+  const postureRules: Array<{ canon: FishPostureCanon; regex: RegExp }> = [
+    { canon: 'lounging', regex: /(?:窝在床上|床上躺|躺着|半躺|赖床|靠床|靠抱枕|窝床|被窝里|躺床上|斜躺)/ },
+    { canon: 'crossleg', regex: /(?:盘腿|盘着|盘坐|盘膝|窝沙发|窝在沙发|沙发上|瘫在|盘在|缩在沙发)/ },
+    { canon: 'crossed_knee', regex: /(?:二郎腿|翘腿|跷腿|翘着腿|抖脚|抖腿|交叠|架着腿)/ },
+    { canon: 'leaning', regex: /(?:趴着|趴桌|趴在|伏案|托腮|撑着下巴|坐在桌子旁|坐桌旁|书桌前|书桌旁|桌前坐|趴书桌)/ },
+    { canon: 'standing', regex: /(?:站着|站起来|站窗边|立着|插兜站|罚站|站立)/ },
+  ];
+  for (const r of postureRules) {
+    const res = matchWithNegation(raw, r.regex);
+    if (res.matched) {
+      if (res.negated) {
+        negatedGuesses.posture = r.canon;
+        negatedGuesses.label = POSTURE_LABELS[r.canon];
+      } else if (!guesses.posture) {
+        guesses.posture = r.canon;
+        guesses.postureLabel = POSTURE_LABELS[r.canon];
+      }
+    }
   }
 
-  // Direction / Facing synonyms (handles "朝北" / "面对北边" / "面向正北" / "靠北" etc.)
-  if (/朝北|向北|正北|北边|北方|面北|往北|背南/.test(raw)) {
-    guesses.facing = 'north';
-  } else if (/朝南|向南|正南|南边|南方|面南|往南|背北/.test(raw)) {
-    guesses.facing = 'south';
-  } else if (/朝东|向东|正东|东边|东方|面东|往东/.test(raw)) {
-    guesses.facing = 'east';
-  } else if (/朝西|向西|正西|西边|西方|面西|往西/.test(raw)) {
-    guesses.facing = 'west';
-  } else if (/背窗|背对窗|靠窗|窗边|对着窗|朝窗|窗户/.test(raw)) {
-    guesses.facing = 'window';
-  } else if (/台灯|对灯|朝灯|面对灯|暖黄灯|对着光|面向灯/.test(raw)) {
-    guesses.facing = 'lamp';
+  // 4b. Direction / Facing synonyms (supports "面朝正前方", "面对镜头/屏幕", compass directions, window/lamp)
+  const facingRules: Array<{ canon: FishFacingCanon | TanFacingCanon; regex: RegExp }> = [
+    { canon: 'front', regex: /(?:正前方|朝前|向前|面对镜头|面向镜头|对着镜头|对着屏幕|面向屏幕|正对屏幕|直视前方|面对电脑|面对手机)/ },
+    { canon: 'north', regex: /(?:朝北|向北|正北|北边|北方|面北|往北|背南)/ },
+    { canon: 'south', regex: /(?:朝南|向南|正南|南边|南方|面南|往南|背北)/ },
+    { canon: 'east', regex: /(?:朝东|向东|正东|东边|东方|面东|往东|背西)/ },
+    { canon: 'west', regex: /(?:朝西|向西|正西|西边|西方|面西|往西|背东)/ },
+    { canon: 'window', regex: /(?:背窗|背对窗|靠窗|窗边|对着窗|朝窗|面对窗|向窗)/ },
+    { canon: 'lamp', regex: /(?:台灯|对灯|朝灯|面对灯|暖黄灯|对着光|面向灯|暖灯)/ },
+  ];
+  for (const r of facingRules) {
+    const res = matchWithNegation(raw, r.regex);
+    if (res.matched) {
+      if (res.negated) {
+        negatedGuesses.facing = r.canon;
+        negatedGuesses.label = FACING_LABELS[r.canon];
+      } else if (!guesses.facing) {
+        guesses.facing = r.canon;
+        guesses.facingLabel = FACING_LABELS[r.canon];
+      }
+    }
   }
 
-  // Color synonyms
-  if (/大红|圣诞红|酒红|红色|红毛衣|穿红|赤色/.test(raw)) {
-    guesses.color = 'red';
-  } else if (/荧光绿|绿色|绿睡衣|穿绿|青色|草绿/.test(raw)) {
-    guesses.color = 'green';
-  } else if (/奶白|米白|白色|白卫衣|穿白|浅白|奶油白/.test(raw)) {
-    guesses.color = 'white';
-  } else if (/深蓝|藏蓝|蓝色|蓝外套|穿蓝|牛仔蓝|浅蓝/.test(raw)) {
-    guesses.color = 'blue';
+  // 4c. Color & Outfit synonyms (supports "穿浅色睡衣", "淡色", "素色", "深色外套")
+  const colorRules: Array<{ canon: FishColorCanon; regex: RegExp }> = [
+    { canon: 'red', regex: /(?:大红|圣诞红|酒红|红色|红毛衣|穿红|赤色|深红|绯红|喜庆红)/ },
+    { canon: 'green', regex: /(?:荧光绿|绿色|绿睡衣|穿绿|青色|草绿|亮绿|翠绿)/ },
+    { canon: 'white', regex: /(?:奶白|米白|白色|白卫衣|穿白|浅色|淡色|素色|奶油色|浅灰|浅白|浅粉|浅黄|白睡衣)/ },
+    { canon: 'blue', regex: /(?:深蓝|藏蓝|蓝色|蓝外套|穿蓝|牛仔蓝|藏青|海军蓝|深色外套|深色系)/ },
+  ];
+  for (const r of colorRules) {
+    const res = matchWithNegation(raw, r.regex);
+    if (res.matched) {
+      if (res.negated) {
+        negatedGuesses.color = r.canon;
+        negatedGuesses.label = COLOR_LABELS[r.canon];
+      } else if (!guesses.color) {
+        guesses.color = r.canon;
+        guesses.colorLabel = COLOR_LABELS[r.canon];
+      }
+    }
+  }
+  const outfitMatch = raw.match(/(睡衣|毛衣|卫衣|外套|居家服|棉服|羽绒服)/);
+  if (outfitMatch) {
+    guesses.outfitHint = outfitMatch[1];
   }
 
-  // Tan activity synonyms
-  if (/红薯|地瓜|烤番薯|吃东西|啃/.test(raw)) {
-    guesses.activity = 'sweet_potato';
-  } else if (/转笔|签字笔|圆珠笔|玩笔|写字/.test(raw)) {
-    guesses.activity = 'spin_pen';
-  } else if (/奶茶|捧杯|暖手|喝茶|热饮/.test(raw)) {
-    guesses.activity = 'milk_tea';
-  } else if (/截图|截屏|黑图|偷拍|拍大仙|录屏/.test(raw)) {
-    guesses.activity = 'screenshot';
+  // 4d. Tan secret activity synonyms
+  const activityRules: Array<{ canon: TanActivityCanon; regex: RegExp }> = [
+    { canon: 'sweet_potato', regex: /(?:红薯|地瓜|烤番薯|烤红薯|啃番薯)/ },
+    { canon: 'spin_pen', regex: /(?:转笔|签字笔|圆珠笔|玩笔|转签字笔)/ },
+    { canon: 'milk_tea', regex: /(?:奶茶|热奶茶|捧杯|暖手杯|喝奶茶)/ },
+    { canon: 'screenshot', regex: /(?:截图|截屏|黑图|偷拍|录屏|截大仙)/ },
+  ];
+  for (const r of activityRules) {
+    const res = matchWithNegation(raw, r.regex);
+    if (res.matched) {
+      if (res.negated) {
+        negatedGuesses.activity = r.canon;
+        negatedGuesses.label = ACTIVITY_LABELS[r.canon];
+      } else if (!guesses.activity) {
+        guesses.activity = r.canon;
+        guesses.activityLabel = ACTIVITY_LABELS[r.canon];
+      }
+    }
   }
 
-  // Skeptic hidden object synonyms
-  if (/咖啡|美式|拿铁|红薯|地瓜|冰饮/.test(raw)) {
-    guesses.item = 'coffee_potato';
-  } else if (/热红酒|红酒|红葡萄酒|肉桂|热酒|果酒/.test(raw)) {
-    guesses.item = 'mulled_wine';
-  } else if (/螺蛳粉|酸笋|米粉|嗦粉|臭粉/.test(raw)) {
-    guesses.item = 'luosifen';
-  } else if (/猫|橘猫|手办|玩偶|公仔|摆件/.test(raw)) {
-    guesses.item = 'cat_figure';
-  } else if (/糖|糖果|巧克力|薄荷糖|铁盒|零食/.test(raw)) {
-    guesses.item = 'candy_tin';
-  } else if (/空的|空杯|空气|啥也没有|什么都没|没装|喝完了|白水都没/.test(raw)) {
-    guesses.item = 'empty';
+  // 4e. Skeptic hidden object synonyms
+  const itemRules: Array<{ canon: SkepticItemCanon; regex: RegExp }> = [
+    { canon: 'coffee_potato', regex: /(?:咖啡|美式|拿铁|冰美式|红薯|地瓜)/ },
+    { canon: 'mulled_wine', regex: /(?:热红酒|红酒|葡萄酒|肉桂|热酒|果酒)/ },
+    { canon: 'luosifen', regex: /(?:螺蛳粉|酸笋|米粉|嗦粉|臭粉)/ },
+    { canon: 'cat_figure', regex: /(?:橘猫|手办|玩偶|公仔|摆件|小猫模型|盲盒猫)/ },
+    { canon: 'candy_tin', regex: /(?:薄荷糖|糖果|糖盒|铁盒糖|巧克力|铁盒|小零食)/ },
+    { canon: 'empty', regex: /(?:空的|空杯|空盒|空气|啥也没有|什么都没|没装东西|西北风)/ },
+  ];
+  for (const r of itemRules) {
+    const res = matchWithNegation(raw, r.regex);
+    if (res.matched) {
+      if (res.negated) {
+        negatedGuesses.item = r.canon;
+        negatedGuesses.label = ITEM_LABELS[r.canon];
+      } else if (!guesses.item) {
+        guesses.item = r.canon;
+        guesses.itemLabel = ITEM_LABELS[r.canon];
+      }
+    }
   }
 
-  // Bicker roommate mystery culprit synonyms
-  if (/室友|物理课代表|他偷|就是他|对方吃/.test(raw)) {
-    guesses.culprit = 'roommate';
-  } else if (/你自己|自己吃|梦游|忘了|迷糊|你吃/.test(raw)) {
-    guesses.culprit = 'self';
-  } else if (/猫|野猫|橘猫|流浪猫|小动物|窗外叼/.test(raw)) {
-    guesses.culprit = 'cat';
+  // 4f. Bicker culprit synonyms (STRICT: ignore when asking about roommate/window/cat in questions!)
+  const culpritMatches: Array<{ canon: BickerCulpritCanon; negated: boolean }> = [];
+  const culpritRules: Array<{ canon: BickerCulpritCanon; regex: RegExp }> = [
+    { canon: 'roommate', regex: /(?:室友|物理课代表|他偷|就是他偷|舍友)/ },
+    { canon: 'self', regex: /(?:你自己|自己吃|梦游|你偷吃|你忘|迷糊吃|自导自演|小王自己)/ },
+    { canon: 'cat', regex: /(?:野猫|橘猫|流浪猫|胖猫|三花猫|窗外.*猫|猫叼|猫偷|小猫顺)/ },
+  ];
+  for (const r of culpritRules) {
+    const res = matchWithNegation(raw, r.regex);
+    if (res.matched) {
+      culpritMatches.push({ canon: r.canon, negated: res.negated });
+    }
+  }
+  const positiveCulprits = culpritMatches.filter((m) => !m.negated);
+  const negativeCulprits = culpritMatches.filter((m) => m.negated);
+  if (negativeCulprits.length > 0 && positiveCulprits.length === 0) {
+    negatedGuesses.culprit = negativeCulprits[0].canon;
+    negatedGuesses.label = CULPRIT_LABELS[negativeCulprits[0].canon];
+  } else if (positiveCulprits.length === 1 && !isQuestion) {
+    // Only extract a culprit guess when NOT a question and NOT comparing multiple suspects!
+    guesses.culprit = positiveCulprits[0].canon;
+    guesses.culpritLabel = CULPRIT_LABELS[positiveCulprits[0].canon];
   }
 
-  // Travel destinations
-  if (/瑞士|阿尔卑斯|雪山/.test(raw)) {
+  // 4g. Travel destinations
+  if (/(?:瑞士|阿尔卑斯|雪山)/.test(raw)) {
     guesses.destination = '瑞士 · 阿尔卑斯山';
     guesses.destinationScene = 'alps_finale';
-  } else if (/洛杉矶|加州|la\b/.test(lower)) {
+  } else if (/(?:洛杉矶|加州|圣莫尼卡|la\b)/.test(lower)) {
     guesses.destination = '洛杉矶 · 落日晚风';
     guesses.destinationScene = 'la_sunset';
-  } else if (/伦敦|英国|大本钟|london/.test(lower)) {
+  } else if (/(?:伦敦|英国|大本钟|london)/.test(lower)) {
     guesses.destination = '伦敦 · 星夜灯火';
     guesses.destinationScene = 'london_lights';
-  } else if (/都去|全去|小孩子才做选择/.test(raw)) {
-    guesses.destination = '洛杉矶→伦敦→阿尔卑斯环球线';
+  } else if (/(?:都去|全去|小孩子才做选择|环球)/.test(raw)) {
+    guesses.destination = '洛杉矶→伦敦→阿尔卑斯圣诞线';
     guesses.destinationScene = 'alps_finale';
   }
 
-  // --- Direct Free-Text Punishments & House Rules targeting Tan Daoyou ---
-  let tanCommand: ParsedUtterance['tanCommand'];
-  const ruleMatch = raw.match(/(?:新行规|立个行规|定个行规|宣布行规|以后规定)[：:：\s]*(.+)/);
-  if (ruleMatch && ruleMatch[1]?.trim().length >= 2) {
-    tanCommand = { action: 'new_rule', customRuleText: ruleMatch[1].trim().slice(0, 26) };
-  } else if (/解禁|放出|解除禁言|放你出来/.test(raw)) {
-    tanCommand = { action: 'unmute' };
-  } else if (/禁言|闭嘴吧|捂嘴|关小黑屋|封嘴/.test(raw)) {
-    tanCommand = { action: 'mute' };
-  } else if (/恢复房管|还你房管|重新当房管/.test(raw)) {
-    tanCommand = { action: 'restore_mod' };
-  } else if (/撤.*房管|取消房管|剥夺房管|降为平民|撸了房管/.test(raw)) {
-    tanCommand = { action: 'demote' };
-  } else if (/踢下麦|踢出去|滚下麦|踹下麦/.test(raw)) {
-    tanCommand = { action: 'kick_mic' };
-  } else if (/没收俗钱|充公|把元宝交出来|没收元宝/.test(raw)) {
-    tanCommand = { action: 'confiscate' };
-  } else if (/罚.*奶茶|交奶茶|请喝奶茶/.test(raw)) {
-    tanCommand = { action: 'fine_milktea' };
-  } else if (/罚.*饺子|交饺子|请吃饺子/.test(raw)) {
-    tanCommand = { action: 'fine_dumpling' };
-  } else if (/罚.*火箭|刷火箭赎罪/.test(raw)) {
-    tanCommand = { action: 'fine_rocket' };
-  } else if (/罚.*蛋糕|交蛋糕/.test(raw)) {
-    tanCommand = { action: 'fine_cake' };
-  } else if (/检讨|写检讨|反省|道歉信/.test(raw)) {
-    tanCommand = { action: 'apology' };
-  } else if (/贴符|封印谭|镇住谭|糊你一脸符/.test(raw)) {
-    tanCommand = { action: 'talisman_seal' };
-  } else if (/原谅你|饶了你|赦免|算了不罚|放过你/.test(raw)) {
-    tanCommand = { action: 'forgive' };
-  }
+  // 5. Global Intents & Weather Prediction
+  const rainStop = /(?:雨停|停雨|雨会停|雨马上停|不下了|转雪|下雪|天晴|放晴)/.test(raw);
+  const rainChaos = /(?:越下越大|暴雨|打雷|下猪雨|冰雹|电闪雷鸣)/.test(raw);
+  let weatherPredict: WeatherPredictionKind | undefined;
+  if (rainStop) weatherPredict = 'stop_snow';
+  else if (rainChaos) weatherPredict = 'chaos_thunder';
+  else if (/(?:继续下|不会停|下整晚|一直下雨)/.test(raw)) weatherPredict = 'heavier_rain';
 
-  const globalIntents = {
-    rainStop: /雨停|停雨|不下了|下雪|转雪|晴天|风水|感觉来/.test(raw),
-    rainChaos: /越下越大|暴雨|打雷|下猪雨|冰雹/.test(raw),
-    namingRule: /行规|只能我叫|不许叫我道友|谁定的/.test(raw),
-    thankRocket: /谢谢火箭|感谢.*火箭|谢谢老铁|感谢老铁|感谢榜一/.test(raw),
-    feeBanter: /俗钱|拿走|不要钱|吃饭|收费|打钱/.test(raw),
-    piggyMention: /猪|小红猪|柠檬猪|猜猪/.test(raw),
-    tanMention: /谭道友|道友|场控|榜一/.test(raw),
+  const globalIntents: ParsedUtterance['globalIntents'] = {
+    rainStop,
+    rainChaos,
+    weatherPredict,
+    namingRule: /(?:行规|只能我叫|不许叫我道友|谁定的)/.test(raw) && !cancelledAction,
+    thankRocket: /(?:谢谢火箭|感谢.*火箭|谢谢老铁|感谢老铁|感谢榜一)/.test(raw),
+    feeBanter: /(?:俗钱|拿走拿走|不要钱|仙家.*吃饭|收费牌|翻牌)/.test(raw),
+    piggyMention: /(?:小红猪|柠檬猪|猜猪|每日猜猪)/.test(raw),
+    tanMention: mentionsTan,
   };
+
+  // 6. Determine Primary Utterance Intent cleanly!
+  const hasAnyPositiveGuess = Boolean(
+    guesses.posture ||
+      guesses.facing ||
+      guesses.color ||
+      guesses.activity ||
+      guesses.item ||
+      guesses.culprit ||
+      guesses.destination
+  );
+  const hasAnyNegatedGuess = Boolean(
+    negatedGuesses.posture ||
+      negatedGuesses.facing ||
+      negatedGuesses.color ||
+      negatedGuesses.activity ||
+      negatedGuesses.item ||
+      negatedGuesses.culprit
+  );
+  const hasAnyProbe = Object.values(probes).some(Boolean);
+  const isNegation = Boolean(cancelledAction || hasAnyNegatedGuess);
+
+  let intent: UtteranceIntent = 'chitchat';
+  if (cancelledAction) {
+    intent = 'cancel_punishment';
+  } else if (tanCommand) {
+    intent = 'punish_tan';
+  } else if (isRefusalOrHangup) {
+    intent = 'refusal_or_hangup';
+  } else if (isRematchRequest) {
+    intent = 'rematch';
+  } else if (isRevealIntent) {
+    intent = 'final_confirm';
+  } else if (isAbsurdJoke) {
+    intent = 'absurd_joke';
+  } else if (isQuestion) {
+    // Question ALWAYS stays a probe_question — never auto-settles!
+    intent = 'probe_question';
+  } else if (hasAnyNegatedGuess && !hasAnyPositiveGuess) {
+    intent = 'negate_candidate';
+  } else if (isRevision && hasAnyPositiveGuess) {
+    intent = 'revise_guess';
+  } else if (isFinalAssert && hasAnyPositiveGuess) {
+    intent = 'final_confirm';
+  } else if (isTentative && hasAnyPositiveGuess) {
+    intent = 'tentative_guess';
+  } else if (hasAnyPositiveGuess) {
+    intent = 'direct_guess';
+  } else if (hasAnyProbe) {
+    intent = 'probe_question';
+  }
 
   return {
     raw,
+    intent,
     isQuestion,
+    isTentative,
     isRevision,
     isRevealIntent,
     isRefusalOrHangup,
     isAbsurdJoke,
     isRematchRequest,
+    isNegation,
+    cancelledAction,
     probes,
     guesses,
+    negatedGuesses,
     tanCommand,
     globalIntents,
   };

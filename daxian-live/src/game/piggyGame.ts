@@ -1,3 +1,4 @@
+import { ActivePiggyState, PiggyBoxSlot } from '../types';
 import { PIGGY_DECOYS } from './content';
 
 export interface PiggyGameOutcome {
@@ -9,94 +10,169 @@ export interface PiggyGameOutcome {
 }
 
 /**
- * Interactive 6-Box "每日猜猪" Live Altar Overlay.
- * Locks the winning piggy box BEFORE the player clicks (zero rigging!),
- * celebrates the legendary "六选一精准避开小红猪五连绝世" comedy moment,
- * and follows up with a Bonus 柠檬猪 comeback round!
+ * Interactive 6-Box / 4-Box "每日猜猪" Live Altar Overlay (V2.0).
+ *
+ * Guarantees:
+ * - Single source of truth: every box's target/decoy identity is locked BEFORE interaction
+ *   and shared identically between UI cards, Daxian's line, Tan's commentary, and persisted saves.
+ * - Mobile touch click-through immunity: arming guard prevents the opening tap from
+ *   synthesizing a ghost click onto Box #6 or any button inside the newly mounted overlay.
+ * - Full mid-round save/restore support.
  */
 export class PiggyGameOverlay {
   private root: HTMLElement;
   private round: 1 | 2 = 1;
-  private winningIndex = 0;
-  private opened = new Set<number>();
+  private slots: PiggyBoxSlot[] = [];
   private misses = 0;
   private finishedRound = false;
-  private decoyOrder: typeof PIGGY_DECOYS = [];
+  private avoidedFive = false;
+  private armedAt = 0;
+  private destroyed = false;
 
   public onBoxOpened?: (info: {
+    boxIndex: number;
     hit: boolean;
     decoyName?: string;
+    decoyIcon?: string;
+    decoyLine?: string;
     misses: number;
     targetName: '小红猪' | '柠檬猪';
     avoidedFive: boolean;
   }) => void;
   public onComplete?: (outcome: PiggyGameOutcome) => void;
+  public onStateChange?: (state: ActivePiggyState | null) => void;
   public onClose?: () => void;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, restored?: ActivePiggyState | null) {
     this.root = document.createElement('div');
     this.root.className = 'piggy-overlay';
+    // Guard against mobile ghost-clicks synthesized from the canvas tap that opened this panel
+    this.armedAt = performance.now() + 380;
+
+    this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.root.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (performance.now() < this.armedAt) {
+        e.preventDefault();
+      }
+    });
+
     container.appendChild(this.root);
-    this.setupRound(1);
+
+    if (restored && restored.active && restored.slots.length > 0) {
+      this.round = restored.round;
+      this.slots = structuredClone(restored.slots);
+      this.misses = restored.misses;
+      this.finishedRound = restored.finishedRound;
+      this.avoidedFive = restored.avoidedFive;
+      this.render();
+    } else {
+      this.setupRound(1);
+    }
+  }
+
+  public exportState(): ActivePiggyState | null {
+    if (this.destroyed) return null;
+    return {
+      active: true,
+      round: this.round,
+      targetName: this.round === 1 ? '小红猪' : '柠檬猪',
+      slots: structuredClone(this.slots),
+      misses: this.misses,
+      finishedRound: this.finishedRound,
+      avoidedFive: this.avoidedFive,
+    };
   }
 
   private setupRound(round: 1 | 2): void {
     this.round = round;
-    this.opened.clear();
     this.misses = 0;
     this.finishedRound = false;
+    this.avoidedFive = false;
+
     const total = round === 1 ? 6 : 4;
-    // Strictly lock target index BEFORE player interaction!
-    this.winningIndex = Math.floor(Math.random() * total);
-    this.decoyOrder = [...PIGGY_DECOYS].sort(() => Math.random() - 0.5);
+    const targetName = round === 1 ? '小红猪' : '柠檬猪';
+    const winningIndex = Math.floor(Math.random() * total);
+
+    // Fisher-Yates shuffle decoys once and lock into fixed slot array
+    const decoys = [...PIGGY_DECOYS];
+    for (let i = decoys.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [decoys[i], decoys[j]] = [decoys[j], decoys[i]];
+    }
+
+    let decoyCursor = 0;
+    this.slots = Array.from({ length: total }, (_, idx) => {
+      if (idx === winningIndex) {
+        return {
+          index: idx,
+          isTarget: true,
+          name: targetName,
+          icon: round === 1 ? '🐷' : '🍋🐷',
+          line: `居然藏在 ${idx + 1} 号盲盒里！`,
+          opened: false,
+        };
+      }
+      const d = decoys[decoyCursor++ % decoys.length];
+      return {
+        index: idx,
+        isTarget: false,
+        name: d.name,
+        icon: d.icon,
+        line: d.line,
+        opened: false,
+      };
+    });
+
     this.render();
+    this.onStateChange?.(this.exportState());
   }
 
   private render(): void {
-    const total = this.round === 1 ? 6 : 4;
+    const total = this.slots.length;
     const targetName = this.round === 1 ? '小红猪' : '柠檬猪';
-    const targetImg = this.round === 1 ? './assets/prop_piggy_red.png' : './assets/prop_piggy_lemon.png';
+    const targetImg =
+      this.round === 1 ? './assets/prop_piggy_red.png' : './assets/prop_piggy_lemon.png';
 
-    let decoyCursor = 0;
-    const cardsHtml = Array.from({ length: total }, (_, idx) => {
-      const isOpen = this.opened.has(idx);
-      const isWinner = idx === this.winningIndex;
-      const decoy = !isWinner ? this.decoyOrder[decoyCursor++ % this.decoyOrder.length] : null;
-      const boxNo = idx + 1;
+    const openedCount = this.slots.filter((s) => s.opened).length;
 
-      if (!isOpen) {
+    const cardsHtml = this.slots
+      .map((slot) => {
+        const boxNo = slot.index + 1;
+        if (!slot.opened) {
+          return `
+            <button type="button" class="piggy-box closed" data-idx="${slot.index}">
+              <span class="piggy-box-lid">🎁</span>
+              <span class="piggy-box-num">${boxNo}号盲盒</span>
+            </button>
+          `;
+        }
+
+        if (slot.isTarget) {
+          return `
+            <div class="piggy-box opened winner">
+              <img src="${targetImg}" alt="${slot.name}" class="piggy-sprite" />
+              <span class="piggy-box-name">${boxNo}号·${slot.name}！</span>
+            </div>
+          `;
+        }
+
         return `
-          <button type="button" class="piggy-box closed" data-idx="${idx}">
-            <span class="piggy-box-lid">🎁</span>
-            <span class="piggy-box-num">${boxNo}号盲盒</span>
-          </button>
-        `;
-      }
-
-      if (isWinner) {
-        return `
-          <div class="piggy-box opened winner">
-            <img src="${targetImg}" alt="${targetName}" class="piggy-sprite" />
-            <span class="piggy-box-name">${targetName}！</span>
+          <div class="piggy-box opened decoy">
+            <span class="piggy-decoy-icon">${slot.icon}</span>
+            <span class="piggy-box-name">${slot.name}</span>
           </div>
         `;
-      }
-
-      return `
-        <div class="piggy-box opened decoy">
-          <span class="piggy-decoy-icon">${decoy?.icon || '🐷'}</span>
-          <span class="piggy-box-name">${decoy?.name || '路人猪'}</span>
-        </div>
-      `;
-    }).join('');
+      })
+      .join('');
 
     const subtitle =
       this.round === 1
-        ? '位置已提前锁定！六选一揪出【小红猪】（连错5次触发神秘成就）'
-        : '加赛彩蛋局！四选一揪出【柠檬猪】，大仙能否一发入魂？';
+        ? '六盒内容已开局锁死！揪出【小红猪】（连错5次解锁反向明灯史诗彩蛋）'
+        : '加赛彩蛋局！四盒已锁死，揪出【柠檬猪】一雪前耻！';
 
     this.root.innerHTML = `
-      <div class="piggy-panel">
+      <div class="piggy-panel" role="dialog" aria-label="每日猜猪盲盒">
         <div class="piggy-head">
           <div>
             <div class="piggy-title">🐷 每日猜猪 · 第${this.round}轮【找${targetName}】</div>
@@ -108,95 +184,114 @@ export class PiggyGameOverlay {
           ${cardsHtml}
         </div>
         <div class="piggy-foot">
-          <span class="piggy-status">已翻开 ${this.opened.size}/${total} · 避开次数 ${this.misses}</span>
+          <span class="piggy-status">已翻开 ${openedCount}/${total} · 避开 ${this.misses} 次</span>
           ${
             this.finishedRound && this.round === 1
-              ? '<button type="button" class="btn-gold small" data-action="next">🍋 再开一局：猜柠檬猪！</button>'
+              ? '<button type="button" class="btn-gold small" data-action="next">🍋 再战：找柠檬猪！</button>'
               : this.finishedRound
               ? '<button type="button" class="btn-gold small" data-action="done">收摊回直播间</button>'
-              : '<span class="piggy-lock-tag">🔒 天机已锁 · 绝不改盒</span>'
+              : '<span class="piggy-lock-tag">🔒 盒位已锁 · 绝不改盒</span>'
           }
         </div>
       </div>
     `;
 
     this.root.querySelectorAll('.piggy-box.closed').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (this.finishedRound) return;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (performance.now() < this.armedAt || this.finishedRound) return;
         const idx = Number((btn as HTMLElement).dataset.idx);
         this.openBox(idx);
       });
     });
 
-    this.root.querySelector('[data-action="close"]')?.addEventListener('click', () => {
-      this.destroy();
-      this.onClose?.();
+    this.root.querySelector('[data-action="close"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (performance.now() < this.armedAt) return;
+      this.closeCleanly();
     });
-    this.root.querySelector('[data-action="next"]')?.addEventListener('click', () => {
+    this.root.querySelector('[data-action="next"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.armedAt = performance.now() + 140;
       this.setupRound(2);
     });
-    this.root.querySelector('[data-action="done"]')?.addEventListener('click', () => {
-      this.destroy();
-      this.onClose?.();
+    this.root.querySelector('[data-action="done"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.closeCleanly();
     });
   }
 
   private openBox(idx: number): void {
-    if (this.opened.has(idx)) return;
-    this.opened.add(idx);
-    const targetName = this.round === 1 ? '小红猪' : '柠檬猪';
-    const isHit = idx === this.winningIndex;
+    const slot = this.slots[idx];
+    if (!slot || slot.opened || this.finishedRound) return;
 
-    if (isHit) {
+    slot.opened = true;
+    const targetName = this.round === 1 ? '小红猪' : '柠檬猪';
+
+    if (slot.isTarget) {
       this.finishedRound = true;
-      const avoidedFive = this.round === 1 && this.misses === 5;
+      this.avoidedFive = this.round === 1 && this.misses === 5;
       this.render();
+      this.onStateChange?.(this.exportState());
       this.onBoxOpened?.({
+        boxIndex: idx,
         hit: true,
         misses: this.misses,
         targetName,
-        avoidedFive,
+        avoidedFive: this.avoidedFive,
       });
       this.onComplete?.({
         round: this.round,
         targetName,
         misses: this.misses,
-        avoidedFiveInARow: avoidedFive,
+        avoidedFiveInARow: this.avoidedFive,
         found: true,
       });
-    } else {
-      this.misses++;
-      const total = this.round === 1 ? 6 : 4;
-      const decoy = this.decoyOrder[(this.misses - 1) % this.decoyOrder.length];
-      // Legendary moment: 5 misses out of 6 in Round 1 leaves ONLY the Red Piggy! Auto-reveal with fanfare!
-      const avoidedFive = this.round === 1 && this.misses === 5;
-      if (avoidedFive) {
-        this.opened.add(this.winningIndex);
-        this.finishedRound = true;
-      } else if (this.opened.size === total - 1 && this.round === 2) {
-        // Let player click the final lemon piggy box themselves or stay interactive
-      }
-      this.render();
-      this.onBoxOpened?.({
-        hit: false,
-        decoyName: decoy.name,
-        misses: this.misses,
-        targetName,
-        avoidedFive,
+      return;
+    }
+
+    this.misses++;
+    const avoidedFive = this.round === 1 && this.misses === 5;
+    if (avoidedFive) {
+      this.avoidedFive = true;
+      const targetSlot = this.slots.find((s) => s.isTarget);
+      if (targetSlot) targetSlot.opened = true;
+      this.finishedRound = true;
+    }
+
+    this.render();
+    this.onStateChange?.(this.exportState());
+    // Emit the EXACT locked slot decoy name, icon, and line — 100% consistent with the card!
+    this.onBoxOpened?.({
+      boxIndex: idx,
+      hit: false,
+      decoyName: slot.name,
+      decoyIcon: slot.icon,
+      decoyLine: slot.line,
+      misses: this.misses,
+      targetName,
+      avoidedFive,
+    });
+
+    if (avoidedFive) {
+      this.onComplete?.({
+        round: 1,
+        targetName: '小红猪',
+        misses: 5,
+        avoidedFiveInARow: true,
+        found: true,
       });
-      if (avoidedFive) {
-        this.onComplete?.({
-          round: 1,
-          targetName: '小红猪',
-          misses: 5,
-          avoidedFiveInARow: true,
-          found: true,
-        });
-      }
     }
   }
 
+  private closeCleanly(): void {
+    this.destroy();
+    this.onStateChange?.(null);
+    this.onClose?.();
+  }
+
   public destroy(): void {
+    this.destroyed = true;
     this.root.remove();
   }
 }

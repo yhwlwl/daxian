@@ -1,15 +1,15 @@
 :root {
   --bg-ambient-1: #160a06;
   --bg-ambient-2: #2a130b;
-  --glass-dark: rgba(20, 11, 8, 0.64);
-  --glass-heavy: rgba(24, 13, 9, 0.88);
+  --glass-dark: rgba(20, 11, 8, 0.68);
+  --glass-heavy: rgba(24, 13, 9, 0.92);
   --gold-1: #ffe28a;
   --gold-2: #f5c451;
   --gold-3: #c78d24;
   --crimson: #e63946;
   --crimson-deep: #b5171e;
   --text-main: #fff8eb;
-  --text-muted: rgba(255, 236, 206, 0.74);
+  --text-muted: rgba(255, 236, 206, 0.76);
   --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-brush: 'STKaiti', 'Kaiti SC', 'KaiTi', 'Noto Serif CJK SC', 'Songti SC', serif;
   --font-playful: 'YouYuan', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
@@ -43,6 +43,10 @@ body {
   position: relative;
 }
 
+.hidden {
+  display: none !important;
+}
+
 /* Main Live Broadcast Stage Frame */
 .live-shell {
   position: relative;
@@ -72,6 +76,7 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 
 /* Soft bottom scrim ONLY behind chat & input bar so Daxian and props stay vivid */
@@ -80,12 +85,12 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 36%;
+  height: 34%;
   pointer-events: none;
   background: linear-gradient(
     to top,
-    rgba(14, 7, 5, 0.88) 0%,
-    rgba(14, 7, 5, 0.56) 52%,
+    rgba(14, 7, 5, 0.9) 0%,
+    rgba(14, 7, 5, 0.54) 55%,
     rgba(14, 7, 5, 0) 100%
   );
 }
@@ -108,7 +113,7 @@ body {
 /* Top Broadcast HUD */
 .top-hud {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
+  top: max(8px, env(safe-area-inset-top));
   left: 10px;
   right: 10px;
   display: flex;
@@ -225,7 +230,7 @@ body {
 
 .hud-pill.queue-has-wait {
   border-color: var(--gold-2);
-  background: rgba(181, 23, 30, 0.8);
+  background: rgba(181, 23, 30, 0.84);
   animation: queueGlow 1.8s ease-in-out infinite;
 }
 
@@ -242,7 +247,7 @@ body {
   50% { box-shadow: 0 0 12px 3px rgba(245, 196, 81, 0.45); }
 }
 
-/* Pre-Live Cold Open Screen (Daxian peeking into camera is visible behind!) */
+/* Pre-Live Cold Open Screen */
 .prelive-overlay {
   position: absolute;
   inset: 0;
@@ -250,15 +255,15 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: max(22px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+  padding: max(20px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
   background: linear-gradient(
     to bottom,
-    rgba(16, 8, 6, 0.74) 0%,
+    rgba(16, 8, 6, 0.76) 0%,
     rgba(16, 8, 6, 0.08) 38%,
-    rgba(16, 8, 6, 0.18) 62%,
-    rgba(14, 7, 5, 0.92) 100%
+    rgba(16, 8, 6, 0.2) 60%,
+    rgba(14, 7, 5, 0.94) 100%
   );
-  transition: opacity 0.55s ease, transform 0.55s ease;
+  transition: opacity 0.5s ease, transform 0.5s ease;
 }
 
 .prelive-overlay.hidden {
@@ -285,9 +290,9 @@ body {
 }
 
 .prelive-title {
-  margin: 12px 0 4px;
+  margin: 10px 0 4px;
   font-family: var(--font-brush);
-  font-size: clamp(36px, 9vw, 48px);
+  font-size: clamp(34px, 9vw, 48px);
   font-weight: 400;
   letter-spacing: 2px;
   color: var(--gold-1);
@@ -296,7 +301,7 @@ body {
 
 .prelive-sub {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   color: rgba(255, 240, 214, 0.9);
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
@@ -305,7 +310,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .prelive-cue {
@@ -313,9 +318,9 @@ body {
   max-width: 340px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgba(34, 18, 12, 0.84);
+  background: rgba(34, 18, 12, 0.86);
   border: 1px solid rgba(245, 196, 81, 0.42);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-main);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
@@ -328,197 +333,204 @@ body {
 .go-live-btn {
   width: 100%;
   max-width: 320px;
-  height: 54px;
+  height: 52px;
   border: none;
   border-radius: 999px;
   background: linear-gradient(135deg, #e63946 0%, #c1121f 55%, #d4912a 100%);
   color: #fffaf0;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 900;
   letter-spacing: 1px;
   cursor: pointer;
   box-shadow:
     0 10px 30px rgba(230, 57, 70, 0.52),
     inset 0 1px 1px rgba(255, 255, 255, 0.35);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
-}
-
-.go-live-btn:hover {
-  transform: translateY(-2px);
+  transition: transform 0.16s ease;
 }
 
 .go-live-btn:active {
   transform: scale(0.97);
 }
 
+.prelive-resume-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.prelive-secondary-btn {
+  border: 1px solid rgba(255, 224, 165, 0.34);
+  border-radius: 999px;
+  padding: 7px 18px;
+  background: rgba(20, 10, 8, 0.72);
+  color: var(--gold-1);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .prelive-disclaimer {
-  font-size: 11px;
+  font-size: 10.5px;
   color: rgba(255, 232, 198, 0.58);
   text-align: center;
 }
 
-/* Floating Mic Request Toast */
-.mic-toast {
+/* Unified Single-Priority Top Banner Lane (NEVER covers Daxian's face or desk props!) */
+.top-banner {
   position: absolute;
-  top: 56px;
+  top: max(54px, calc(46px + env(safe-area-inset-top)));
   left: 10px;
   right: 10px;
-  z-index: 26;
+  z-index: 27;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 11px;
-  border-radius: 16px;
-  background: rgba(28, 14, 10, 0.9);
+  padding: 8px 10px;
+  border-radius: 15px;
+  background: rgba(28, 14, 10, 0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1.5px solid rgba(245, 196, 81, 0.55);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  animation: slideDownFade 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+  border: 1.5px solid rgba(245, 196, 81, 0.56);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56);
+  animation: slideDownFade 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
-.mic-toast.vip {
+.top-banner.vip {
   border-color: var(--gold-1);
-  background: linear-gradient(135deg, rgba(66, 28, 14, 0.95), rgba(32, 15, 9, 0.95));
-  box-shadow: 0 12px 36px rgba(245, 196, 81, 0.28);
+  background: linear-gradient(135deg, rgba(66, 28, 14, 0.96), rgba(32, 15, 9, 0.96));
+}
+
+.top-banner.violation-banner {
+  background: linear-gradient(135deg, rgba(145, 20, 26, 0.95), rgba(56, 18, 12, 0.95));
+  border-color: var(--gold-2);
+}
+
+.top-banner.cue-banner {
+  background: linear-gradient(135deg, rgba(52, 26, 14, 0.95), rgba(28, 14, 9, 0.95));
+  border-color: rgba(245, 196, 81, 0.72);
 }
 
 @keyframes slideDownFade {
-  from { opacity: 0; transform: translateY(-14px); }
+  from { opacity: 0; transform: translateY(-12px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
+.tb-info,
 .mic-toast-info {
   min-width: 0;
   flex: 1;
 }
 
+.tb-head {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--gold-1);
+  margin-bottom: 1px;
+}
+
+.tb-text {
+  font-size: 11.5px;
+  line-height: 1.32;
+  color: #fff3d6;
+  font-weight: 600;
+}
+
+.tb-btns,
+.mic-toast-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
 .mic-toast-title {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--gold-1);
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+}
+
+.mt-name {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .mic-toast-tag {
   font-size: 10px;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(230, 57, 70, 0.32);
-  border: 1px solid rgba(230, 57, 70, 0.65);
+  background: rgba(230, 57, 70, 0.34);
+  border: 1px solid rgba(230, 57, 70, 0.68);
   color: #ffd5d8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mic-toast-teaser {
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.mic-toast-btns {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
 .btn-accept {
   border: none;
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: 6px 11px;
   background: linear-gradient(135deg, #f5c451, #e09826);
   color: #241007;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 900;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn-dismiss {
   border: 1px solid rgba(255, 224, 165, 0.28);
   border-radius: 999px;
-  padding: 6px 9px;
+  padding: 5px 8px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-/* Tan Daoyou Producer Cue Sticky Note (tucked neatly below host speech bubble) */
-.cue-note {
-  position: absolute;
-  top: 228px;
-  left: 10px;
-  max-width: 196px;
-  z-index: 22;
-  padding: 8px 10px;
-  border-radius: 12px 12px 12px 4px;
-  background: rgba(255, 241, 198, 0.94);
-  color: #2b1508;
-  border: 1.5px solid #d49a3a;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
-  animation: slideLeftIn 0.3s ease;
-}
-
-@keyframes slideLeftIn {
-  from { opacity: 0; transform: translateX(-18px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-.cue-note-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.v-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 5px 9px;
   font-size: 11px;
   font-weight: 900;
-  color: #9e3212;
-  margin-bottom: 3px;
-}
-
-.cue-note-close {
-  border: none;
-  background: none;
-  color: #7c4a21;
-  font-size: 13px;
   cursor: pointer;
-  padding: 0 2px;
+  white-space: nowrap;
 }
 
-.cue-note-body {
-  font-size: 12px;
-  line-height: 1.38;
-  font-weight: 600;
-}
+.v-btn.danger { background: #e63946; color: #fff; }
+.v-btn.gold { background: var(--gold-2); color: #241006; }
+.v-btn.ghost { background: rgba(255, 255, 255, 0.14); color: #ffe8c2; }
 
-.cue-note-cta {
-  margin-top: 6px;
-  width: 100%;
-  border: none;
-  border-radius: 8px;
-  padding: 5px 8px;
-  background: #c1121f;
-  color: #fff6e5;
-  font-size: 11.5px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-/* Floating Animated Caller Live-Cam PiP Window (top-right, never blocks Daxian or chat!) */
+/* Compact Floating Caller Live-Cam PiP (top-right, NEVER drops over Daxian's eyes!) */
 .caller-pip {
   position: absolute;
-  top: 58px;
+  top: max(54px, calc(46px + env(safe-area-inset-top)));
   right: 10px;
-  width: 136px;
+  width: 132px;
   z-index: 25;
   border-radius: 16px;
   overflow: hidden;
-  background: rgba(20, 12, 9, 0.88);
-  border: 2px solid rgba(245, 196, 81, 0.72);
+  background: rgba(20, 12, 9, 0.9);
+  border: 2px solid rgba(245, 196, 81, 0.75);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
   animation: popIn 0.28s cubic-bezier(0.2, 0.95, 0.3, 1.05);
 }
@@ -529,15 +541,25 @@ body {
 }
 
 @keyframes popIn {
-  from { opacity: 0; transform: scale(0.84) translateY(-10px); }
+  from { opacity: 0; transform: scale(0.86) translateY(-8px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .caller-pip-video {
   position: relative;
-  width: 136px;
-  height: 146px;
+  width: 132px;
+  height: 138px;
   background: #1a100c;
+}
+
+@media (max-height: 700px) {
+  .caller-pip {
+    width: 120px;
+  }
+  .caller-pip-video {
+    width: 120px;
+    height: 122px;
+  }
 }
 
 .caller-pip-canvas {
@@ -548,13 +570,13 @@ body {
 
 .caller-pip-badge {
   position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 2px 7px;
+  top: 5px;
+  left: 5px;
+  padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(18, 10, 8, 0.76);
+  background: rgba(18, 10, 8, 0.78);
   color: var(--gold-1);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -563,27 +585,27 @@ body {
 
 .caller-pip-lock {
   position: absolute;
-  bottom: 6px;
-  left: 6px;
-  right: 6px;
-  padding: 2px 6px;
+  bottom: 5px;
+  left: 5px;
+  right: 5px;
+  padding: 2px 5px;
   border-radius: 6px;
-  background: rgba(16, 10, 8, 0.74);
+  background: rgba(16, 10, 8, 0.78);
   color: #ffe49e;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
   text-align: center;
 }
 
 .caller-pip-footer {
-  padding: 6px;
+  padding: 5px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .caller-pip-name {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
   color: var(--text-main);
   display: flex;
@@ -599,11 +621,11 @@ body {
 
 .pip-btn {
   flex: 1;
-  min-width: 44px;
+  min-width: 42px;
   border: none;
   border-radius: 8px;
-  padding: 4px 5px;
-  font-size: 10.5px;
+  padding: 4px 4px;
+  font-size: 10px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
@@ -621,91 +643,72 @@ body {
 }
 
 .pip-btn.hangup {
-  background: rgba(230, 57, 70, 0.85);
+  background: rgba(230, 57, 70, 0.88);
   color: #fff;
 }
 
-.caller-wish-chips {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 2px;
-}
-
-.wish-chip {
-  border: 1px solid rgba(255, 224, 130, 0.45);
-  border-radius: 8px;
-  padding: 4px 6px;
-  background: rgba(245, 196, 81, 0.16);
-  color: var(--gold-1);
-  font-size: 10.5px;
-  font-weight: 700;
-  cursor: pointer;
-  text-align: left;
-}
-
-/* Gift Banner Toast */
+/* Gift Banner Toast (positioned cleanly in upper-left sky — NEVER overlaps top banner or desk props!) */
 .gift-banner-stack {
   position: absolute;
   left: 10px;
-  bottom: calc(20dvh + 132px);
-  z-index: 24;
+  top: 132px;
+  z-index: 23;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
-  max-width: 72%;
+  max-width: 60%;
 }
 
 .gift-toast {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 11px 5px 8px;
+  gap: 7px;
+  padding: 4px 10px 4px 7px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(181, 23, 30, 0.92), rgba(212, 145, 42, 0.9));
-  border: 1px solid rgba(255, 234, 168, 0.65);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
-  animation: giftSlide 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  background: linear-gradient(90deg, rgba(181, 23, 30, 0.9), rgba(212, 145, 42, 0.88));
+  border: 1px solid rgba(255, 234, 168, 0.62);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  animation: giftSlide 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
 @keyframes giftSlide {
-  from { opacity: 0; transform: translateX(-30px) scale(0.92); }
+  from { opacity: 0; transform: translateX(-24px) scale(0.92); }
   to { opacity: 1; transform: translateX(0) scale(1); }
 }
 
 .gift-toast-icon {
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .gift-toast-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .gift-toast-sender {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   color: #fff6d1;
 }
 
 .gift-toast-name {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 900;
   color: #ffffff;
 }
 
-/* Live Comment Stream Area (Always visible, cleanly below the altar desk props!) */
+/* Live Comment Stream Area (cleanly below desk props across all 5 viewports!) */
 .chat-zone {
   position: absolute;
   left: 10px;
-  right: 50px;
-  bottom: max(58px, calc(52px + env(safe-area-inset-bottom)));
+  right: 10px;
+  bottom: max(56px, calc(50px + env(safe-area-inset-bottom)));
   z-index: 18;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   pointer-events: none;
 }
 
@@ -716,7 +719,7 @@ body {
   border-radius: 999px;
   background: rgba(245, 196, 81, 0.24);
   border: 1px solid rgba(245, 196, 81, 0.36);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--gold-1);
   opacity: 0;
@@ -729,19 +732,169 @@ body {
   transform: translateX(0);
 }
 
+/* Compact Single-Row Active Caller Context Strip (Working Guess + Clue Notebook + Quick Probes) */
+.caller-context-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+  padding: 2px 0;
+}
+
+.caller-context-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.ctx-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  border: 1px solid rgba(245, 196, 81, 0.36);
+  background: rgba(22, 12, 9, 0.84);
+  color: var(--gold-1);
+}
+
+.ctx-pill.status {
+  background: rgba(44, 24, 14, 0.88);
+  border-color: rgba(245, 196, 81, 0.56);
+  color: #fff2c4;
+}
+
+.ctx-pill.warn {
+  background: rgba(181, 23, 30, 0.88);
+  border-color: #ff9aa2;
+  color: #fff;
+}
+
+.ctx-pill.btn,
+.ctx-pill.ask,
+.ctx-pill.gold {
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.ctx-pill.btn {
+  background: rgba(46, 196, 182, 0.26);
+  border-color: rgba(114, 239, 221, 0.58);
+  color: #c8fff6;
+}
+
+.ctx-pill.ask {
+  background: rgba(255, 238, 198, 0.14);
+  border-color: rgba(245, 196, 81, 0.42);
+  color: #ffeab3;
+}
+
+.ctx-pill.gold {
+  background: linear-gradient(135deg, #f5c451, #dc911f);
+  border-color: #fff1b8;
+  color: #241006;
+}
+
+.ctx-pill:active {
+  transform: scale(0.95);
+}
+
+/* Collapsible Clue Notebook Popover */
+.clue-popover {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(max(56px, calc(50px + env(safe-area-inset-bottom))) + 150px);
+  z-index: 32;
+  max-height: 36dvh;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--glass-heavy);
+  backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(114, 239, 221, 0.52);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+}
+
+.clue-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #a8fff2;
+  margin-bottom: 6px;
+}
+
+.clue-latest {
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 240, 210, 0.08);
+  color: #fff6e2;
+  margin-bottom: 7px;
+}
+
+.clue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.clue-row {
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #ffefd0;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.clue-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(245, 196, 81, 0.24);
+  color: var(--gold-1);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.clue-empty {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.clue-elim {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #ffb8b8;
+}
+
 .chat-list {
-  max-height: 16.5dvh;
-  min-height: 76px;
+  max-height: 15.5dvh;
+  min-height: 70px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-top: 12px;
+  padding-top: 8px;
   padding-right: 4px;
   pointer-events: auto;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 100%);
+}
+
+@media (max-height: 700px) {
+  .chat-list {
+    max-height: 14.5dvh;
+    min-height: 62px;
+  }
 }
 
 .chat-list::-webkit-scrollbar {
@@ -751,34 +904,40 @@ body {
 .chat-item {
   align-self: flex-start;
   max-width: 100%;
-  padding: 5px 10px;
-  border-radius: 13px;
-  background: rgba(18, 10, 7, 0.56);
+  padding: 4.5px 9px;
+  border-radius: 12px;
+  background: rgba(18, 10, 7, 0.62);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  font-size: 12.5px;
-  line-height: 1.38;
+  font-size: 12px;
+  line-height: 1.36;
   word-break: break-word;
-  animation: chatPop 0.22s ease;
+  animation: chatPop 0.2s ease;
 }
 
 @keyframes chatPop {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .chat-item.is-tan {
-  background: rgba(54, 31, 14, 0.74);
+  background: rgba(54, 31, 14, 0.78);
   border: 1px solid rgba(245, 196, 81, 0.48);
+  cursor: pointer;
+}
+
+.chat-item.is-violation {
+  background: rgba(128, 22, 26, 0.8);
+  border: 1.5px solid rgba(255, 196, 102, 0.82);
 }
 
 .chat-item.is-host {
-  background: rgba(145, 26, 26, 0.66);
+  background: rgba(145, 26, 26, 0.68);
   border: 1px solid rgba(255, 212, 128, 0.45);
 }
 
 .chat-item.is-gift {
-  background: rgba(155, 42, 24, 0.68);
+  background: rgba(155, 42, 24, 0.72);
   border: 1px solid rgba(255, 214, 102, 0.55);
 }
 
@@ -787,7 +946,7 @@ body {
   margin-right: 4px;
   padding: 0 5px;
   border-radius: 5px;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   vertical-align: 1px;
 }
@@ -799,6 +958,9 @@ body {
 .chat-badge.gift { background: #ff9f1c; color: #261206; }
 .chat-badge.callback { background: #72efdd; color: #092623; }
 .chat-badge.system { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.chat-badge.demoted { background: rgba(160, 150, 145, 0.35); color: #e2dad5; }
+.chat-badge.muted { background: #c1121f; color: #fff0f0; }
+.chat-badge.sealed { background: linear-gradient(135deg, #f5c451, #c1121f); color: #fff9e6; }
 
 .chat-sender {
   font-weight: 800;
@@ -810,26 +972,32 @@ body {
   color: #fffaf2;
 }
 
+.tan-tap-hint {
+  margin-left: 4px;
+  font-size: 10px;
+  color: rgba(255, 224, 140, 0.78);
+}
+
 /* Bottom Sleek Input & Quick Live Bar */
 .bottom-bar {
   position: absolute;
   left: 10px;
   right: 10px;
-  bottom: max(10px, env(safe-area-inset-bottom));
+  bottom: max(8px, env(safe-area-inset-bottom));
   z-index: 22;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .chat-form {
   flex: 1;
   display: flex;
   align-items: center;
-  background: rgba(24, 13, 9, 0.78);
+  background: rgba(24, 13, 9, 0.84);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(245, 196, 81, 0.34);
+  border: 1px solid rgba(245, 196, 81, 0.38);
   border-radius: 999px;
   padding: 3px 4px 3px 12px;
   min-width: 0;
@@ -848,7 +1016,7 @@ body {
 }
 
 .chat-input::placeholder {
-  color: rgba(255, 232, 196, 0.52);
+  color: rgba(255, 232, 196, 0.54);
 }
 
 .send-btn {
@@ -865,15 +1033,14 @@ body {
 }
 
 .dock-circle-btn {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  border: 1px solid rgba(245, 196, 81, 0.34);
-  background: rgba(24, 13, 9, 0.78);
+  border: 1px solid rgba(245, 196, 81, 0.36);
+  background: rgba(24, 13, 9, 0.82);
   backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   color: var(--gold-1);
-  font-size: 17px;
+  font-size: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -896,7 +1063,7 @@ body {
 .quick-popover {
   position: absolute;
   right: 10px;
-  bottom: max(58px, calc(54px + env(safe-area-inset-bottom)));
+  bottom: max(56px, calc(52px + env(safe-area-inset-bottom)));
   z-index: 30;
   display: flex;
   flex-wrap: wrap;
@@ -908,10 +1075,6 @@ body {
   backdrop-filter: blur(14px);
   border: 1px solid rgba(245, 196, 81, 0.42);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
-}
-
-.quick-popover.hidden {
-  display: none;
 }
 
 .quick-chip {
@@ -929,26 +1092,22 @@ body {
   transform: scale(0.95);
 }
 
-/* Lightweight Slide-Up Drawer (Queue & Studio Stats — never replaces main view!) */
+/* Shared Slide-Up Drawer with PERMANENT Sticky Close Header! */
 .drawer-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 35;
-  background: rgba(8, 4, 3, 0.56);
+  z-index: 38;
+  background: rgba(8, 4, 3, 0.58);
   display: flex;
   align-items: flex-end;
-  transition: opacity 0.22s ease;
-}
-
-.drawer-backdrop.hidden {
-  display: none;
 }
 
 .drawer-sheet {
   width: 100%;
-  max-height: 68%;
-  overflow-y: auto;
-  padding: 16px 16px max(20px, env(safe-area-inset-bottom));
+  max-height: 76dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: 22px 22px 0 0;
   background: linear-gradient(180deg, #25130d 0%, #160a07 100%);
   border-top: 1.5px solid rgba(245, 196, 81, 0.45);
@@ -956,14 +1115,24 @@ body {
 }
 
 .drawer-head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  padding: 13px 16px 10px;
+  background: rgba(37, 19, 13, 0.96);
+  border-bottom: 1px solid rgba(245, 196, 81, 0.18);
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px max(18px, env(safe-area-inset-bottom));
 }
 
 .drawer-title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 900;
   color: var(--gold-1);
 }
@@ -977,6 +1146,13 @@ body {
   color: var(--text-main);
   font-size: 14px;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+.icon-close-btn.small {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
 }
 
 .queue-card {
@@ -997,7 +1173,7 @@ body {
 }
 
 .drawer-section-label {
-  margin: 14px 0 8px;
+  margin: 12px 0 7px;
   font-size: 12px;
   font-weight: 800;
   color: var(--text-muted);
@@ -1014,17 +1190,17 @@ body {
   border-radius: 999px;
   background: rgba(230, 57, 70, 0.22);
   border: 1px solid rgba(245, 196, 81, 0.45);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--gold-1);
 }
 
-/* Interactive Talisman Drawing Modal */
-.talisman-modal {
+/* Dramatic Reveal Spotlight Modal */
+.reveal-modal {
   position: absolute;
   inset: 0;
-  z-index: 45;
-  background: rgba(12, 6, 4, 0.72);
+  z-index: 44;
+  background: rgba(10, 5, 4, 0.76);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -1032,16 +1208,146 @@ body {
   padding: 14px;
 }
 
+.reveal-card {
+  width: 100%;
+  max-width: 354px;
+  max-height: calc(100dvh - 30px);
+  overflow-y: auto;
+  background: linear-gradient(180deg, #2d160e, #160a07);
+  border: 1.5px solid var(--gold-2);
+  border-radius: 20px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.8);
+  animation: popIn 0.26s ease;
+}
+
+.reveal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reveal-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--gold-1);
+}
+
+.reveal-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.reveal-visual-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.reveal-snap-img {
+  width: 114px;
+  height: 122px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 196, 81, 0.55);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.reveal-rows {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rev-row {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 240, 212, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rev-row.hit {
+  background: rgba(46, 196, 182, 0.18);
+  border-color: rgba(114, 239, 221, 0.55);
+}
+
+.rev-row.miss {
+  background: rgba(230, 57, 70, 0.16);
+  border-color: rgba(230, 57, 70, 0.44);
+}
+
+.rev-dim {
+  font-weight: 900;
+  color: var(--gold-1);
+}
+
+.rev-guess {
+  color: var(--text-muted);
+}
+
+.rev-truth {
+  font-weight: 800;
+  color: #fffaf0;
+}
+
+.reveal-reward {
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(245, 196, 81, 0.16);
+  border: 1px solid rgba(245, 196, 81, 0.4);
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe8a3;
+}
+
+.reveal-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.reveal-actions > button {
+  flex: 1;
+  padding: 9px 8px;
+  font-size: 12px;
+}
+
+/* Interactive Talisman Drawing Modal */
+.talisman-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: rgba(12, 6, 4, 0.74);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
 .talisman-card {
   width: 100%;
   max-width: 344px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   background: linear-gradient(180deg, #2a150e, #180b07);
   border: 1.5px solid rgba(245, 196, 81, 0.55);
   border-radius: 20px;
   padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.75);
 }
 
@@ -1088,7 +1394,8 @@ body {
 }
 
 .talisman-canvas {
-  width: min(230px, 60vw);
+  width: min(215px, 54vw);
+  max-height: 48dvh;
   aspect-ratio: 2 / 3;
   border-radius: 10px;
   touch-action: none;
@@ -1120,10 +1427,10 @@ body {
 .btn-ghost {
   border: 1px solid rgba(245, 196, 81, 0.36);
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 9px 10px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-main);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1132,10 +1439,10 @@ body {
   flex: 1;
   border: none;
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   background: linear-gradient(135deg, #f5c451, #dd8e1c);
   color: #241006;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 900;
   cursor: pointer;
 }
@@ -1147,23 +1454,27 @@ body {
   border-radius: 999px;
 }
 
-/* Interactive 6-Box Daily Piggy Altar Overlay (sits neatly below Daxian's face!) */
+/* Interactive 6-Box Daily Piggy Overlay (with subtle scrim, zero chat-cutting, touch-safe!) */
 .piggy-overlay {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: max(122px, 15dvh);
-  z-index: 34;
-  animation: popIn 0.24s ease;
+  inset: 0;
+  z-index: 36;
+  background: rgba(10, 5, 4, 0.48);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 10px max(60px, calc(54px + env(safe-area-inset-bottom)));
+  animation: popIn 0.22s ease;
 }
 
 .piggy-panel {
-  background: linear-gradient(180deg, rgba(44, 18, 13, 0.94), rgba(22, 10, 8, 0.96));
+  width: 100%;
+  background: linear-gradient(180deg, rgba(44, 18, 13, 0.97), rgba(22, 10, 8, 0.98));
   backdrop-filter: blur(12px);
-  border: 1.5px solid rgba(245, 196, 81, 0.62);
+  border: 1.5px solid rgba(245, 196, 81, 0.65);
   border-radius: 18px;
   padding: 10px;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
 }
 
 .piggy-head {
@@ -1171,7 +1482,7 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 
 .piggy-title {
@@ -1183,7 +1494,7 @@ body {
 .piggy-sub {
   font-size: 10.5px;
   color: var(--text-muted);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .piggy-grid {
@@ -1209,7 +1520,7 @@ body {
   gap: 2px;
   cursor: pointer;
   border: 1.5px solid rgba(245, 196, 81, 0.42);
-  background: linear-gradient(145deg, rgba(168, 28, 36, 0.85), rgba(92, 16, 20, 0.9));
+  background: linear-gradient(145deg, rgba(168, 28, 36, 0.88), rgba(92, 16, 20, 0.92));
   color: var(--gold-1);
   transition: transform 0.14s ease;
 }
@@ -1231,30 +1542,11 @@ body {
   cursor: default;
 }
 
-.piggy-box-lid {
-  font-size: 24px;
-}
-
-.piggy-box-num {
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.piggy-decoy-icon {
-  font-size: 22px;
-}
-
-.piggy-sprite {
-  width: 56px;
-  height: 44px;
-  object-fit: contain;
-}
-
-.piggy-box-name {
-  font-size: 11px;
-  font-weight: 800;
-  color: #fff6dc;
-}
+.piggy-box-lid { font-size: 24px; }
+.piggy-box-num { font-size: 11px; font-weight: 800; }
+.piggy-decoy-icon { font-size: 22px; }
+.piggy-sprite { width: 54px; height: 42px; object-fit: contain; }
+.piggy-box-name { font-size: 10.5px; font-weight: 800; color: #fff6dc; }
 
 .piggy-foot {
   margin-top: 9px;
@@ -1270,126 +1562,370 @@ body {
   font-weight: 700;
 }
 
-/* Souvenir Poster Modal (Act 3 Finale Keepsake) */
+/* Act 8: Interactive Full-Bleed Christmas Journey Overlay */
+.journey-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 46;
+  background: #0d0708;
+  animation: fadeInScene 0.5s ease;
+}
+
+@keyframes fadeInScene {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.journey-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+.journey-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: filter 0.7s ease, transform 1.2s ease;
+}
+
+.journey-bg-img.glow {
+  filter: brightness(1.12) saturate(1.14);
+  transform: scale(1.03);
+}
+
+.journey-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.journey-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(10, 8, 16, 0.74) 0%,
+    rgba(10, 8, 16, 0.08) 32%,
+    rgba(10, 8, 16, 0.14) 56%,
+    rgba(12, 8, 10, 0.92) 100%
+  );
+}
+
+.journey-top,
+.journey-tap-zone,
+.journey-bottom {
+  position: relative;
+  z-index: 3;
+}
+
+.journey-top {
+  text-align: center;
+}
+
+.journey-progress {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.j-dot {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(16, 12, 20, 0.65);
+  border: 1px solid rgba(255, 232, 178, 0.25);
+  color: rgba(255, 240, 210, 0.62);
+}
+
+.j-dot.active {
+  background: rgba(245, 196, 81, 0.28);
+  border-color: var(--gold-1);
+  color: var(--gold-1);
+}
+
+.j-dot.done {
+  background: rgba(46, 196, 182, 0.3);
+  border-color: #72efdd;
+  color: #d6fff9;
+}
+
+.journey-city-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(181, 23, 30, 0.72);
+  border: 1px solid rgba(245, 196, 81, 0.55);
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff3cc;
+}
+
+.journey-city-title {
+  margin: 6px 0 2px;
+  font-family: var(--font-brush);
+  font-size: clamp(24px, 6.5vw, 32px);
+  color: var(--gold-1);
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.8);
+}
+
+.journey-city-sub {
+  font-size: 11.5px;
+  color: rgba(255, 244, 224, 0.88);
+}
+
+.journey-tap-zone {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.journey-hotspot-ring {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 230, 146, 0.88);
+  background: radial-gradient(circle, rgba(255, 224, 130, 0.28), rgba(255, 224, 130, 0.04));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff8de;
+  font-size: 12.5px;
+  font-weight: 900;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 0 28px rgba(255, 214, 102, 0.45);
+  animation: hotspotPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes hotspotPulse {
+  0%, 100% { transform: scale(0.96); box-shadow: 0 0 18px rgba(255, 214, 102, 0.4); }
+  50% { transform: scale(1.06); box-shadow: 0 0 36px rgba(255, 214, 102, 0.72); }
+}
+
+.journey-postcard-pop {
+  max-width: 300px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(20, 12, 10, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(245, 196, 81, 0.72);
+  text-align: center;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  animation: popIn 0.3s ease;
+}
+
+.jp-head {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--gold-1);
+  margin-bottom: 4px;
+}
+
+.jp-cap {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fffaf0;
+  margin-bottom: 4px;
+}
+
+.jp-bless {
+  font-size: 11.5px;
+  color: #ffe2a3;
+  line-height: 1.4;
+}
+
+.journey-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journey-dialogue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jd-row {
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  line-height: 1.38;
+  background: rgba(18, 10, 8, 0.78);
+  border: 1px solid rgba(245, 196, 81, 0.34);
+  color: #fff6e6;
+}
+
+.jd-row.host {
+  border-color: rgba(230, 57, 70, 0.56);
+}
+
+.jd-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  background: var(--gold-2);
+  color: #241006;
+}
+
+.jd-row.host .jd-tag {
+  background: var(--crimson);
+  color: #fff;
+}
+
+.journey-actions {
+  display: flex;
+}
+
+.journey-cta {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 14px;
+  border-radius: 999px;
+  box-shadow: 0 10px 28px rgba(245, 196, 81, 0.38);
+}
+
+/* Souvenir Poster & Post-Game Hub Modal (ALWAYS fits 390x664 with buttons pinned visible!) */
 .souvenir-modal {
   position: absolute;
   inset: 0;
   z-index: 50;
-  background: rgba(10, 5, 4, 0.82);
+  background: rgba(10, 5, 4, 0.84);
   backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-}
-
-.souvenir-modal.hidden {
-  display: none;
+  padding: 12px;
 }
 
 .souvenir-card {
   width: 100%;
-  max-width: 348px;
-  max-height: 92dvh;
-  overflow-y: auto;
+  max-width: 356px;
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: linear-gradient(180deg, #2b150e, #150906);
   border: 1.5px solid var(--gold-2);
   border-radius: 22px;
-  padding: 14px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.82);
+}
+
+.souvenir-head {
+  padding: 11px 14px;
+}
+
+.souvenir-tabs {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px 4px;
+}
+
+.s-tab {
+  flex: 1;
+  border: 1px solid rgba(245, 196, 81, 0.3);
+  border-radius: 999px;
+  padding: 6px 8px;
+  background: rgba(255, 240, 212, 0.06);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.s-tab.active {
+  background: rgba(245, 196, 81, 0.24);
+  border-color: var(--gold-1);
+  color: var(--gold-1);
+}
+
+.souvenir-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8);
 }
 
 .souvenir-img {
-  width: 100%;
+  max-height: 54dvh;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
   border-radius: 12px;
-  border: 1px solid rgba(245, 196, 81, 0.4);
+  border: 1px solid rgba(245, 196, 81, 0.42);
+  object-fit: contain;
   display: block;
 }
 
-.souvenir-actions {
-  width: 100%;
+.recap-list {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
 }
 
-/* --- Round 2: Tan Daoyou Interactive Badges, Contextual Violation Strip & Compact Role Menu --- */
-.chat-badge.demoted { background: rgba(160, 150, 145, 0.35); color: #e2dad5; }
-.chat-badge.muted { background: #c1121f; color: #fff0f0; }
-.chat-badge.sealed { background: linear-gradient(135deg, #f5c451, #c1121f); color: #fff9e6; }
-
-.chat-item.is-tan {
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.14s ease;
+.recap-item {
+  font-size: 12px;
+  color: #ffefd0;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(255, 240, 212, 0.07);
 }
 
-.chat-item.is-tan:hover {
-  border-color: var(--gold-1);
-}
-
-.chat-item.is-violation {
-  background: rgba(128, 22, 26, 0.78);
-  border: 1.5px solid rgba(255, 196, 102, 0.82);
-}
-
-.tan-tap-hint {
-  margin-left: 5px;
-  font-size: 10px;
-  color: rgba(255, 224, 140, 0.78);
-}
-
-/* Contextual Violation Strip (ONLY shown briefly when Tan breaks a rule!) */
-.violation-strip {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: calc(max(58px, calc(52px + env(safe-area-inset-bottom))) + 17.5dvh + 16px);
-  z-index: 27;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(145, 20, 26, 0.94), rgba(56, 18, 12, 0.94));
-  border: 1.5px solid var(--gold-2);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
-  animation: slideDownFade 0.25s ease;
-}
-
-.violation-strip-text {
-  min-width: 0;
-  flex: 1;
+.recap-card {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(245, 196, 81, 0.1);
+  border: 1px solid rgba(245, 196, 81, 0.34);
   font-size: 11.5px;
-  font-weight: 800;
-  color: #fff4d6;
-  line-height: 1.3;
+  color: #fff6e2;
+  margin-bottom: 6px;
 }
 
-.violation-strip-btns {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.v-btn {
-  border: none;
-  border-radius: 999px;
-  padding: 5px 9px;
+.rc-sub {
+  margin-top: 2px;
   font-size: 11px;
-  font-weight: 900;
-  cursor: pointer;
+  color: #ffe299;
+}
+
+.souvenir-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(245, 196, 81, 0.2);
+  background: rgba(20, 9, 6, 0.96);
+}
+
+.souvenir-actions > a,
+.souvenir-actions > button {
+  padding: 9px 8px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
-.v-btn.danger { background: #e63946; color: #fff; }
-.v-btn.gold { background: var(--gold-2); color: #241006; }
-.v-btn.ghost { background: rgba(255, 255, 255, 0.14); color: #ffe8c2; }
-
-/* Compact Tan Action Sheet (triggered by tapping Tan's name/badge/PiP) */
+/* Tan Action Sheet Styles */
 .tan-status-pills {
   display: flex;
   flex-wrap: wrap;
@@ -1429,24 +1965,12 @@ body {
   font-weight: 800;
   cursor: pointer;
   text-align: left;
-  transition: transform 0.12s ease, background 0.12s ease;
+  transition: transform 0.12s ease;
 }
 
-.tan-act-btn:active {
-  transform: scale(0.96);
-}
-
-.tan-act-btn.danger {
-  background: rgba(193, 18, 31, 0.35);
-  border-color: rgba(230, 57, 70, 0.65);
-  color: #ffe3e6;
-}
-
-.tan-act-btn.gold {
-  background: rgba(245, 196, 81, 0.22);
-  border-color: rgba(245, 196, 81, 0.6);
-  color: var(--gold-1);
-}
+.tan-act-btn:active { transform: scale(0.96); }
+.tan-act-btn.danger { background: rgba(193, 18, 31, 0.35); border-color: rgba(230, 57, 70, 0.65); color: #ffe3e6; }
+.tan-act-btn.gold { background: rgba(245, 196, 81, 0.22); border-color: rgba(245, 196, 81, 0.6); color: var(--gold-1); }
 
 .rule-box {
   margin-top: 12px;
@@ -1479,23 +2003,3 @@ body {
   font-family: var(--font-sans);
   outline: none;
 }
-
-.prelive-resume-row {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-
-.prelive-secondary-btn {
-  border: 1px solid rgba(255, 224, 165, 0.34);
-  border-radius: 999px;
-  padding: 7px 18px;
-  background: rgba(20, 10, 8, 0.72);
-  color: var(--gold-1);
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-

@@ -9,15 +9,20 @@ import {
 } from './game/simulation';
 import { TalismanDrawer } from './game/talisman';
 import { PiggyGameOverlay } from './game/piggyGame';
+import { ChristmasJourneyOverlay } from './game/journey';
 import { generateSouvenirPoster } from './game/souvenir';
 import { PRESET_CUSTOM_RULES, WISH_DESTINATIONS } from './game/content';
 import {
   ActiveCallerState,
+  ActivePiggyState,
   BroadcastStats,
   CallerRequest,
+  CallerRevealResult,
   ChatMessage,
   CueCard,
   GiftBanner,
+  JourneyState,
+  JourneyStopId,
   PersistedLiveSave,
   TanPunishmentType,
   TanState,
@@ -45,6 +50,20 @@ function giftEmoji(type: GiftBanner['giftType']): string {
   }
 }
 
+const PHASE_LABELS: Record<BroadcastStats['phase'], string> = {
+  prelive: '准备开播',
+  act1_opening: '第一幕 · 圣诞开播',
+  act2_first_call: '第二幕 · 首次连麦算命',
+  act3_challenge: '第三幕 · 高难度踢馆',
+  act4_piggy_chaos: '第四幕 · 猜猪与拆台高潮',
+  act5_rule_storm: '第五幕 · 行规风波与写符',
+  act6_snow_miracle: '第六幕 · 呼风唤雨初雪',
+  act7_finale_ready: '第七幕 · 压轴自算就绪',
+  act8_journey: '第八幕 · 圣诞特别旅程',
+  act9_signoff: '第九幕 · 返回直播间收官',
+  endless: '圣诞封神 · 自由直播',
+};
+
 class DaxianLiveApp {
   private root: HTMLElement;
   private shell!: HTMLElement;
@@ -54,6 +73,7 @@ class DaxianLiveApp {
   private callerCam: CallerCamRenderer | null = null;
   private activePiggy: PiggyGameOverlay | null = null;
   private activeTalisman: TalismanDrawer | null = null;
+  private activeJourney: ChristmasJourneyOverlay | null = null;
 
   // DOM refs
   private viewerCountEl!: HTMLElement;
@@ -63,10 +83,11 @@ class DaxianLiveApp {
   private chatListEl!: HTMLElement;
   private joinTickerEl!: HTMLElement;
   private giftStackEl!: HTMLElement;
-  private micToastSlot!: HTMLElement;
-  private cueSlot!: HTMLElement;
-  private violationSlot!: HTMLElement;
+  private topBannerSlot!: HTMLElement;
   private pipSlot!: HTMLElement;
+  private callerContextBar!: HTMLElement;
+  private cluePopover!: HTMLElement;
+  private revealModal!: HTMLElement;
   private quickPopover!: HTMLElement;
   private drawerBackdrop!: HTMLElement;
   private drawerTitleEl!: HTMLElement;
@@ -75,15 +96,17 @@ class DaxianLiveApp {
   private chatInput!: HTMLInputElement;
 
   private joinHideTimer = 0;
-  private cueHideTimer = 0;
-  private violationHideTimer = 0;
+  private bannerHideTimer = 0;
   private currentToast: CallerRequest | null = null;
+  private currentCue: CueCard | null = null;
   private currentQueue: CallerRequest[] = [];
   private currentCaller: ActiveCallerState | null = null;
   private currentTan: TanState | null = null;
   private drawerMode: 'queue' | 'tan' = 'queue';
+  private souvenirTab: 'poster' | 'recap' = 'poster';
   private latestSouvenirUrl: string | null = null;
   private savedSession: PersistedLiveSave | null = null;
+  private clueOpen = false;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -104,9 +127,13 @@ class DaxianLiveApp {
       `
       : `<button type="button" class="go-live-btn" id="goLiveBtn">🔴 马上开播</button>`;
 
-    const preliveCueText = saved
-      ? `“大仙回来啦！刚才巅峰在线 ${formatCount(saved.stats.peakViewers)}，我挨罚 ${saved.tan.muteCount + saved.tan.demoteCount + saved.tan.talismanSealCount} 次的黑历史都留着呢！”`
-      : `“大仙！眼镜扶正了吗？顺便我把您上次六选五精准避开小红猪的战报先藏抽屉里了，随时开播！”`;
+    const savedSummary = saved
+      ? saved.activeCaller
+        ? `“大仙回来啦！刚才连麦【${saved.activeCaller.name}】和所有线索都原样保住了，随时接着播！”`
+        : `“大仙回来啦！刚才巅峰在线 ${formatCount(saved.stats.peakViewers)}，我挨罚 ${
+            saved.tan.muteCount + saved.tan.demoteCount + saved.tan.talismanSealCount
+          } 次的黑历史都留着呢！”`
+      : `“大仙！眼镜扶正了吗？顺便我把您上次六选五精准避开小红猪的录像藏柜子里了，随时开播！”`;
 
     this.root.innerHTML = `
       <main class="live-shell" id="liveShell">
@@ -130,7 +157,7 @@ class DaxianLiveApp {
           </div>
 
           <div class="top-right-pills">
-            <button type="button" class="hud-pill" id="viewerPill" title="当前在线观众（游戏模拟）">
+            <button type="button" class="hud-pill" id="viewerPill" title="当前在线观众与直播档案">
               <span>👥</span>
               <span id="viewerCount">617</span>
             </button>
@@ -142,22 +169,24 @@ class DaxianLiveApp {
           </div>
         </header>
 
-        <!-- Contextual Live Overlays (never clutter idle view!) -->
-        <div id="micToastSlot"></div>
-        <div id="cueSlot"></div>
-        <div id="violationSlot"></div>
+        <!-- Unified Single-Priority Top Banner Lane (NEVER collides with Daxian's face or desk props!) -->
+        <div id="topBannerSlot"></div>
         <div id="pipSlot"></div>
         <div class="gift-banner-stack" id="giftStack"></div>
 
-        <!-- Always-Visible Live Comment Stream -->
+        <!-- Collapsible Caller Clue Notebook Popover -->
+        <div class="clue-popover hidden" id="cluePopover"></div>
+
+        <!-- Always-Visible Live Comment Stream + Compact Caller Context Bar -->
         <section class="chat-zone" aria-label="直播间实时评论区">
           <div class="join-ticker" id="joinTicker"></div>
+          <div class="caller-context-bar hidden" id="callerContextBar"></div>
           <div class="chat-list" id="chatList"></div>
         </section>
 
         <!-- Quick Live-Riff Popover -->
         <div class="quick-popover hidden" id="quickPopover">
-          <button type="button" class="quick-chip" data-say="等感觉来，算卦讲究风水，窗外这雨现在就停！">🌧️ 喊停雨转雪</button>
+          <button type="button" class="quick-chip" data-say="等感觉来，算卦讲究风水，窗外这雨现在就停下雪！">🌧️ 喊停雨转雪</button>
           <button type="button" class="quick-chip" data-say="听好了！行规是本仙定的，只能我叫你道友！">📜 宣读行规</button>
           <button type="button" class="quick-chip" data-action="tan_menu">⚖️ 处置谭道友</button>
           <button type="button" class="quick-chip" data-say="感谢老铁的超级火箭！祝老铁明年发大财！">🚀 感谢火箭</button>
@@ -172,9 +201,9 @@ class DaxianLiveApp {
               type="text"
               class="chat-input"
               id="chatInput"
-              placeholder="自由提问 / 盲猜改口 / 罚谭道友…"
+              placeholder="自由说话 / 追问线索 / 盲猜改口 / 治谭道友…"
               autocomplete="off"
-              maxlength="90"
+              maxlength="96"
             />
             <button type="submit" class="send-btn" id="sendBtn">发话</button>
           </form>
@@ -182,16 +211,19 @@ class DaxianLiveApp {
           <button type="button" class="dock-circle-btn like-btn" id="likeBtn" title="给直播间点赞" aria-label="点赞">❤️</button>
         </footer>
 
-        <!-- Lightweight Shared Slide-Up Sheet (Queue/Stats OR Tan Action Menu!) -->
+        <!-- Lightweight Shared Slide-Up Sheet (Sticky Header!) -->
         <div class="drawer-backdrop hidden" id="drawerBackdrop">
           <div class="drawer-sheet" id="drawerSheet">
             <div class="drawer-head">
-              <div class="drawer-title" id="drawerTitle">🎙️ 候麦席与直播间场控</div>
+              <div class="drawer-title" id="drawerTitle">🎙️ 候麦席与直播间档案</div>
               <button type="button" class="icon-close-btn" id="closeDrawerBtn" aria-label="关闭抽屉">✕</button>
             </div>
-            <div id="drawerContent"></div>
+            <div class="drawer-body" id="drawerContent"></div>
           </div>
         </div>
+
+        <!-- Dramatic Reveal Showcase Modal -->
+        <div class="reveal-modal hidden" id="revealModal"></div>
 
         <!-- Pre-Live Cold Open Screen -->
         <section class="prelive-overlay" id="preliveOverlay">
@@ -201,30 +233,38 @@ class DaxianLiveApp {
               <span>2026·12·24 圣诞特别场 · 镜头已就绪</span>
             </div>
             <h1 class="prelive-title">笑死了大仙</h1>
-            <p class="prelive-sub">你就是疯狂兔子主播 · 盲猜算命、写符猜猪、立行规治榜一全由你整活</p>
+            <p class="prelive-sub">你就是疯狂兔子主播 · 自由聊天盲猜、写符猜猪、治榜一、赴圣诞旅程</p>
           </div>
 
           <div class="prelive-bottom">
             <div class="prelive-cue">
               <strong>📝 谭道友（场外举牌）：</strong>
-              ${preliveCueText}
+              ${savedSummary}
             </div>
             ${preliveActionsHtml}
             <div class="prelive-disclaimer">纯虚构互动娱乐模拟 · 不连接真实平台 · 不涉及真实金钱或现实预测</div>
           </div>
         </section>
 
-        <!-- Finale Souvenir Poster Modal -->
+        <!-- Finale Souvenir Poster & Post-Game Hub Modal -->
         <div class="souvenir-modal hidden" id="souvenirModal">
           <div class="souvenir-card">
-            <div class="drawer-head" style="width:100%;margin-bottom:0">
+            <div class="drawer-head souvenir-head">
               <div class="drawer-title">🎄 2026 圣诞特别直播留念</div>
               <button type="button" class="icon-close-btn" id="closeSouvenirBtn" aria-label="关闭战报">✕</button>
             </div>
-            <img id="souvenirImg" class="souvenir-img" alt="2026圣诞直播战报" />
+            <div class="souvenir-tabs">
+              <button type="button" class="s-tab active" data-stab="poster">🖼️ 纪念海报</button>
+              <button type="button" class="s-tab" data-stab="recap">🏆 名场面与成就</button>
+            </div>
+            <div class="souvenir-body" id="souvenirPosterPane">
+              <img id="souvenirImg" class="souvenir-img" alt="2026圣诞直播战报" />
+            </div>
+            <div class="souvenir-body hidden" id="souvenirRecapPane"></div>
             <div class="souvenir-actions">
-              <a id="downloadSouvenirBtn" class="btn-gold" style="text-align:center;text-decoration:none" download="daxian-2026-christmas-live.png">💾 保存纪念海报</a>
-              <button type="button" class="btn-ghost" id="continueLiveBtn">继续嗨播</button>
+              <a id="downloadSouvenirBtn" class="btn-gold" style="text-align:center;text-decoration:none" download="daxian-2026-christmas-live.png">💾 保存海报</a>
+              <button type="button" class="btn-ghost" id="continueLiveBtn">自由直播</button>
+              <button type="button" class="btn-ghost" id="restartLiveBtn">重开一局</button>
             </div>
           </div>
         </div>
@@ -239,10 +279,11 @@ class DaxianLiveApp {
     this.chatListEl = document.getElementById('chatList')!;
     this.joinTickerEl = document.getElementById('joinTicker')!;
     this.giftStackEl = document.getElementById('giftStack')!;
-    this.micToastSlot = document.getElementById('micToastSlot')!;
-    this.cueSlot = document.getElementById('cueSlot')!;
-    this.violationSlot = document.getElementById('violationSlot')!;
+    this.topBannerSlot = document.getElementById('topBannerSlot')!;
     this.pipSlot = document.getElementById('pipSlot')!;
+    this.callerContextBar = document.getElementById('callerContextBar')!;
+    this.cluePopover = document.getElementById('cluePopover')!;
+    this.revealModal = document.getElementById('revealModal')!;
     this.quickPopover = document.getElementById('quickPopover')!;
     this.drawerBackdrop = document.getElementById('drawerBackdrop')!;
     this.drawerTitleEl = document.getElementById('drawerTitle')!;
@@ -263,7 +304,7 @@ class DaxianLiveApp {
       onStatsChange: (stats) => this.renderStats(stats),
       onTanStateChange: (tan) => {
         this.currentTan = tan;
-        this.renderViolationStrip(tan);
+        this.renderTopBanner();
         if (this.callerCam && this.currentCaller) {
           this.callerCam.setCaller(this.currentCaller, tan);
         }
@@ -272,11 +313,17 @@ class DaxianLiveApp {
           else this.renderQueueDrawer();
         }
       },
-      onWindowChange: (scene) => {
-        this.studio.setWindowScene(scene);
+      onWindowChange: (scene, instant) => {
+        this.studio.setWindowScene(scene, instant);
         if (scene === 'snow' || scene === 'alps_finale' || scene === 'la_sunset') {
           this.sound.stopRainAmbience();
         }
+      },
+      onFinaleCakeChange: (active) => {
+        this.studio.setFinaleCake(active);
+      },
+      onHighlightProp: (prop) => {
+        this.studio.setHighlightedProp(prop);
       },
       onDaxianReact: (mood, caption, duration) => {
         this.studio.triggerMood(mood, duration || 2.8);
@@ -288,11 +335,12 @@ class DaxianLiveApp {
         this.updateQueueBadge();
         if (latestToast && !this.currentCaller) {
           if (!this.currentToast || latestToast.isVip) {
-            this.showMicToast(latestToast);
+            this.currentToast = latestToast;
           }
         } else if (!latestToast) {
-          this.clearMicToast();
+          this.currentToast = null;
         }
+        this.renderTopBanner();
         if (!this.drawerBackdrop.classList.contains('hidden') && this.drawerMode === 'queue') {
           this.renderQueueDrawer();
         }
@@ -300,17 +348,30 @@ class DaxianLiveApp {
       onActiveCallerChange: (caller) => {
         this.currentCaller = caller;
         this.studio.setCallerPiPActive(!!caller);
-        this.renderCallerPiP(caller);
         if (caller) {
-          this.clearMicToast();
+          this.currentToast = null;
           this.studio.lookAt(0.55, -0.35, 3.0);
+        } else {
+          this.clueOpen = false;
+          this.cluePopover.classList.add('hidden');
         }
+        this.renderTopBanner();
+        this.renderCallerPiP(caller);
+        this.renderCallerContextBar(caller);
+        if (this.clueOpen && caller) this.renderCluePopover(caller);
       },
-      onCueCard: (card) => this.renderCueCard(card),
-      onRequestPiggyGame: () => this.openPiggyGame(),
+      onCallerReveal: (caller, result) => {
+        this.showRevealSpotlight(caller, result);
+      },
+      onCueCard: (card) => {
+        this.currentCue = card;
+        this.renderTopBanner();
+      },
+      onRequestPiggyGame: (restored) => this.openPiggyGame(restored ?? null),
       onRequestTalismanDraw: (purpose) => this.openTalismanDrawer(purpose || 'normal'),
+      onStartJourney: (journey, tan) => this.openChristmasJourney(journey, tan),
       onFinaleReady: () => {
-        this.studio.spawnConfetti(26);
+        this.studio.spawnConfetti(28);
       },
       onShowSouvenir: () => this.openSouvenirModal(),
       onSignModeChange: (mode) => this.studio.setSignMode(mode),
@@ -332,7 +393,7 @@ class DaxianLiveApp {
           this.studio.speak('揉一揉水晶球……等感觉来……', 1.8);
         } else if (hit.propId === 'piggy') {
           this.studio.triggerPiggyBounce();
-          this.openPiggyGame();
+          this.openPiggyGame(null);
         }
       } else if (hit.type !== 'prop') {
         this.sim.handleDaxianPoke(hit.type);
@@ -402,6 +463,8 @@ class DaxianLiveApp {
 
     document.getElementById('quickBtn')!.addEventListener('click', () => {
       this.sound.unlock();
+      this.clueOpen = false;
+      this.cluePopover.classList.add('hidden');
       this.quickPopover.classList.toggle('hidden');
     });
 
@@ -412,7 +475,7 @@ class DaxianLiveApp {
       if (btn.dataset.action === 'draw') {
         this.openTalismanDrawer('normal');
       } else if (btn.dataset.action === 'piggy') {
-        this.openPiggyGame();
+        this.openPiggyGame(null);
       } else if (btn.dataset.action === 'tan_menu') {
         this.openTanActionMenu();
       } else if (btn.dataset.say) {
@@ -420,7 +483,6 @@ class DaxianLiveApp {
       }
     });
 
-    // Clicking ANY Tan Daoyou chat message opens his sleek Role Action Menu!
     this.chatListEl.addEventListener('click', (e) => {
       const tanMsg = (e.target as HTMLElement).closest('.chat-item.is-tan');
       if (tanMsg) {
@@ -445,6 +507,8 @@ class DaxianLiveApp {
 
     const openQueueDrawer = () => {
       this.quickPopover.classList.add('hidden');
+      this.clueOpen = false;
+      this.cluePopover.classList.add('hidden');
       this.drawerMode = 'queue';
       this.renderQueueDrawer();
       this.drawerBackdrop.classList.remove('hidden');
@@ -459,6 +523,7 @@ class DaxianLiveApp {
       if (e.target === this.drawerBackdrop) this.drawerBackdrop.classList.add('hidden');
     });
 
+    // Souvenir modal tabs & post-finale choices
     const closeSouvenir = () => this.souvenirModal.classList.add('hidden');
     document.getElementById('closeSouvenirBtn')!.addEventListener('click', closeSouvenir);
     document.getElementById('continueLiveBtn')!.addEventListener('click', () => {
@@ -466,7 +531,28 @@ class DaxianLiveApp {
       if (this.currentCaller?.id === 'tandaoyou') {
         this.sim.hangUpCaller();
       }
-      this.studio.speak('无尽整活模式开启！继续摇签、写符、治谭道友嗨起来！', 3.2);
+      this.studio.speak('自由加场模式开启！继续摇签、写符、盲猜、治谭道友嗨起来！', 3.2);
+    });
+    document.getElementById('restartLiveBtn')!.addEventListener('click', () => {
+      clearSavedBroadcast();
+      window.location.reload();
+    });
+
+    this.souvenirModal.querySelectorAll('.s-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = (btn as HTMLElement).dataset.stab as 'poster' | 'recap';
+        this.souvenirTab = tab;
+        this.souvenirModal.querySelectorAll('.s-tab').forEach((el) => el.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('souvenirPosterPane')!.classList.toggle('hidden', tab !== 'poster');
+        document.getElementById('souvenirRecapPane')!.classList.toggle('hidden', tab !== 'recap');
+      });
+    });
+
+    // Always flush snapshot on page hide / reload (P1-2!)
+    window.addEventListener('beforeunload', () => this.sim.saveSnapshot());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this.sim.saveSnapshot();
     });
   }
 
@@ -484,9 +570,133 @@ class DaxianLiveApp {
     );
   }
 
+  /**
+   * Unified Single-Priority Top Banner Lane (top: 56px).
+   * Guarantees zero overlaps between Violation Strip, Mic Toast, Cue Note, Daxian's face, and desk props!
+   */
+  private renderTopBanner(): void {
+    clearTimeout(this.bannerHideTimer);
+
+    // Never show top banners while full-screen Journey is active
+    if (this.activeJourney) {
+      this.topBannerSlot.innerHTML = '';
+      return;
+    }
+
+    // Priority 0: Act 9 Sign-Off CTA takes highest priority when ready!
+    if (this.currentCue?.id === 'cue-act9-signoff') {
+      this.renderCueBanner(this.currentCue, true);
+      return;
+    }
+
+    // Priority 1: Active Tan Violation Strip (if not on mic, or narrow top-left if on mic!)
+    const v = this.currentTan?.activeViolation;
+    if (v && !this.currentCaller) {
+      this.topBannerSlot.innerHTML = `
+        <div class="top-banner violation-banner" id="violationStrip">
+          <div class="tb-text">⚠️ <b>谭道友</b>：${this.escapeHtml(v.summary)}</div>
+          <div class="tb-btns">
+            <button type="button" class="v-btn danger" data-v="mute">禁言</button>
+            <button type="button" class="v-btn gold" data-v="menu">处置</button>
+            <button type="button" class="v-btn ghost" data-v="forgive">饶了</button>
+          </div>
+        </div>
+      `;
+      this.topBannerSlot.querySelector('[data-v="mute"]')?.addEventListener('click', () => {
+        this.sound.unlock();
+        this.sim.punishTan('mute');
+      });
+      this.topBannerSlot.querySelector('[data-v="menu"]')?.addEventListener('click', () => {
+        this.sound.unlock();
+        this.openTanActionMenu();
+      });
+      this.topBannerSlot.querySelector('[data-v="forgive"]')?.addEventListener('click', () => {
+        this.sound.unlock();
+        this.sim.punishTan('forgive');
+      });
+      this.bannerHideTimer = window.setTimeout(() => {
+        if (this.topBannerSlot.querySelector('#violationStrip')) {
+          this.topBannerSlot.innerHTML = '';
+        }
+      }, 14000);
+      return;
+    }
+
+    // Priority 2: Mic Request Toast (only when idle without active caller)
+    if (this.currentToast && !this.currentCaller) {
+      const req = this.currentToast;
+      this.topBannerSlot.innerHTML = `
+        <div class="top-banner mic-toast ${req.isVip ? 'vip' : ''}" id="micToastCard">
+          <div class="mic-toast-info">
+            <div class="mic-toast-title">
+              <span class="mt-name">🎙️ ${this.escapeHtml(req.name)}</span>
+              <span class="mic-toast-tag">${this.escapeHtml(req.tag)}</span>
+            </div>
+            <div class="mic-toast-teaser">${this.escapeHtml(req.teaser)}</div>
+          </div>
+          <div class="mic-toast-btns">
+            <button type="button" class="btn-accept" data-action="accept">接麦</button>
+            <button type="button" class="btn-dismiss" data-action="dismiss">先晾着</button>
+          </div>
+        </div>
+      `;
+      this.topBannerSlot.querySelector('[data-action="accept"]')?.addEventListener('click', () => {
+        this.sound.unlock();
+        this.sim.acceptCaller(req.id);
+      });
+      this.topBannerSlot.querySelector('[data-action="dismiss"]')?.addEventListener('click', () => {
+        this.sim.dismissCaller(req.id);
+      });
+      return;
+    }
+
+    // Priority 3: Producer Cue Note (sleek top strip — NEVER covers Daxian's face!)
+    if (this.currentCue && !this.currentCaller) {
+      this.renderCueBanner(this.currentCue, false);
+      return;
+    }
+
+    this.topBannerSlot.innerHTML = '';
+  }
+
+  private renderCueBanner(card: CueCard, persistent: boolean): void {
+    this.topBannerSlot.innerHTML = `
+      <div class="top-banner cue-banner ${persistent ? 'vip' : ''}" id="cueBannerCard">
+        <div class="tb-info">
+          <div class="tb-head">📝 ${this.escapeHtml(card.from)}</div>
+          <div class="tb-text">${this.escapeHtml(card.text)}</div>
+        </div>
+        <div class="tb-btns">
+          ${card.actionLabel ? `<button type="button" class="btn-accept" data-cue-cta="1">${this.escapeHtml(card.actionLabel)}</button>` : ''}
+          ${!persistent ? `<button type="button" class="v-btn ghost" data-cue-close="1" aria-label="收起">✕</button>` : ''}
+        </div>
+      </div>
+    `;
+    this.topBannerSlot.querySelector('[data-cue-close]')?.addEventListener('click', () => {
+      this.currentCue = null;
+      this.renderTopBanner();
+    });
+    this.topBannerSlot.querySelector('[data-cue-cta]')?.addEventListener('click', () => {
+      this.sound.unlock();
+      this.currentCue = null;
+      this.renderTopBanner();
+      card.onAction?.();
+    });
+    if (!persistent) {
+      this.bannerHideTimer = window.setTimeout(() => {
+        if (this.currentCue?.id === card.id) {
+          this.currentCue = null;
+          this.renderTopBanner();
+        }
+      }, 11500);
+    }
+  }
+
   private appendChat(msg: ChatMessage): void {
     const item = document.createElement('div');
-    item.className = `chat-item${msg.isTan ? ' is-tan' : ''}${msg.isViolation ? ' is-violation' : ''}${msg.isHost ? ' is-host' : ''}${msg.isGift ? ' is-gift' : ''}`;
+    item.className = `chat-item${msg.isTan ? ' is-tan' : ''}${msg.isViolation ? ' is-violation' : ''}${
+      msg.isHost ? ' is-host' : ''
+    }${msg.isGift ? ' is-gift' : ''}`;
     if (msg.isTan) {
       item.title = '点击处置或互动谭道友';
     }
@@ -494,7 +704,9 @@ class DaxianLiveApp {
       ? `<span class="chat-badge ${msg.badgeType || 'vip'}">${this.escapeHtml(msg.badge)}</span>`
       : '';
     const tanHint = msg.isTan ? `<span class="tan-tap-hint">⚖️</span>` : '';
-    item.innerHTML = `${badgeHtml}<span class="chat-sender">${this.escapeHtml(msg.sender)}:</span><span class="chat-text">${this.escapeHtml(msg.text)}</span>${tanHint}`;
+    item.innerHTML = `${badgeHtml}<span class="chat-sender">${this.escapeHtml(
+      msg.sender
+    )}:</span><span class="chat-text">${this.escapeHtml(msg.text)}</span>${tanHint}`;
     this.chatListEl.appendChild(item);
 
     while (this.chatListEl.children.length > 46) {
@@ -504,12 +716,13 @@ class DaxianLiveApp {
   }
 
   private showJoinNotice(text: string): void {
+    if (this.currentCaller) return; // Keep caller chat area super clean during calls
     this.joinTickerEl.textContent = `✨ ${text}`;
     this.joinTickerEl.classList.add('show');
     clearTimeout(this.joinHideTimer);
     this.joinHideTimer = window.setTimeout(() => {
       this.joinTickerEl.classList.remove('show');
-    }, 2800);
+    }, 2600);
   }
 
   private handleGiftBanner(banner: GiftBanner): void {
@@ -523,103 +736,12 @@ class DaxianLiveApp {
         <span class="gift-toast-name">送出 ${this.escapeHtml(banner.giftName)} ×${banner.count}</span>
       </div>
     `;
+    // Keep at most 2 simultaneous gift banners so left sky stays clean
+    while (this.giftStackEl.children.length >= 2) {
+      this.giftStackEl.firstElementChild?.remove();
+    }
     this.giftStackEl.appendChild(el);
-    setTimeout(() => el.remove(), 3400);
-  }
-
-  private showMicToast(req: CallerRequest): void {
-    this.currentToast = req;
-    this.micToastSlot.innerHTML = `
-      <div class="mic-toast ${req.isVip ? 'vip' : ''}" id="micToastCard">
-        <div class="mic-toast-info">
-          <div class="mic-toast-title">
-            <span>🎙️ ${this.escapeHtml(req.name)} 申请连麦</span>
-            <span class="mic-toast-tag">${this.escapeHtml(req.tag)}</span>
-          </div>
-          <div class="mic-toast-teaser">${this.escapeHtml(req.teaser)}</div>
-        </div>
-        <div class="mic-toast-btns">
-          <button type="button" class="btn-accept" data-action="accept">接麦</button>
-          <button type="button" class="btn-dismiss" data-action="dismiss">先晾着</button>
-        </div>
-      </div>
-    `;
-    this.micToastSlot.querySelector('[data-action="accept"]')?.addEventListener('click', () => {
-      this.sound.unlock();
-      this.sim.acceptCaller(req.id);
-    });
-    this.micToastSlot.querySelector('[data-action="dismiss"]')?.addEventListener('click', () => {
-      this.sim.dismissCaller(req.id);
-    });
-  }
-
-  private clearMicToast(): void {
-    this.currentToast = null;
-    this.micToastSlot.innerHTML = '';
-  }
-
-  private renderCueCard(card: CueCard | null): void {
-    clearTimeout(this.cueHideTimer);
-    if (!card) {
-      this.cueSlot.innerHTML = '';
-      return;
-    }
-    this.cueSlot.innerHTML = `
-      <div class="cue-note">
-        <div class="cue-note-head">
-          <span>📝 ${this.escapeHtml(card.from)}</span>
-          <button type="button" class="cue-note-close" aria-label="收起">✕</button>
-        </div>
-        <div class="cue-note-body">${this.escapeHtml(card.text)}</div>
-        ${card.actionLabel ? `<button type="button" class="cue-note-cta">${this.escapeHtml(card.actionLabel)}</button>` : ''}
-      </div>
-    `;
-    this.cueSlot.querySelector('.cue-note-close')?.addEventListener('click', () => {
-      this.cueSlot.innerHTML = '';
-    });
-    this.cueSlot.querySelector('.cue-note-cta')?.addEventListener('click', () => {
-      this.sound.unlock();
-      this.cueSlot.innerHTML = '';
-      card.onAction?.();
-    });
-    this.cueHideTimer = window.setTimeout(() => {
-      this.cueSlot.innerHTML = '';
-    }, 10500);
-  }
-
-  /** Contextual 1-line violation strip (ONLY visible briefly when Tan just broke a rule!) */
-  private renderViolationStrip(tan: TanState): void {
-    clearTimeout(this.violationHideTimer);
-    const v = tan.activeViolation;
-    if (!v) {
-      this.violationSlot.innerHTML = '';
-      return;
-    }
-    this.violationSlot.innerHTML = `
-      <div class="violation-strip" id="violationStrip">
-        <div class="violation-strip-text">⚠️ 谭道友：${this.escapeHtml(v.summary)}</div>
-        <div class="violation-strip-btns">
-          <button type="button" class="v-btn danger" data-v="mute">禁言</button>
-          <button type="button" class="v-btn gold" data-v="menu">处置</button>
-          <button type="button" class="v-btn ghost" data-v="forgive">饶了</button>
-        </div>
-      </div>
-    `;
-    this.violationSlot.querySelector('[data-v="mute"]')?.addEventListener('click', () => {
-      this.sound.unlock();
-      this.sim.punishTan('mute');
-    });
-    this.violationSlot.querySelector('[data-v="menu"]')?.addEventListener('click', () => {
-      this.sound.unlock();
-      this.openTanActionMenu();
-    });
-    this.violationSlot.querySelector('[data-v="forgive"]')?.addEventListener('click', () => {
-      this.sound.unlock();
-      this.sim.punishTan('forgive');
-    });
-    this.violationHideTimer = window.setTimeout(() => {
-      this.violationSlot.innerHTML = '';
-    }, 14000);
+    setTimeout(() => el.remove(), 2900);
   }
 
   private renderCallerPiP(caller: ActiveCallerState | null): void {
@@ -627,6 +749,7 @@ class DaxianLiveApp {
       this.callerCam?.destroy();
       this.callerCam = null;
       this.pipSlot.innerHTML = '';
+      delete this.pipSlot.dataset.callerId;
       return;
     }
 
@@ -639,7 +762,9 @@ class DaxianLiveApp {
       this.pipSlot.dataset.callerId = caller.id;
       this.pipSlot.innerHTML = `
         <div class="caller-pip ${isTan ? 'vip' : ''}">
-          <div class="caller-pip-video" id="pipVideoClick" ${isTan ? 'style="cursor:pointer" title="点击处置谭道友"' : ''}>
+          <div class="caller-pip-video" id="pipVideoClick" ${
+            isTan ? 'style="cursor:pointer" title="点击处置谭道友"' : ''
+          }>
             <canvas width="272" height="292" class="caller-pip-canvas"></canvas>
             <div class="caller-pip-badge">
               <span class="live-dot" style="position:static;width:7px;height:7px;border:none"></span>
@@ -650,10 +775,9 @@ class DaxianLiveApp {
           <div class="caller-pip-footer">
             <div class="caller-pip-name">
               <span>${this.escapeHtml(caller.name)}</span>
-              ${isTan ? '<span style="font-size:10px;color:#ffd88a">⚖️ 点画面处置</span>' : ''}
+              ${isTan ? '<span style="font-size:10px;color:#ffd88a">⚖️ 点画面</span>' : ''}
             </div>
             <div class="caller-pip-actions" id="pipActions"></div>
-            <div class="caller-wish-chips" id="pipWishChips"></div>
           </div>
         </div>
       `;
@@ -716,33 +840,240 @@ class DaxianLiveApp {
         this.sim.triggerCallerReveal();
       });
       actionsEl.querySelector('[data-pip="piggy"]')?.addEventListener('click', () => {
-        this.openPiggyGame();
+        this.openPiggyGame(null);
       });
       actionsEl.querySelector('[data-pip="hangup"]')?.addEventListener('click', () => {
         this.sim.hangUpCaller();
       });
     }
+  }
 
-    const wishEl = document.getElementById('pipWishChips');
-    if (wishEl) {
-      if (caller.id === 'tandaoyou' && !caller.resolved) {
-        wishEl.innerHTML = WISH_DESTINATIONS.map(
-          (d) =>
-            `<button type="button" class="wish-chip" data-dest="${d.name}" data-scene="${d.scene}">✈️ ${d.name}</button>`
-        ).join('');
-        wishEl.querySelectorAll('.wish-chip').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const el = btn as HTMLElement;
-            this.sim.triggerGrandFinale(
-              el.dataset.dest || '瑞士 · 阿尔卑斯山',
-              (el.dataset.scene as 'alps_finale' | 'la_sunset' | 'london_lights') || 'alps_finale'
-            );
-          });
-        });
-      } else {
-        wishEl.innerHTML = '';
+  /**
+   * Compact single-row Active Caller Context Strip:
+   * Shows live workingGuess confirmation ("当前猜测：..."), remaining probe count,
+   * Clue Notebook button (so clues are NEVER lost in scrolling chat!), and subtle quick-probe chips.
+   */
+  private renderCallerContextBar(caller: ActiveCallerState | null): void {
+    if (!caller) {
+      this.callerContextBar.classList.add('hidden');
+      this.callerContextBar.innerHTML = '';
+      return;
+    }
+
+    const parts: string[] = [];
+
+    // 1. Guess status badge / Probe counter
+    if (caller.id === 'fish' && !caller.resolved) {
+      const g = caller.workingGuess;
+      const p = g.postureLabel || '姿势?';
+      const f = g.facingLabel || '朝向?';
+      const col = g.colorLabel || '衣服?';
+      parts.push(`<span class="ctx-pill status">📝 ${this.escapeHtml(`${p} · ${f} · ${col}`)}</span>`);
+    } else if (caller.id === 'tan_blind_test' && !caller.resolved) {
+      const g = caller.workingGuess;
+      const p = g.postureLabel || '姿势?';
+      const f = g.facingLabel || '方向?';
+      const a = g.activityLabel || '动作?';
+      parts.push(`<span class="ctx-pill status">📝 ${this.escapeHtml(`${p} · ${f} · ${a}`)}</span>`);
+    } else if (caller.id === 'skeptic' && !caller.resolved) {
+      const left = Math.max(0, (caller.maxProbeTurns || 3) - caller.probesUsed);
+      parts.push(`<span class="ctx-pill ${left === 0 ? 'warn' : 'status'}">🔍 追问 ${left}/${caller.maxProbeTurns || 3}</span>`);
+      if (caller.workingGuess.itemLabel) {
+        parts.push(`<span class="ctx-pill status">暂猜:${this.escapeHtml(caller.workingGuess.itemLabel)}</span>`);
+      }
+    } else if (caller.id === 'bicker' && !caller.resolved) {
+      if (caller.workingGuess.culpritLabel) {
+        parts.push(`<span class="ctx-pill status">⚖️ 暂疑:${this.escapeHtml(caller.workingGuess.culpritLabel)}</span>`);
       }
     }
+
+    // 2. Clue Notebook pill (for clue/interrogation callers — hidden on Finale self-divination!)
+    if (caller.id !== 'tandaoyou' && caller.id !== 'tan_piggy_duel') {
+      const clueCount = caller.discoveredClues.length;
+      parts.push(
+        `<button type="button" class="ctx-pill btn" data-ctx-clues="1">📋 线索(${clueCount})</button>`
+      );
+    }
+
+    // 3. Contextual optional quick-action chips (never replaces free typing!)
+    if (caller.id === 'tandaoyou' && !caller.resolved) {
+      for (const d of WISH_DESTINATIONS) {
+        parts.push(
+          `<button type="button" class="ctx-pill gold" data-wish-dest="${this.escapeHtml(d.name)}" data-wish-id="${d.id}">✈️ ${this.escapeHtml(d.name.split(' · ')[0])}</button>`
+        );
+      }
+    } else if (!caller.resolved) {
+      const quickPrompts: Array<{ label: string; say: string }> =
+        caller.id === 'fish'
+          ? [
+              { label: '问姿势家具', say: '你现在靠着什么家具，脚在动吗？' },
+              { label: '问光线方向', say: '你屋里光线从哪边来？靠窗吗？' },
+              { label: '问衣服色调', say: '你衣服厚不厚，穿的深色还是浅色？' },
+            ]
+          : caller.id === 'tan_blind_test'
+          ? [
+              { label: '问手里声音', say: '你手里有什么声音或味道吗？' },
+              { label: '问方位姿势', say: '你现在坐着还是站着，面朝哪个方向？' },
+            ]
+          : caller.id === 'skeptic' && caller.probesUsed < (caller.maxProbeTurns || 3)
+          ? [
+              { label: '问声音', say: '摇起来什么声音？' },
+              { label: '问气味', say: '闻起来什么味？' },
+              { label: '问温度', say: '摸起来冷还是热？' },
+              { label: '问重量', say: '拿在手里重不重？' },
+            ]
+          : caller.id === 'bicker'
+          ? [
+              { label: '查窗户阳台', say: '窗户开了吗？阳台有什么异常？' },
+              { label: '查垃圾桶', say: '垃圾桶里有没有橘子皮？' },
+              { label: '问时间线气味', say: '室友几点回来的？谁手上有橘子味？' },
+            ]
+          : [];
+
+      for (const qp of quickPrompts) {
+        parts.push(
+          `<button type="button" class="ctx-pill ask" data-ctx-say="${this.escapeHtml(qp.say)}">${this.escapeHtml(qp.label)}</button>`
+        );
+      }
+    } else if (caller.revealResult) {
+      parts.push('<button type="button" class="ctx-pill gold" data-ctx-reopen-reveal="1">🔍 看揭晓对比</button>');
+    }
+
+    this.callerContextBar.innerHTML = parts.join('');
+    this.callerContextBar.classList.remove('hidden');
+
+    this.callerContextBar.querySelector('[data-ctx-clues]')?.addEventListener('click', () => {
+      this.clueOpen = !this.clueOpen;
+      if (this.clueOpen) {
+        this.quickPopover.classList.add('hidden');
+        this.renderCluePopover(caller);
+        this.cluePopover.classList.remove('hidden');
+      } else {
+        this.cluePopover.classList.add('hidden');
+      }
+    });
+
+    this.callerContextBar.querySelectorAll('[data-ctx-say]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const say = (btn as HTMLElement).dataset.ctxSay || '';
+        if (say) {
+          this.sound.unlock();
+          this.sim.handlePlayerMessage(say);
+        }
+      });
+    });
+
+    this.callerContextBar.querySelectorAll('[data-wish-dest]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const el = btn as HTMLElement;
+        this.sound.unlock();
+        this.sim.launchChristmasJourney(
+          el.dataset.wishDest || '瑞士 · 阿尔卑斯山',
+          (el.dataset.wishId as JourneyStopId) || 'alps'
+        );
+      });
+    });
+
+    this.callerContextBar.querySelector('[data-ctx-reopen-reveal]')?.addEventListener('click', () => {
+      if (caller.revealResult) this.showRevealSpotlight(caller, caller.revealResult);
+    });
+  }
+
+  private renderCluePopover(caller: ActiveCallerState): void {
+    const cluesHtml =
+      caller.discoveredClues.length > 0
+        ? caller.discoveredClues
+            .map(
+              (c) => `<div class="clue-row"><span class="clue-tag">${this.escapeHtml(c.tag)}</span><span>${this.escapeHtml(c.text)}</span></div>`
+            )
+            .join('')
+        : '<div class="clue-empty">还没套出新线索哦，直接在底部提问或点快捷问句试试！</div>';
+
+    const elimHtml =
+      caller.eliminated.length > 0
+        ? `<div class="clue-elim">已排除：${caller.eliminated.map((x) => this.escapeHtml(x)).join(' · ')}</div>`
+        : '';
+
+    this.cluePopover.innerHTML = `
+      <div class="clue-pop-head">
+        <span>📋 ${this.escapeHtml(caller.name)} · 线索小本本</span>
+        <button type="button" class="icon-close-btn small" id="closeClueBtn">✕</button>
+      </div>
+      <div class="clue-latest"><b>最新发言：</b>${this.escapeHtml(caller.lastLine)}</div>
+      <div class="clue-list">${cluesHtml}</div>
+      ${elimHtml}
+    `;
+    this.cluePopover.querySelector('#closeClueBtn')?.addEventListener('click', () => {
+      this.clueOpen = false;
+      this.cluePopover.classList.add('hidden');
+    });
+  }
+
+  /** Dramatic Reveal Comparison Spotlight Modal (Section VII!) */
+  private showRevealSpotlight(caller: ActiveCallerState, result: CallerRevealResult): void {
+    // Capture unblurred visual snapshot from an offscreen CallerCamRenderer so player sees full posture/outfit/item!
+    const snapCanvas = document.createElement('canvas');
+    snapCanvas.width = 272;
+    snapCanvas.height = 292;
+    const snapCam = new CallerCamRenderer(snapCanvas);
+    snapCam.setCaller({ ...caller, blurred: false, secretRevealed: true }, this.currentTan);
+    snapCam.renderFrameNow();
+    const snapUrl = snapCam.captureSnapshotDataUrl() || '';
+
+    const armedAt = performance.now() + 300;
+    const canRematch =
+      caller.id === 'fish' || caller.id === 'tan_blind_test' || caller.id === 'skeptic';
+
+    const rowsHtml = result.rows
+      .map(
+        (r) => `
+        <div class="rev-row ${r.hit ? 'hit' : 'miss'}">
+          <span class="rev-dim">${this.escapeHtml(r.label)}</span>
+          <span class="rev-guess">你猜：${this.escapeHtml(r.guessed)}</span>
+          <span class="rev-truth">${r.hit ? '✅' : '❌'} ${this.escapeHtml(r.actual)}</span>
+        </div>
+      `
+      )
+      .join('');
+
+    this.revealModal.innerHTML = `
+      <div class="reveal-card">
+        <div class="reveal-head">
+          <div>
+            <div class="reveal-title">${this.escapeHtml(result.title)}</div>
+            <div class="reveal-sub">${this.escapeHtml(result.subtitle)}</div>
+          </div>
+          <button type="button" class="icon-close-btn" data-rev-close="1" aria-label="关闭">✕</button>
+        </div>
+        <div class="reveal-visual-row">
+          ${snapUrl ? `<img src="${snapUrl}" alt="揭晓实景" class="reveal-snap-img" />` : ''}
+          <div class="reveal-rows">${rowsHtml}</div>
+        </div>
+        ${result.rewardNote ? `<div class="reveal-reward">${this.escapeHtml(result.rewardNote)}</div>` : ''}
+        <div class="reveal-actions">
+          ${canRematch ? '<button type="button" class="btn-ghost" data-rev-rematch="1">🔁 再来一局</button>' : ''}
+          <button type="button" class="btn-ghost" data-rev-close="1">留麦聊聊</button>
+          <button type="button" class="btn-gold" data-rev-next="1">挂麦接下一位</button>
+        </div>
+      </div>
+    `;
+    this.revealModal.classList.remove('hidden');
+
+    const close = () => {
+      if (performance.now() < armedAt) return;
+      this.revealModal.classList.add('hidden');
+    };
+    this.revealModal.querySelectorAll('[data-rev-close]').forEach((b) => b.addEventListener('click', close));
+    this.revealModal.querySelector('[data-rev-rematch]')?.addEventListener('click', () => {
+      if (performance.now() < armedAt) return;
+      this.revealModal.classList.add('hidden');
+      this.sim.handlePlayerMessage('再来一局！');
+    });
+    this.revealModal.querySelector('[data-rev-next]')?.addEventListener('click', () => {
+      if (performance.now() < armedAt) return;
+      this.revealModal.classList.add('hidden');
+      this.sim.hangUpCaller();
+    });
   }
 
   private openTalismanDrawer(purpose: 'normal' | 'seal_tan'): void {
@@ -763,21 +1094,46 @@ class DaxianLiveApp {
     );
   }
 
-  private openPiggyGame(): void {
+  private openPiggyGame(restored: ActivePiggyState | null): void {
     if (this.activePiggy) return;
-    this.activePiggy = new PiggyGameOverlay(this.shell);
+    this.activePiggy = new PiggyGameOverlay(this.shell, restored);
+    // Immediately refresh PiP so duplicate "开盒" button hides while piggy overlay is active!
+    if (this.currentCaller) this.renderCallerPiP(this.currentCaller);
+    this.sim.setActivePiggyState(this.activePiggy.exportState());
+
+    this.activePiggy.onStateChange = (state) => {
+      this.sim.setActivePiggyState(state);
+    };
     this.activePiggy.onBoxOpened = (info) => {
       this.sim.handlePiggyBoxEvent(info);
     };
     this.activePiggy.onClose = () => {
       this.activePiggy = null;
+      this.sim.setActivePiggyState(null);
       if (this.currentCaller) this.renderCallerPiP(this.currentCaller);
     };
   }
 
-  /** Sleek contextual Role Action Menu for 谭道友 (opened by tapping his name/badge/PiP!) */
+  private openChristmasJourney(journey: JourneyState, tan: TanState): void {
+    if (this.activeJourney) return;
+    this.revealModal.classList.add('hidden');
+    this.drawerBackdrop.classList.add('hidden');
+    this.topBannerSlot.innerHTML = '';
+
+    this.activeJourney = new ChristmasJourneyOverlay(this.shell, journey, tan);
+    this.activeJourney.onSound = (sfx) => this.playSfx(sfx);
+    this.activeJourney.onChat = (sender, text, isTan) => this.sim.pushExternalChat(sender, text, isTan);
+    this.activeJourney.onStateChange = (nextState) => this.sim.setJourneyState(nextState);
+    this.activeJourney.onComplete = (finalState) => {
+      this.activeJourney = null;
+      this.sim.completeChristmasJourney(finalState);
+    };
+  }
+
   private openTanActionMenu(): void {
     this.quickPopover.classList.add('hidden');
+    this.clueOpen = false;
+    this.cluePopover.classList.add('hidden');
     this.drawerMode = 'tan';
     this.renderTanActionMenu();
     this.drawerBackdrop.classList.remove('hidden');
@@ -793,7 +1149,9 @@ class DaxianLiveApp {
     this.drawerTitleEl.textContent = '⚖️ 处置谭道友 · 直播间权限';
 
     const statusPills = [
-      `<span class="tan-stat-pill ${tan.isMod ? '' : 'warn'}">${tan.isMod ? '👑 榜一·场控房管' : '⬇️ 已被撤房管（平民）'}</span>`,
+      `<span class="tan-stat-pill ${tan.isMod ? '' : 'warn'}">${
+        tan.isMod ? '👑 榜一·场控房管' : '⬇️ 已被撤房管（平民）'
+      }</span>`,
       muted
         ? `<span class="tan-stat-pill warn">🔇 禁言中 (${muteSec}s)</span>`
         : '<span class="tan-stat-pill">💬 可发言</span>',
@@ -804,7 +1162,9 @@ class DaxianLiveApp {
     const activeVHtml = tan.activeViolation
       ? `<div style="margin-bottom:9px;padding:8px 10px;border-radius:10px;background:rgba(193,18,31,0.22);border:1px solid rgba(245,196,81,0.4);font-size:12px;color:#ffecc9">
            <b>现行违规：</b>${this.escapeHtml(tan.activeViolation.summary)}<br/>
-           <span style="color:rgba(255,230,190,0.75)">谭道友狡辩：“${this.escapeHtml(tan.activeViolation.excuse)}”</span>
+           <span style="color:rgba(255,230,190,0.75)">谭道友狡辩：“${this.escapeHtml(
+             tan.activeViolation.excuse
+           )}”</span>
          </div>`
       : '';
 
@@ -812,10 +1172,14 @@ class DaxianLiveApp {
       <div class="tan-status-pills">${statusPills}</div>
       ${activeVHtml}
       <div class="tan-action-grid">
-        <button type="button" class="tan-act-btn ${muted ? 'gold' : 'danger'}" data-tan-act="${muted ? 'unmute' : 'mute'}">
+        <button type="button" class="tan-act-btn ${muted ? 'gold' : 'danger'}" data-tan-act="${
+          muted ? 'unmute' : 'mute'
+        }">
           ${muted ? '🔊 提前解除禁言' : '🔇 临时禁言 (30秒)'}
         </button>
-        <button type="button" class="tan-act-btn ${tan.isMod ? 'danger' : 'gold'}" data-tan-act="${tan.isMod ? 'demote' : 'restore_mod'}">
+        <button type="button" class="tan-act-btn ${tan.isMod ? 'danger' : 'gold'}" data-tan-act="${
+          tan.isMod ? 'demote' : 'restore_mod'
+        }">
           ${tan.isMod ? '⬇️ 撤销房管身份' : '👑 恢复房管身份'}
         </button>
         ${
@@ -838,7 +1202,10 @@ class DaxianLiveApp {
         <div class="drawer-section-label" style="margin-top:0">📜 亲立新行规（谭道友会立刻试探漏洞！）</div>
         <div class="rule-presets">
           ${PRESET_CUSTOM_RULES.map(
-            (r) => `<button type="button" class="quick-chip" data-preset-rule="${this.escapeHtml(r)}">${this.escapeHtml(r)}</button>`
+            (r) =>
+              `<button type="button" class="quick-chip" data-preset-rule="${this.escapeHtml(r)}">${this.escapeHtml(
+                r
+              )}</button>`
           ).join('')}
         </div>
         <div class="rule-input-row">
@@ -889,10 +1256,16 @@ class DaxianLiveApp {
               (c) => `
           <div class="queue-card ${c.isVip ? 'vip' : ''}">
             <div style="min-width:0;flex:1">
-              <div style="font-size:13px;font-weight:800;color:#ffe28a">${this.escapeHtml(c.name)} · <span style="font-size:11px;color:#ffd2d6">${this.escapeHtml(c.tag)}</span></div>
-              <div style="font-size:11.5px;color:rgba(255,235,205,0.75);margin-top:2px">${this.escapeHtml(c.teaser)}</div>
+              <div style="font-size:13px;font-weight:800;color:#ffe28a">${this.escapeHtml(
+                c.name
+              )} · <span style="font-size:11px;color:#ffd2d6">${this.escapeHtml(c.tag)}</span></div>
+              <div style="font-size:11.5px;color:rgba(255,235,205,0.75);margin-top:2px">${this.escapeHtml(
+                c.teaser
+              )}</div>
             </div>
-            <button type="button" class="btn-accept" data-accept-id="${c.id}" ${this.currentCaller ? 'disabled style="opacity:0.45"' : ''}>接麦</button>
+            <button type="button" class="btn-accept" data-accept-id="${c.id}" ${
+              this.currentCaller ? 'disabled style="opacity:0.45"' : ''
+            }>接麦</button>
           </div>
         `
             )
@@ -901,18 +1274,13 @@ class DaxianLiveApp {
 
     const titlesHtml =
       this.sim.stats.titles.length > 0
-        ? this.sim.stats.titles.map((t) => `<span class="title-pill">✦ ${this.escapeHtml(t)}</span>`).join('')
-        : '<span style="font-size:12px;color:rgba(255,235,205,0.55)">多算命、写符、治谭道友即可解锁限定名号！</span>';
+        ? this.sim.stats.titles
+            .map((t) => `<span class="title-pill">✦ ${this.escapeHtml(t)}</span>`)
+            .join('')
+        : '<span style="font-size:12px;color:rgba(255,235,205,0.55)">多算命、写符、猜猪、治谭道友即可解锁限定名号！</span>';
 
-    const phaseLabels: Record<BroadcastStats['phase'], string> = {
-      prelive: '开播准备',
-      warmup: '直播热身',
-      tan_test: '谭道友法力测试',
-      heating_up: '直播间升温',
-      rule_storm: '行规风波与整活高潮',
-      finale_ready: '圣诞压轴已就绪',
-      endless: '圣诞封神 · 无尽整活',
-    };
+    const canSummonFinale =
+      this.sim.stats.finaleChapter.unlocked || this.sim.stats.callersHandled >= 3;
 
     const tanChallengesHtml = !this.currentCaller
       ? `
@@ -921,21 +1289,26 @@ class DaxianLiveApp {
           <button type="button" class="btn-ghost" style="flex:1;font-size:12px;padding:8px" data-invite-id="tan_piggy_duel">🐷 喊谭道友猜猪</button>
         </div>
         ${
-          this.sim.stats.finaleChapter.unlocked || this.sim.stats.callersHandled >= 2
-            ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-invite-id="tandaoyou">🎄 召唤谭道友上麦（复盘与圣诞自算）</button>`
-            : `<div style="margin-top:8px;font-size:11.5px;color:rgba(255,226,170,0.62);text-align:center">当前阶段：${phaseLabels[this.sim.stats.phase]} · 再多接几位麦、整整谭道友就会自然迎来圣诞压轴！</div>`
+          canSummonFinale && !this.sim.stats.finaleChapter.journeyCompleted
+            ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-invite-id="tandaoyou">🎄 召唤谭道友压轴上麦（开启圣诞旅程）</button>`
+            : !this.sim.stats.finaleChapter.journeyCompleted
+            ? `<div style="margin-top:8px;font-size:11.5px;color:rgba(255,226,170,0.62);text-align:center">当前：${
+                PHASE_LABELS[this.sim.stats.phase]
+              } · 继续接麦整活，马上迎来圣诞压轴旅程！</div>`
+            : ''
         }
       `
       : '';
 
-    const souvenirBtn = this.latestSouvenirUrl
-      ? `<button type="button" class="btn-ghost" style="width:100%;margin-top:8px" data-reopen-souvenir="1">🖼️ 查看 2026 圣诞纪念海报</button>`
-      : '';
+    const souvenirBtn =
+      this.latestSouvenirUrl || this.sim.stats.finaleChapter.signedOff
+        ? `<button type="button" class="btn-ghost" style="width:100%;margin-top:8px" data-reopen-souvenir="1">🖼️ 查看 2026 圣诞纪念海报与成就</button>`
+        : '';
 
     this.drawerContent.innerHTML = `
       <div class="drawer-section-label" style="margin-top:0">正在候麦 (${this.currentQueue.length})</div>
       ${queueHtml}
-      <div class="drawer-section-label">今晚直播间实时战绩 · ${phaseLabels[this.sim.stats.phase]}</div>
+      <div class="drawer-section-label">今晚直播进度 · ${PHASE_LABELS[this.sim.stats.phase]}</div>
       <div style="font-size:12px;color:#ffebc4;line-height:1.75">
         巅峰在线：<b>${formatCount(this.sim.stats.peakViewers)}</b> ·
         热度：<b>${Math.round(this.sim.stats.heat)}</b> ·
@@ -955,12 +1328,12 @@ class DaxianLiveApp {
       ${
         tan.memory.classicMoments.length > 0
           ? `<div style="margin-top:5px;font-size:11.5px;color:rgba(255,232,190,0.78)">名场面记录：${tan.memory.classicMoments
-              .slice(-3)
+              .slice(-4)
               .map((m) => `「${this.escapeHtml(m)}」`)
               .join(' · ')}</div>`
           : ''
       }
-      <div class="drawer-section-label">已解锁名号</div>
+      <div class="drawer-section-label">已解锁名号 (${this.sim.stats.titles.length})</div>
       <div class="title-badges">${titlesHtml}</div>
       ${tanChallengesHtml}
       ${souvenirBtn}
@@ -990,12 +1363,51 @@ class DaxianLiveApp {
   }
 
   private async openSouvenirModal(): Promise<void> {
-    const url = await generateSouvenirPoster(this.sim.stats, this.sim.getTanState());
+    const tan = this.sim.getTanState();
+    const url = await generateSouvenirPoster(this.sim.stats, tan, this.sim.journey);
     this.latestSouvenirUrl = url;
     const img = document.getElementById('souvenirImg') as HTMLImageElement;
     const dl = document.getElementById('downloadSouvenirBtn') as HTMLAnchorElement;
     img.src = url;
     dl.href = url;
+
+    // Populate "名场面与成就" tab!
+    const recapPane = document.getElementById('souvenirRecapPane')!;
+    const moments = tan.memory.classicMoments.length
+      ? tan.memory.classicMoments
+          .map((m) => `<div class="recap-item">✦ ${this.escapeHtml(m)}</div>`)
+          .join('')
+      : '<div class="recap-item">✦ 2026 圣诞夜开播封神！</div>';
+    const postcards = this.sim.journey.postcards.length
+      ? this.sim.journey.postcards
+          .map(
+            (p) =>
+              `<div class="recap-card"><b>📮 ${this.escapeHtml(p.city)}</b><div>${this.escapeHtml(
+                p.caption
+              )}</div><div class="rc-sub">“${this.escapeHtml(p.blessing)}”</div></div>`
+          )
+          .join('')
+      : '';
+    const titles = this.sim.stats.titles.length
+      ? this.sim.stats.titles
+          .map((t) => `<span class="title-pill">✦ ${this.escapeHtml(t)}</span>`)
+          .join('')
+      : '<span class="title-pill">✦ 2026圣诞封神大仙</span>';
+
+    recapPane.innerHTML = `
+      <div class="drawer-section-label" style="margin-top:0">📜 今晚经典名场面</div>
+      <div class="recap-list">${moments}</div>
+      ${postcards ? `<div class="drawer-section-label">✈️ 圣诞特别旅程邮戳</div>${postcards}` : ''}
+      <div class="drawer-section-label">🏅 已解锁全部江湖名号 (${this.sim.stats.titles.length})</div>
+      <div class="title-badges">${titles}</div>
+    `;
+
+    this.souvenirTab = 'poster';
+    this.souvenirModal.querySelectorAll('.s-tab').forEach((el) => {
+      el.classList.toggle('active', (el as HTMLElement).dataset.stab === 'poster');
+    });
+    document.getElementById('souvenirPosterPane')!.classList.remove('hidden');
+    recapPane.classList.add('hidden');
     this.souvenirModal.classList.remove('hidden');
   }
 

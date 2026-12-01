@@ -147,6 +147,7 @@ export class TanDaoyouEngine {
       m.consecutiveHits++;
       m.consecutiveMisses = 0;
       if (m.consecutiveHits >= 2) {
+        m.classicMoments = m.classicMoments.filter((x) => !/^连准\d+发/.test(x));
         this.recordMoment(`连准${m.consecutiveHits}发（${contextLabel}）`);
       }
     } else {
@@ -154,6 +155,7 @@ export class TanDaoyouEngine {
       m.consecutiveMisses++;
       m.consecutiveHits = 0;
       if (m.consecutiveMisses >= 2) {
+        m.classicMoments = m.classicMoments.filter((x) => !/^搞笑连偏\d+次/.test(x));
         this.recordMoment(`搞笑连偏${m.consecutiveMisses}次仍气场全开`);
       }
     }
@@ -717,25 +719,67 @@ export class TanDaoyouEngine {
     }
   }
 
-  /** Build a genuinely personalized Finale recap citing REAL events from THIS session! */
+  /** Handle negated punishment inputs like "不要禁言谭道友，先听听他说什么" without executing punishment! */
+  public handleCancelledPunishment(action: TanPunishmentType): void {
+    const actionLabel: Partial<Record<TanPunishmentType, string>> = {
+      mute: '禁言',
+      demote: '撤房管',
+      kick_mic: '踢下麦',
+      talisman_seal: '贴符封印',
+      confiscate: '没收俗钱',
+      fine_milktea: '罚奶茶',
+      fine_rocket: '罚火箭',
+      apology: '罚写检讨',
+    };
+    const label = actionLabel[action] || '动手处罚';
+    this.hooks.reactDaxian('smug', `行吧，先不${label}你，本大仙姑且听听你能说出什么花来！`, 3.0);
+    this.hooks.schedule(750, () => {
+      if (this.isMuted()) {
+        this.hooks.pushViewer(14, '哈哈哈哈大仙都说不罚了，可惜谭道友已经在小黑屋蹲着呢！');
+        return;
+      }
+      if (this.state.activeViolation) {
+        this.say(
+          `呼——吓我一跳！感谢${this.callDaxian()}刀下留人！我解释一句：${this.state.activeViolation.excuse}`
+        );
+      } else {
+        this.say(
+          `谢谢${this.callDaxian()}网开一面没${label}我！我发誓接下来好好当场控，绝不随便拆台！（大概吧😏）`
+        );
+      }
+      this.hooks.pushViewer(0, '哈哈哈哈大仙居然真讲道理，先听谭道友狡辩！');
+    });
+  }
+
+  /** Build a genuinely personalized Finale recap citing REAL non-zero events from THIS session! */
   public buildSessionRecapLine(): string {
     const m = this.state.memory;
     const parts: string[] = [];
-    if (m.daxianHits > 0 || m.daxianMisses > 0) {
+    if (m.daxianHits > 0 && m.daxianMisses > 0) {
       parts.push(`今晚猜中 ${m.daxianHits} 次、整活猜偏 ${m.daxianMisses} 次`);
+    } else if (m.daxianHits > 0) {
+      parts.push(`今晚神算命中 ${m.daxianHits} 次`);
+    } else if (m.daxianMisses > 0) {
+      parts.push(`今晚整活翻车 ${m.daxianMisses} 次依然气场拉满`);
     }
+
     if (m.piggyHistory.some((p) => p.avoidedFive)) {
       parts.push('复刻了史诗级六选五精准避开小红猪');
     } else if (m.piggyHistory.length > 0) {
       parts.push('带大家玩了每日猜猪');
     }
-    if (this.state.muteCount > 0 || this.state.demoteCount > 0 || this.state.talismanSealCount > 0) {
-      parts.push(
-        `还把我禁言 ${this.state.muteCount} 次、撤房管 ${this.state.demoteCount} 次、贴符 ${this.state.talismanSealCount} 次`
-      );
+
+    const punishParts: string[] = [];
+    if (this.state.muteCount > 0) punishParts.push(`禁言 ${this.state.muteCount} 次`);
+    if (this.state.demoteCount > 0) punishParts.push(`撤房管 ${this.state.demoteCount} 次`);
+    if (this.state.talismanSealCount > 0) punishParts.push(`贴符封印 ${this.state.talismanSealCount} 次`);
+    if (this.state.kickCount > 0) punishParts.push(`踢下麦 ${this.state.kickCount} 次`);
+    if (punishParts.length > 0) {
+      parts.push(`还把我${punishParts.join('、')}`);
     }
+
     const recap = parts.length > 0 ? `我小本本全记着呢——${parts.join('，')}！` : '今晚这气氛简直封神！';
-    return `${this.callDaxian()}晚上好！${recap} 替大家算了一整晚，压轴这一卦，${this.callDaxian()}您能不能给自己算一卦？`;
+    return `${this.callDaxian()}晚上好！${recap} 替大家算了一整晚，压轴这一卦，${this.callDaxian()}您给自己算一趟圣诞远行吧——咱们真飞过去看看！`;
   }
 
   private emitState(): void {

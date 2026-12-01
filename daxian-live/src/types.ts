@@ -30,23 +30,40 @@ export type PropId = 'shaker' | 'crystal' | 'sign' | 'brush' | 'piggy';
 
 export type BroadcastPhase =
   | 'prelive'
-  | 'warmup'
-  | 'tan_test'
-  | 'heating_up'
-  | 'rule_storm'
-  | 'finale_ready'
+  | 'act1_opening'
+  | 'act2_first_call'
+  | 'act3_challenge'
+  | 'act4_piggy_chaos'
+  | 'act5_rule_storm'
+  | 'act6_snow_miracle'
+  | 'act7_finale_ready'
+  | 'act8_journey'
+  | 'act9_signoff'
   | 'endless';
+
+export type WeatherPredictionKind = 'stop_snow' | 'heavier_rain' | 'chaos_thunder';
 
 export interface ChatMessage {
   id: string;
   sender: string;
   badge?: string;
-  badgeType?: 'vip' | 'mod' | 'demoted' | 'muted' | 'sealed' | 'caller' | 'host' | 'system' | 'gift' | 'callback';
+  badgeType?:
+    | 'vip'
+    | 'mod'
+    | 'demoted'
+    | 'muted'
+    | 'sealed'
+    | 'caller'
+    | 'host'
+    | 'system'
+    | 'gift'
+    | 'callback';
   text: string;
   isTan?: boolean;
   isHost?: boolean;
   isGift?: boolean;
   isViolation?: boolean;
+  isClue?: boolean;
   timestamp: number;
 }
 
@@ -61,7 +78,6 @@ export interface GiftBanner {
 
 export type CallerId =
   | 'fish'
-  | 'pigfarmer'
   | 'traveler'
   | 'worker'
   | 'skeptic'
@@ -73,23 +89,33 @@ export type CallerId =
 
 export type CallerMood = 'neutral' | 'curious' | 'happy' | 'shocked' | 'laughing' | 'smug';
 
+export type FishPostureCanon = 'crossleg' | 'crossed_knee' | 'lounging' | 'leaning' | 'standing';
+export type FishFacingCanon = 'window' | 'lamp' | 'north' | 'south' | 'front';
+export type FishColorCanon = 'red' | 'green' | 'white' | 'blue';
+export type FishOutfitCanon = 'sweater' | 'pajamas' | 'hoodie' | 'coat';
+
 export interface LockedFishSecret {
   posture: string;
-  postureCanon: 'crossleg' | 'crossed_knee' | 'leaning' | 'standing';
+  postureCanon: FishPostureCanon;
   facing: string;
-  facingCanon: 'north' | 'south' | 'window' | 'lamp';
+  facingCanon: FishFacingCanon;
   color: string;
-  colorCanon: 'red' | 'green' | 'white' | 'blue';
+  colorCanon: FishColorCanon;
+  outfitCanon: FishOutfitCanon;
   colorHex: string;
 }
 
+export type TanPostureCanon = 'crossleg' | 'crossed_knee' | 'leaning' | 'standing';
+export type TanFacingCanon = 'north' | 'south' | 'east' | 'west';
+export type TanActivityCanon = 'sweet_potato' | 'spin_pen' | 'milk_tea' | 'screenshot';
+
 export interface LockedTanBlindSecret {
   posture: string;
-  postureCanon: 'crossleg' | 'crossed_knee' | 'leaning' | 'standing';
+  postureCanon: TanPostureCanon;
   facing: string;
-  facingCanon: 'north' | 'south' | 'east' | 'west';
+  facingCanon: TanFacingCanon;
   activity: string;
-  activityCanon: 'sweet_potato' | 'spin_pen' | 'milk_tea' | 'screenshot';
+  activityCanon: TanActivityCanon;
   activityEmoji: string;
 }
 
@@ -100,24 +126,43 @@ export interface LockedWorkerSecret {
   playerPrediction?: string;
 }
 
+export type SkepticItemCanon =
+  | 'coffee_potato'
+  | 'mulled_wine'
+  | 'luosifen'
+  | 'cat_figure'
+  | 'candy_tin'
+  | 'empty';
+
 export interface LockedSkepticSecret {
   item: string;
-  canon: 'coffee_potato' | 'mulled_wine' | 'luosifen' | 'cat_figure' | 'candy_tin' | 'empty';
+  canon: SkepticItemCanon;
   emoji: string;
   clues: {
     sound: string;
     smell: string;
     temp: string;
     weight: string;
+    edible: string;
     redHerring: string;
   };
 }
 
+export type BickerCulpritCanon = 'roommate' | 'self' | 'cat';
+
 export interface LockedBickerSecret {
-  culprit: 'roommate' | 'self' | 'cat';
+  culprit: BickerCulpritCanon;
   culpritLabel: string;
   truthLine: string;
   roommateDefense: string;
+  clues: {
+    location: string;
+    timeline: string;
+    window: string;
+    trash: string;
+    smell: string;
+    roommateSlip: string;
+  };
 }
 
 export interface CallerRequest {
@@ -128,6 +173,46 @@ export interface CallerRequest {
   isVip?: boolean;
   isTan?: boolean;
   priority: number;
+}
+
+export interface ClueRecord {
+  id: string;
+  tag: string;
+  text: string;
+}
+
+export interface RevealBreakdownRow {
+  label: string;
+  guessed: string;
+  actual: string;
+  hit: boolean;
+}
+
+export interface CallerRevealResult {
+  title: string;
+  subtitle: string;
+  hitCount: number;
+  totalCount: number;
+  rows: RevealBreakdownRow[];
+  reactionLine: string;
+  rewardNote?: string;
+}
+
+export interface WorkingGuess {
+  posture?: FishPostureCanon;
+  postureLabel?: string;
+  facing?: FishFacingCanon | TanFacingCanon;
+  facingLabel?: string;
+  color?: FishColorCanon;
+  colorLabel?: string;
+  outfitHint?: string;
+  activity?: TanActivityCanon;
+  activityLabel?: string;
+  item?: SkepticItemCanon;
+  itemLabel?: string;
+  culprit?: BickerCulpritCanon;
+  culpritLabel?: string;
+  rawText?: string;
 }
 
 export interface ActiveCallerState {
@@ -142,18 +227,16 @@ export interface ActiveCallerState {
   speakingUntil: number;
   lastLine: string;
   turns: number;
+  probesUsed: number;
   maxProbeTurns?: number;
   resolved: boolean;
-  // Working player guess memory (allows revising guesses before reveal!)
-  workingGuess: {
-    posture?: string;
-    facing?: string;
-    color?: string;
-    activity?: string;
-    item?: string;
-    culprit?: string;
-    rawText?: string;
-  };
+  workingGuess: WorkingGuess;
+  eliminated: string[];
+  discoveredClues: ClueRecord[];
+  askedTopics: string[];
+  crystalUsedOnCaller?: boolean;
+  pendingConfirmCandidate?: string;
+  revealResult?: CallerRevealResult;
   // Scenario-specific locked secrets
   fishSecret?: LockedFishSecret;
   tanBlindSecret?: LockedTanBlindSecret;
@@ -164,6 +247,25 @@ export interface ActiveCallerState {
   namedCat?: string;
   redHerringDropped?: boolean;
   finaleStep?: 'recap' | 'wish' | 'done';
+}
+
+export interface PiggyBoxSlot {
+  index: number;
+  isTarget: boolean;
+  name: string;
+  icon: string;
+  line: string;
+  opened: boolean;
+}
+
+export interface ActivePiggyState {
+  active: boolean;
+  round: 1 | 2;
+  targetName: '小红猪' | '柠檬猪';
+  slots: PiggyBoxSlot[];
+  misses: number;
+  finishedRound: boolean;
+  avoidedFive: boolean;
 }
 
 export interface FortuneStick {
@@ -232,19 +334,36 @@ export interface TanState {
   forgiveCount: number;
   confiscatedCoins: number;
   giftsSentCount: number;
-  honorificLevel: number; // Escalates to absurdly formal imperial titles after repeated title punishments!
+  honorificLevel: number;
   customRules: string[];
   activeViolation: TanViolationEvent | null;
   memory: TanMemory;
 }
 
-/**
- * Forward-compatible hook for future independent Christmas Travel Chapters
- * (LA / London / Switzerland / Alps) so Finale isn't hard-coupled to a single static ending.
- */
+export type JourneyStopId = 'la' | 'london' | 'alps';
+
+export interface JourneyPostcard {
+  stopId: JourneyStopId;
+  city: string;
+  caption: string;
+  blessing: string;
+}
+
+export interface JourneyState {
+  active: boolean;
+  route: JourneyStopId[];
+  stepIndex: number;
+  interactedStops: JourneyStopId[];
+  postcards: JourneyPostcard[];
+  completed: boolean;
+  customWishText?: string;
+}
+
 export interface FinaleChapterHook {
   unlocked: boolean;
   selfDivinationDone: boolean;
+  journeyCompleted: boolean;
+  signedOff: boolean;
   selectedDestination: string | null;
   selectedScene: WindowScene | null;
   readyForFutureChapters: boolean;
@@ -264,6 +383,7 @@ export interface BroadcastStats {
   redPiggyAvoidedFiveTimes: boolean;
   lemonPiggyHit: boolean;
   rainStopped: boolean;
+  weatherPrediction: WeatherPredictionKind | null;
   ruleEnforced: boolean;
   titles: string[];
   latestTalismanUrl: string | null;
@@ -280,11 +400,26 @@ export interface CueCard {
 }
 
 export interface PersistedLiveSave {
-  version: 2;
+  version: 3;
   savedAt: number;
   windowScene: WindowScene;
   signMode: SignMode;
+  finaleCakeActive: boolean;
   completedCallers: CallerId[];
+  regularPoolIds: CallerId[];
+  waitingQueue: CallerRequest[];
+  activeCaller: ActiveCallerState | null;
+  activePiggy: ActivePiggyState | null;
+  journey: JourneyState;
   stats: BroadcastStats;
   tan: TanState;
+  recentChats: ChatMessage[];
+  flags: {
+    tanBlindQueued: boolean;
+    tanPiggyQueued: boolean;
+    tanFinaleQueued: boolean;
+    talismanDoubtFired: boolean;
+    feeDisputeFired: boolean;
+    snowPromptFired: boolean;
+  };
 }

@@ -1,6 +1,7 @@
 import {
   CallerRequest,
   FortuneStick,
+  JourneyStopId,
   LockedBickerSecret,
   LockedFishSecret,
   LockedSkepticSecret,
@@ -32,76 +33,134 @@ export const VIEWERS: ViewerPersona[] = [
   { name: '专业起哄第一名' },
   { name: '物理课代表路过' },
   { name: '大仙眼镜代言人' },
+  { name: '砂糖橘批发商' },
+  { name: '凌晨两点的猫头鹰' },
 ];
 
-// Multi-line viewer-to-viewer organic banter chains (keeps chat vividly alive!)
-export const BANTER_CHAINS: Array<Array<{ who: number; text: string }>> = [
-  [
-    { who: 0, text: '刚刷进来，这兔子戴个棕色大眼镜怎么越看越精神😂' },
-    { who: 4, text: '@爱吃香菜的雪人 别小看，这可是江湖传说笑死了大仙！' },
-    { who: 14, text: '而且听说榜一谭道友最爱在直播间故意拆台，待会肯定有好戏看！' },
-  ],
-  [
-    { who: 2, text: '桌子上那块牌子写着“不准不要钱”，我怎么隐约觉得有诈' },
-    { who: 3, text: '你让大仙翻一下牌子看看背面，绝对能把谭道友钓出来杠！' },
-    { who: 14, text: '坐等收费风波！前排瓜子已就位！' },
-  ],
-  [
-    { who: 7, text: '窗外雨下得好烦啊，圣诞夜想出门看灯来着' },
-    { who: 10, text: '让大仙摸摸水晶球算一下雨啥时候停呗，算卦讲究风水！' },
-    { who: 1, text: '对对对，等大仙感觉来了没准一发功就转雪了' },
-  ],
-  [
-    { who: 15, text: '我是学物理的，这直播间看着就很离谱，但我居然看了十分钟' },
-    { who: 12, text: '@物理课代表路过 别走！待会大仙画符字体帅得你把牛顿都忘了' },
-    { who: 6, text: '大仙快摇一下签筒！我今晚宵夜吃烤冷面还是睡觉全看这一签了！' },
-  ],
-  [
-    { who: 8, text: '好想今年冬天直接飞去瑞士阿尔卑斯山看雪山月亮啊' },
-    { who: 11, text: '我去伦敦淋雨或者去洛杉矶吹晚风也行，只要别在工位就行' },
-    { who: 5, text: '桌角那个墨镜小猪抱元宝也太嚣张了，听说今晚谭道友要拉大仙猜猪猪！' },
-  ],
-  [
-    { who: 16, text: '大仙刚才是不是偷偷斜眼看公屏了！！眼神好有戏哈哈哈哈' },
-    { who: 0, text: '点他耳朵试试！我感觉大仙那两只长耳朵手感一定很好' },
-    { who: 9, text: '别乱戳大仙眼镜，歪了待会又要推眼镜装高人了😂' },
-  ],
+export interface BanterChain {
+  weather?: 'rain' | 'snow' | 'any';
+  lines: Array<{ who: number; text: string }>;
+}
+
+// Weather-safe multi-line viewer-to-viewer organic banter chains
+export const BANTER_CHAINS: BanterChain[] = [
+  {
+    weather: 'any',
+    lines: [
+      { who: 0, text: '刚刷进来，这兔子戴个棕色大眼镜怎么越看越精神😂' },
+      { who: 4, text: '@爱吃香菜的雪人 别小看，这可是江湖传说笑死了大仙！' },
+      { who: 14, text: '而且榜一谭道友最爱在直播间卡漏洞拆台，待会肯定有好戏看！' },
+    ],
+  },
+  {
+    weather: 'any',
+    lines: [
+      { who: 2, text: '桌子上那块木牌写着“不准不要钱”，我怎么隐约觉得背面有诈' },
+      { who: 3, text: '让大仙多翻两下牌子看看，绝对能把谭道友钓出来杠！' },
+      { who: 14, text: '坐等收费风波！前排瓜子小板凳已就位！' },
+    ],
+  },
+  {
+    weather: 'rain',
+    lines: [
+      { who: 7, text: '窗外雨下得好烦啊，圣诞夜想出门看灯来着🌧️' },
+      { who: 10, text: '让大仙先预测一下，再揉揉水晶球看风水呗！' },
+      { who: 1, text: '对对对，说不定大仙感觉一来，这雨真就停了转雪！' },
+    ],
+  },
+  {
+    weather: 'any',
+    lines: [
+      { who: 15, text: '我是学物理的，这直播间看着就很离谱，但我居然看了十分钟' },
+      { who: 12, text: '@物理课代表路过 别走！待会大仙亲笔写符帅得你把牛顿都忘了' },
+      { who: 6, text: '大仙快摇一下签筒！我今晚宵夜吃烤冷面还是睡觉全看这一签了！' },
+    ],
+  },
+  {
+    weather: 'any',
+    lines: [
+      { who: 8, text: '今年冬天好想直接飞去瑞士阿尔卑斯山看雪山极光啊' },
+      { who: 11, text: '我去伦敦逛圣诞书店或者去洛杉矶吹晚风也行，只要别在工位就行' },
+      { who: 5, text: '桌角那只墨镜小红猪抱元宝也太嚣张了，听说今晚有猜猪名场面！' },
+    ],
+  },
+  {
+    weather: 'snow',
+    lines: [
+      { who: 16, text: '窗外雪景配月亮也太浪漫了，刚才那一波喊停雨我起鸡皮疙瘩了❄️' },
+      { who: 13, text: '我驯鹿刚擦完挡风玻璃，这雪下得刚刚好！' },
+      { who: 18, text: '大仙今晚状态封神了，点赞手指都快按冒烟！' },
+    ],
+  },
+  {
+    weather: 'any',
+    lines: [
+      { who: 16, text: '大仙刚才是不是偷偷斜眼看公屏了！！眼神好有戏哈哈哈哈' },
+      { who: 0, text: '点他耳朵试试！那两只长耳朵绝对是玄学信号接收器' },
+      { who: 9, text: '别乱戳大仙眼镜，歪了待会又要推眼镜反光装高人了😂' },
+    ],
+  },
 ];
 
 export const AMBIENT_LINES_RAIN = [
-  '这圣诞夜怎么还下起雨了呀，大仙快看看风水！',
-  '听着雨声看大仙吐舌头居然莫名解压',
-  '大仙等感觉来了吗？这雨到底停不停啊🌧️',
-  '打卡2026圣诞特别场！前排瓜子已备好',
-  '听说大仙可以随便处罚榜一谭道友？点他名字就能整他吗哈哈',
-  '大仙摇个签筒呗！求一个明年不加班签！',
+  '这圣诞夜怎么还下起雨了呀，大仙快看看风水！🌧️',
+  '听着窗外雨声看疯狂兔子大仙吐舌头居然莫名解压',
+  '大仙等感觉来了吗？这雨今晚到底停不停啊？',
+  '打卡2026圣诞特别场！前排瓜子热红酒已备好',
+  '听说点谭道友的名字就能随便治他？真的假的哈哈',
+  '大仙摇个签筒呗！求一个明年不加班只发财签！',
+  '刚进直播间，今天这风水看着是要出名场面的节奏',
+  '窗外雨点啪啪响，大仙掐指一算看看会不会转雪呗',
 ];
 
 export const AMBIENT_LINES_SNOW = [
-  '哇！！窗外下雪了！！大仙神了！！❄️',
-  '刚才是真的把雨喊停转雪了吗，鸡皮疙瘩起来了',
-  '圣诞夜配雪景还有一只疯狂兔子在算命，这画面太绝了',
-  '大仙名不虚传！！今晚的锦鲤我先吸一口！',
-  '月亮出来啦🌙 氛围感直接拉满！',
-  '坐等谭道友作死违规，大仙别手软直接禁言！',
+  '哇！！窗外飘雪配弯月太美了！！大仙神了！！❄️🌙',
+  '刚才真把圣诞夜雨喊停转雪了，我现在彻底信玄学了',
+  '雪夜+灯笼+一只戴大眼镜的疯狂兔子，年度最绝直播间',
+  '大仙名不虚传！！今晚的锦鲤好运我先吸一大口！',
+  '雪花一飘氛围感直接拉满，舍不得退出直播间了',
+  '坐等谭道友作死违规，大仙别手软直接禁言或贴符！',
+  '有人截到大仙刚才推眼镜反光的帅图吗？求发群里！',
+  '圣诞夜听大仙一本正经胡说八道，笑得我肚子痛😂',
 ];
 
 export const AMBIENT_LINES_FINALE = [
-  '卧槽！！窗外变成阿尔卑斯山极光雪夜了！！太美了吧！！',
-  '2026圣诞快乐！！大仙永远发大财！！🎄✨',
-  '88.8w人在线见证！今晚真是封神直播！',
-  '大仙给自己算的那一卦肯定是最灵的！',
-  '看到圣诞蛋糕了🎂 一对一吃蛋糕必须安排上！',
-  '祝大仙明年想去哪就飞去哪，花开、晚风、月亮和星星全都有！',
+  '卧槽！！窗外变成阿尔卑斯山极光雪夜了！！美哭了！！🌌',
+  '2026圣诞快乐！！大仙永远平安发大财！！🎄✨',
+  '88.8w人在线见证！从开播笑到极光下播，太值了！',
+  '刚才洛杉矶→伦敦→阿尔卑斯那趟圣诞旅程我截了二十张图！',
+  '看到桌上的圣诞蛋糕了🎂 祝大仙先吃第一口！',
+  '愿2027年雪山明月、花开晚风、好运与大财全都在路上！',
+  '年度最佳沉浸直播间没有之一，明年圣诞我还来蹲！',
+];
+
+export const AMBIENT_LINES_TAN_MUTED = [
+  '哈哈哈哈谭道友还在小黑屋里干瞪眼呢，太解气了！',
+  '榜一大哥被禁言后安静如鸡，公屏空气都清新了😂',
+  '快看谭道友憋不住又要刷抗议元宝了哈哈哈哈',
+];
+
+export const AMBIENT_LINES_TAN_SEALED = [
+  '哈哈哈哈大仙亲笔黄符糊榜一脸的画面我能笑到明年！',
+  '灵符镇压真的管用，谭道友说话都自动带彩虹屁了😂',
+  '求大仙给我也画一张同款镇压符，贴我闹钟上！',
+];
+
+export const AMBIENT_LINES_CALLER_REACTION = [
+  '屏住呼吸！看大仙这波怎么套话推理！',
+  '大仙眼神眯起来了，看来天机正在加载中👀',
+  '前排瓜子嗑起来，坐等关磨砂揭晓真相！',
+  '感觉这题有点难度啊，大仙千万稳住别翻车哈哈',
 ];
 
 export const JOIN_NOTICES = [
   '骑着麋鹿滑进了直播间',
-  '带着一杯热红酒进入直播间',
+  '端着一杯热红酒进入直播间',
   '慕名而来围观大仙算命',
   '抱着小红猪冲进了直播间',
   '从工位偷偷摸鱼溜进直播间',
   '举着瓜子板凳来看谭道友挨罚',
+  '裹着圣诞毛毯蹲进了直播间',
 ];
 
 export const FORTUNE_STICKS: FortuneStick[] = [
@@ -149,58 +208,57 @@ export const FORTUNE_STICKS: FortuneStick[] = [
   },
 ];
 
-// Regular callers (diverse mechanics, zero math quizzes!)
+// Diverse callers with distinct personalities & mechanics
 export const REGULAR_CALLERS: CallerRequest[] = [
   {
     id: 'fish',
     name: '小鱼干不加辣',
     tag: '隔屏多维盲猜',
-    teaser: '开着磨砂防偷看，支持追问套话，求大仙盲猜我的状态！',
+    teaser: '开着磨砂防偷看！姿势、朝向、穿着全锁好了，随便套话猜！',
     priority: 1,
   },
   {
     id: 'skeptic',
     name: '量子算命学',
-    tag: '三轮追问·暗盒踢馆',
-    teaser: '保温杯/暗盒里藏了东西，给您三次套话机会，猜中刷火箭！',
+    tag: '限3问·暗盒踢馆',
+    teaser: '不锈钢暗盒里藏了东西，严格只给 3 次追问机会，猜中刷火箭！',
     priority: 2,
   },
   {
     id: 'bicker',
     name: '熬夜冠军小王',
     tag: '公屏互掐·玄学断案',
-    teaser: '我最后一只圣诞橘子没了！室友就在公屏狡辩，求大仙断案！',
+    teaser: '最后一颗圣诞橘子神秘失踪！室友就在公屏狡辩，求大仙盘问断案！',
     priority: 3,
   },
   {
     id: 'worker',
     name: '钱包在哭',
     tag: '俗钱大考·延时开奖',
-    teaser: '公司圣诞抽奖马上开奖！先奉上俗钱求大仙算一把！',
+    teaser: '公司圣诞抽奖马上开奖！先奉上诚意俗钱，求大仙断吉凶！',
     priority: 4,
   },
   {
     id: 'traveler',
     name: '想逃去过冬',
     tag: '远行问卦·无标答',
-    teaser: '拿了年假纠结飞洛杉矶、伦敦还是瑞士雪山，求大仙指路！',
+    teaser: '年假纠结飞洛杉矶、伦敦还是瑞士雪山，求大仙凭直觉指路！',
     priority: 5,
   },
   {
     id: 'veteran',
     name: '锦鲤转发专业户',
     tag: '熟客返场·荒诞起名',
-    teaser: '蹲完上半场太上头了！求大仙给我明年要养的猫起个霸气道号！',
+    teaser: '蹲完上半场笑晕了！求大仙给我明年要养的圆滚滚小猫赐霸气道号！',
     priority: 6,
   },
 ];
 
-// Tan Daoyou's 3 signature on-mic challenges (true lore centerpiece!)
 export const TAN_BLIND_REQUEST: CallerRequest = {
   id: 'tan_blind_test',
   name: '谭道友',
-  tag: '首席法力测试员 · 盲猜挑战',
-  teaser: '光猜观众不算本事！大仙敢不敢盲猜我现在啥姿势、朝哪、在干嘛？',
+  tag: '法力摸底·盲猜考',
+  teaser: '光猜路人不算本事！大仙敢不敢盲猜我啥姿势、朝哪、手里干嘛？',
   isVip: true,
   isTan: true,
   priority: 10,
@@ -209,8 +267,8 @@ export const TAN_BLIND_REQUEST: CallerRequest = {
 export const TAN_PIGGY_REQUEST: CallerRequest = {
   id: 'tan_piggy_duel',
   name: '谭道友',
-  tag: '亲自坐庄 · 每日猜猪',
-  teaser: '六个红金礼盒我亲手摆好了！大仙来战【小红猪】与【柠檬猪】！',
+  tag: '坐庄·每日猜猪',
+  teaser: '六个红金盲盒我亲手锁好了！来战【小红猪】和加赛【柠檬猪】！',
   isVip: true,
   isTan: true,
   priority: 11,
@@ -219,8 +277,8 @@ export const TAN_PIGGY_REQUEST: CallerRequest = {
 export const TAN_FINALE_REQUEST: CallerRequest = {
   id: 'tandaoyou',
   name: '谭道友',
-  tag: '圣诞压轴 · 复盘与大仙自算',
-  teaser: '今晚名场面我都记小本本上了——压轴这卦，大仙给自己算一下？',
+  tag: '圣诞压轴·大仙自算',
+  teaser: '今晚名场面全记小本本了——压轴一卦，大仙给自己算一趟圣诞远行？',
   isVip: true,
   isTan: true,
   priority: 99,
@@ -233,31 +291,33 @@ export const PRESET_CUSTOM_RULES = [
   '不许质疑大仙字迹像密码',
 ];
 
-// --- Randomized Locked Secret Generators (strictly locked BEFORE player speaks!) ---
+// --- Randomized Locked Secret Generators (strictly locked BEFORE player interacts!) ---
 
 export function rollFishSecret(): LockedFishSecret {
   const postures: Array<Pick<LockedFishSecret, 'posture' | 'postureCanon'>> = [
     { posture: '盘腿窝在沙发里', postureCanon: 'crossleg' },
     { posture: '翘着二郎腿抖脚', postureCanon: 'crossed_knee' },
+    { posture: '半窝在床上靠着抱枕躺着', postureCanon: 'lounging' },
     { posture: '趴在书桌上托腮', postureCanon: 'leaning' },
     { posture: '单手插兜站在窗边', postureCanon: 'standing' },
   ];
   const facings: Array<Pick<LockedFishSecret, 'facing' | 'facingCanon'>> = [
     { facing: '背对着窗户', facingCanon: 'window' },
     { facing: '正对着暖黄台灯', facingCanon: 'lamp' },
+    { facing: '面朝正前方盯着屏幕', facingCanon: 'front' },
     { facing: '面朝正北迎风坐', facingCanon: 'north' },
     { facing: '面朝正南晒暖气', facingCanon: 'south' },
   ];
-  const colors: Array<Pick<LockedFishSecret, 'color' | 'colorCanon' | 'colorHex'>> = [
-    { color: '大红色圣诞毛衣', colorCanon: 'red', colorHex: '#c92a2a' },
-    { color: '荧光绿睡衣', colorCanon: 'green', colorHex: '#2b9348' },
-    { color: '奶白色卫衣', colorCanon: 'white', colorHex: '#e9e4db' },
-    { color: '深蓝色厚外套', colorCanon: 'blue', colorHex: '#275dad' },
+  const outfits: Array<Pick<LockedFishSecret, 'color' | 'colorCanon' | 'outfitCanon' | 'colorHex'>> = [
+    { color: '大红色圣诞毛衣', colorCanon: 'red', outfitCanon: 'sweater', colorHex: '#c92a2a' },
+    { color: '荧光绿居家睡衣', colorCanon: 'green', outfitCanon: 'pajamas', colorHex: '#2b9348' },
+    { color: '奶白色软糯睡衣卫衣', colorCanon: 'white', outfitCanon: 'hoodie', colorHex: '#f1ece2' },
+    { color: '深蓝色厚外套', colorCanon: 'blue', outfitCanon: 'coat', colorHex: '#275dad' },
   ];
   return {
     ...postures[Math.floor(Math.random() * postures.length)],
     ...facings[Math.floor(Math.random() * facings.length)],
-    ...colors[Math.floor(Math.random() * colors.length)],
+    ...outfits[Math.floor(Math.random() * outfits.length)],
   };
 }
 
@@ -305,11 +365,12 @@ export function rollSkepticSecret(): LockedSkepticSecret {
       canon: 'coffee_potato',
       emoji: '🧋',
       clues: {
-        sound: '晃一下能听到细碎的咔哒撞壁声，像硬块碰着液体。',
-        smell: '苦中带着一股让人突然饿了的焦甜香气。',
-        temp: '杯壁凉丝丝的，但旁边还沾着点热乎气。',
-        weight: '拿在手里沉甸甸的，属于打工人续命分量。',
-        redHerring: '别瞎猜，绝对不是什么养生枸杞茶！',
+        sound: '晃一下能听到细碎冰块撞壁的咔哒声，旁边好像还闷着一小块软东西。',
+        smell: '苦中带着一股让人突然饿了的焦甜烤香气。',
+        temp: '下半截杯壁凉丝丝的，上面居然还混着一点热乎气。',
+        weight: '拿在手里沉甸甸的，属于打工人双倍续命分量。',
+        edible: '严格来说能吃也能喝，主打一个冰火两重天提神组合。',
+        redHerring: '别往养生茶猜啊，里面绝对没有枸杞！',
       },
     },
     {
@@ -317,11 +378,12 @@ export function rollSkepticSecret(): LockedSkepticSecret {
       canon: 'mulled_wine',
       emoji: '🍷',
       clues: {
-        sound: '摇起来就是很顺滑的液体晃荡声，偶尔有一根小木条轻敲杯壁。',
-        smell: '拧开一条缝就能闻到甜橙、香料和一点点微醺果香。',
-        temp: '摸着外壳暖烘烘的，很应圣诞夜的景。',
-        weight: '大半杯液体，不算太沉但很稳。',
-        redHerring: '提示一下，颜色很深，但肯定不是酱油！',
+        sound: '摇起来是顺滑的液体晃荡声，偶尔有一根硬硬的小木条轻敲杯壁。',
+        smell: '拧开一条缝就能闻到甜橙、香料和微醺的温暖果香。',
+        temp: '摸着外壳暖烘烘的，特别应圣诞夜的景。',
+        weight: '大半杯液体，不算太沉但很有垂坠感。',
+        edible: '是圣诞夜大人专属热饮，喝完脸会红扑扑的。',
+        redHerring: '颜色很深，但发誓绝对不是酱油或可乐！',
       },
     },
     {
@@ -329,11 +391,12 @@ export function rollSkepticSecret(): LockedSkepticSecret {
       canon: 'luosifen',
       emoji: '🍜',
       clues: {
-        sound: '晃起来沉闷闷的，感觉里面既有汤又有缠在一起的东西。',
+        sound: '晃起来沉闷闷的，听着既有浓汤又有缠在一起的条状物。',
         smell: '我真不敢拧开盖子，怕把隔壁屋的猫当场熏晕过去……',
-        temp: '刚微波炉热完塞进去的，烫得很危险。',
-        weight: '特别沉，堪比小型生化武器。',
-        redHerring: '咳，我可以发誓不是榴莲，比榴莲更有穿透力！',
+        temp: '刚微波炉热完塞进去的，烫得相当危险。',
+        weight: '特别沉，堪比小型宿舍生化武器。',
+        edible: '能吃，而且有人爱得要死、有人闻一眼就想报警。',
+        redHerring: '发誓不是榴莲，比榴莲更有穿透力！',
       },
     },
     {
@@ -341,11 +404,12 @@ export function rollSkepticSecret(): LockedSkepticSecret {
       canon: 'cat_figure',
       emoji: '🐱',
       clues: {
-        sound: '轻轻摇一下会发出“咚咚”的实心塑料碰撞声，一滴水都没有！',
-        smell: '完全没味道，顶多有一点刚拆盲盒的新塑料味。',
-        temp: '常温，摸着杯身跟室温一模一样。',
-        weight: '偏轻，晃动时重心全集中在杯底那一小坨。',
-        redHerring: '别光盯着吃的喝的猜呀，谁规定保温杯里一定装液体的😏',
+        sound: '轻轻摇一下发出“咚咚”的实心塑料轻撞声，一滴水都没有！',
+        smell: '完全没食物味，顶多有一点刚拆盲盒的新塑料味。',
+        temp: '完全常温，摸着杯身跟室温一模一样。',
+        weight: '偏轻，晃动时重心全集中在杯底那一小坨实心物上。',
+        edible: '不能吃！谁规定保温暗盒里一定装吃的喝的😏',
+        redHerring: '圆滚滚的但可不是鸡蛋，毛茸茸的气质全靠涂装！',
       },
     },
     {
@@ -353,10 +417,11 @@ export function rollSkepticSecret(): LockedSkepticSecret {
       canon: 'candy_tin',
       emoji: '🍬',
       clues: {
-        sound: '一晃哗啦啦响成一片，像下冰雹一样清脆！',
-        smell: '凑近闻有一丝清清凉凉的甜味。',
-        temp: '冰凉凉的金属触感，绝对不是热饮。',
+        sound: '一晃哗啦啦响成一片，像无数小豆子撞击金属一样清脆！',
+        smell: '凑近闻有一丝清清凉凉的甜香，直冲天灵盖。',
+        temp: '摸着偏凉，金属碰撞感十足，绝不是热饮。',
         weight: '中等偏轻，里面碎碎的小颗粒特别多。',
+        edible: '能吃，一颗提神醒脑，圣诞聚会必备小零嘴。',
         redHerring: '听着像零钱罐？哈哈我可没那么俗！',
       },
     },
@@ -365,10 +430,11 @@ export function rollSkepticSecret(): LockedSkepticSecret {
       canon: 'empty',
       emoji: '💨',
       clues: {
-        sound: '听，我敲一下杯身，回音空旷又清亮！',
-        smell: '啥味儿没有，纯粹的2026圣诞夜新鲜空气。',
+        sound: '听，我敲一下杯身，回音空旷又清亮，里面啥也没撞响！',
+        smell: '啥味儿没有，纯粹的 2026 圣诞夜新鲜空气。',
         temp: '就是普通室温，不冷不热。',
-        weight: '轻得像拿了个寂寞！',
+        weight: '轻得离谱，像拿了个寂寞！',
+        edible: '你要是非说喝西北风算吃的话……那倒也能勉强算😂',
         redHerring: '我刚才故意装得很用力捧着，其实是演给大仙看的哈哈！',
       },
     },
@@ -381,50 +447,154 @@ export function rollBickerSecret(): LockedBickerSecret {
     {
       culprit: 'roommate',
       culpritLabel: '真是室友物理课代表偷吃的',
-      truthLine: '物理课代表刚才在公屏急了，顺嘴说漏“那橘子本来就有点酸”——人赃并获！',
-      roommateDefense: '@熬夜冠军小王 血口喷人！我刚一直写实验报告呢，怎么可能碰你那颗皱巴巴的橘子！',
+      truthLine: '物理课代表刚才急着狡辩，嘴滑说了句“那橘子本来就酸”，还在书桌抽屉里藏着橘子皮！',
+      roommateDefense: '@熬夜冠军小王 血口喷人！我昨晚十一点才从实验室回来，哪有空碰你那颗橘子！',
+      clues: {
+        location: '昨晚十点我明明把橘子放在靠窗书桌角的白盘子里，今早盘子光溜溜的！',
+        timeline: '室友声称昨晚十一点才回宿舍，但我记得十点半听见门口有钥匙响、而且他昨晚一直喊口渴！',
+        window: '我刚检查了窗户，插销扣得死死的，一只蚊子都飞不进来！',
+        trash: '我翻了我自己床边垃圾桶，干干净净，只有几张擦眼镜的纸，半片橘子皮都没有！',
+        smell: '咦……我凑近闻了闻，室友那边的键盘和书桌抽屉好像飘出一股新鲜柑橘味！！',
+        roommateSlip: '@熬夜冠军小王 别瞎闻啊！谁知道你那颗皱巴巴又酸的橘子跑哪去了……等等我说漏什么了吗？',
+      },
     },
     {
       culprit: 'self',
       culpritLabel: '其实是你自己半夜迷糊吃掉的',
-      truthLine: '你低头看看垃圾桶——里面躺着一瓣新鲜橘子皮，旁边还有你昨晚刷手机掉的纸巾！',
-      roommateDefense: '@熬夜冠军小王 笑死，昨晚两点是谁一边看大仙海报一边嘎吱剥橘子的？自己查垃圾桶去！',
+      truthLine: '你低头看自己床边垃圾桶最底层——躺着一圈新鲜橘子皮，旁边还有你昨晚刷手机掉的纸巾！',
+      roommateDefense: '@熬夜冠军小王 笑死，昨晚两点是谁一边刷大仙回放一边嘎吱剥东西的？先查自己垃圾桶吧！',
+      clues: {
+        location: '昨晚十点我把橘子放在靠窗书桌角的白盘子里，离我床头其实就伸手两步远……',
+        timeline: '室友昨晚十点半就戴耳塞睡死打呼了，倒是我自己半夜两点醒来迷迷糊糊刷了会儿手机。',
+        window: '窗户一直关得严严实实，纱窗完好无损，外面风都吹不进来。',
+        trash: '诶等下……我扒开自己床边垃圾桶最底下那张废纸——里面居然压着两片新鲜橘子皮？！',
+        smell: '我闻了下自己大拇指指甲缝……嘶，怎么真有一点点黄黄的橘子香味啊😳',
+        roommateSlip: '@熬夜冠军小王 破案了吧！我昨晚戴着降噪耳机打呼呢，真没偷吃你橘子！',
+      },
     },
     {
       culprit: 'cat',
       culpritLabel: '是被窗台路过的胖橘猫顺走的',
-      truthLine: '阳台上多了一串梅花小脚印，连桌布角都被扯歪了——楼下那只三花胖橘干的好事！',
-      roommateDefense: '@熬夜冠军小王 别冤枉我啊！刚才我明明看见阳台窗纱晃了一下，有毛茸茸的东西蹿过去了！',
+      truthLine: '阳台上多了一串梅花小脚印，纱窗缝被扒开了一掌宽——楼下那只三花胖橘干的好事！',
+      roommateDefense: '@熬夜冠军小王 别冤枉我啊！刚才我明明看见阳台窗纱晃了一下，有团毛茸茸蹿过去了！',
+      clues: {
+        location: '昨晚我把橘子放在紧挨着阳台的靠窗书桌白盘子里，现在盘子居然被拱歪了半截！',
+        timeline: '室友昨晚一直戴着耳机写报告，倒是我俩都隐约听到窗台“啪嗒”轻跳了一声！',
+        window: '卧槽！！我刚凑近窗户看——纱窗下角居然被扒开了一条一巴掌宽的缝，窗台上还有两枚梅花泥脚印！',
+        trash: '宿舍里里外外两个垃圾桶我都翻遍了，半片橘子皮都没找着，连果蒂都没留！',
+        smell: '屋里人和手上都没橘子味，反倒是阳台栏杆上沾了一撮橘白色的软毛！',
+        roommateSlip: '@熬夜冠军小王 看吧！我就说窗台刚有毛茸茸的东西蹿过去，还不信我！',
+      },
     },
   ];
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
 export const PIGGY_DECOYS = [
-  { name: '摸鱼猪', line: '这只正戴着耳机在工位摸鱼，不是小红猪！', icon: '🎧🐷' },
-  { name: '干饭猪', line: '满嘴油光刚炫完烤红薯，不是小红猪！', icon: '🍠🐷' },
-  { name: '熬夜猪', line: '顶着俩黑眼圈喊你早睡，不是小红猪！', icon: '🌙🐷' },
-  { name: '自拍猪', line: '举着自拍杆抢镜呢，不是小红猪！', icon: '📸🐷' },
-  { name: '发财梦猪', line: '手里举着一块“老板画的饼”，不是小红猪！', icon: '🫓🐷' },
+  { name: '摸鱼猪', line: '这只正戴着耳机在工位摸鱼，不是目标猪！', icon: '🎧🐷' },
+  { name: '干饭猪', line: '满嘴油光刚炫完烤红薯，不是目标猪！', icon: '🍠🐷' },
+  { name: '熬夜猪', line: '顶着俩黑眼圈喊你早睡，不是目标猪！', icon: '🌙🐷' },
+  { name: '自拍猪', line: '举着自拍杆抢镜呢，不是目标猪！', icon: '📸🐷' },
+  { name: '发财梦猪', line: '手里举着一块“老板画的饼”，不是目标猪！', icon: '🫓🐷' },
 ];
 
 export const WISH_DESTINATIONS = [
   {
-    id: 'alps',
+    id: 'alps' as JourneyStopId,
     name: '瑞士 · 阿尔卑斯山',
     scene: 'alps_finale' as const,
     blessing: '愿2027有雪山、有明月、有清冽自由的风，抬头就能看见一整片星空！',
   },
   {
-    id: 'la',
+    id: 'la' as JourneyStopId,
     name: '洛杉矶 · 落日晚风',
     scene: 'la_sunset' as const,
     blessing: '愿2027有永远灿烂的加州日落、海风与花开时节，天天开心发大财！',
   },
   {
-    id: 'london',
+    id: 'london' as JourneyStopId,
     name: '伦敦 · 星夜灯火',
     scene: 'london_lights' as const,
     blessing: '愿2027漫步在温柔的伦敦街灯下，淋不到烦心雨，转角都是好运气！',
   },
 ];
+
+export interface JourneyStopConfig {
+  id: JourneyStopId;
+  city: string;
+  subtitle: string;
+  image: string;
+  windowScene: 'la_sunset' | 'london_lights' | 'alps_finale';
+  actionLabel: string;
+  actionHint: string;
+  daxianIntro: string;
+  tanIntro: string;
+  interactDaxianLine: string;
+  interactTanLine: string;
+  postcardCaption: string;
+  blessing: string;
+  chatBurst: string[];
+}
+
+export const JOURNEY_STOPS: Record<JourneyStopId, JourneyStopConfig> = {
+  la: {
+    id: 'la',
+    city: '洛杉矶 · 落日晚风',
+    subtitle: '第一站 · 圣莫尼卡金色海滨栈道',
+    image: './assets/journey_la.jpg',
+    windowScene: 'la_sunset',
+    actionLabel: '🎡 点亮摩天轮 & 吹散晚风',
+    actionHint: '轻点画面中的落日摩天轮或海面，放飞一缕加州晚风好运！',
+    daxianIntro: '哇塞！移动玄学外景车第一站杀到洛杉矶！这粉色落日配海风，连本大仙的兔耳朵都吹飘逸了！',
+    tanIntro: '信号满格！88.8w 老铁跟着咱们隔空吹加州落日晚风——大仙快点亮海滨摩天轮，给今晚的烦恼全吹进太平洋！',
+    interactDaxianLine: '摩天轮点亮！！本大仙宣布：所有2026的疲惫随晚风散去，2027只留日落、花开和发大财！',
+    interactTanLine: '漂亮！圣莫尼卡落日明信片已自动盖大仙亲印存好，下一站咱们坐魔法驯鹿飞越大西洋！',
+    postcardCaption: '在加州落日晚风里把烦恼吹进太平洋',
+    blessing: '愿你的每一阵晚风都温柔，每一次出发都自在明亮。',
+    chatBurst: [
+      '卧槽！！居然真的带咱们外景直播飞来洛杉矶了！！🌴✨',
+      '这落日粉橙色好治愈啊！！截屏当壁纸！！',
+      '大仙兔耳朵被海风吹成飞机耳了哈哈哈哈！',
+    ],
+  },
+  london: {
+    id: 'london',
+    city: '伦敦 · 星夜灯火',
+    subtitle: '第二站 · 雪夜古董书店与大本钟',
+    image: './assets/journey_london.jpg',
+    windowScene: 'london_lights',
+    actionLabel: '🔔 推开圣诞书店 & 敲响大本钟',
+    actionHint: '轻点雪夜书店橱窗或红色电话亭，抽取一张伦敦圣诞奇遇书签！',
+    daxianIntro: '叮咚！一秒落地圣诞夜的伦敦街头！大本钟亮着暖光，居然没下烦心雨，下的是软绵绵的细雪！',
+    tanIntro: '大仙你看路边那间亮灯书店和红电话亭，像不像给您量身定做的圣诞奇遇片场？快去点亮橱窗抽张伦敦好运书签！',
+    interactDaxianLine: '铛——大本钟整点报时！书店橱窗弹出上上签：“转角遇到好天气，抬头总有暖灯留着给你！”',
+    interactTanLine: '哈哈就连刚才直播间里的理科生老铁都在公屏刷“牛顿在伦敦也服大仙”了！最后一站，咱们直奔雪山之巅！',
+    postcardCaption: '在伦敦雪夜书店与大本钟下抽中奇遇上上签',
+    blessing: '愿你在每一个微凉的夜晚，都能撞见亮着暖灯的街角与惊喜。',
+    chatBurst: [
+      '哇这伦敦雪夜书店也太有圣诞电影感了吧！！❄️📚',
+      '大本钟响起来那一刻鸡皮疙瘩起来了！！',
+      '物理课代表：我在伦敦宣布，今晚听大仙的！',
+    ],
+  },
+  alps: {
+    id: 'alps',
+    city: '瑞士 · 阿尔卑斯极光雪山',
+    subtitle: '终站高潮 · 雪山明月与圣诞极光露台',
+    image: './assets/journey_alps.jpg',
+    windowScene: 'alps_finale',
+    actionLabel: '✨ 点亮极光 & 放飞圣诞许愿灯',
+    actionHint: '轻点雪山极光夜空，放飞全直播间 88.8w 人的圣诞许愿星光！',
+    daxianIntro: '到了！！阿尔卑斯雪山露台！！好圆好亮的弯月，还有一整片翡翠金极光在头顶跳舞——今晚这一卦，本大仙算得太值了！',
+    tanIntro: '全网 88.8w 人一起在雪山极光下过 2026 圣诞夜！大仙，最后一下交给你——点亮整片极光，为这一整晚的笑声盖个章吧！',
+    interactDaxianLine: '极光满格！！感谢谭道友和屏幕前最可爱的你——祝2027有雪山明月、花开晚风，平安开心发大财！🎄🌌',
+    interactTanLine: '2026 圣诞特别外景圆满达成！热腾腾的圣诞蛋糕已经在直播间供桌上等着了，咱们回棚正式切蛋糕下播！',
+    postcardCaption: '在88.8w人见证下点亮阿尔卑斯圣诞极光',
+    blessing: '愿雪山明月与星辰皆如愿，新的一年永远轻盈、热烈、尽兴！',
+    chatBurst: [
+      '天呐！！88.8w人一起看阿尔卑斯山极光！！泪目又想笑！！🌌🎄',
+      '2026 圣诞快乐笑死了大仙！！永远发大财！！',
+      '这一趟洛杉矶→伦敦→阿尔卑斯太值了，舍不得下播！！❤️',
+    ],
+  },
+};
