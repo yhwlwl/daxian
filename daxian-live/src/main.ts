@@ -10,7 +10,14 @@ import {
 import { TalismanDrawer } from './game/talisman';
 import { PiggyGameOverlay } from './game/piggyGame';
 import { ChristmasJourneyOverlay } from './game/journey';
-import { generateSouvenirPoster } from './game/souvenir';
+import { AlpsFinaleDirectorOverlay } from './game/finaleAlps';
+import {
+  ChristmasWorldOverlay,
+  loadPermanentWorld,
+  PermanentWorldArchive,
+  savePermanentWorld,
+} from './game/christmasWorld';
+import { generateSouvenirPoster, SouvenirPosterStyle } from './game/souvenir';
 import { PRESET_CUSTOM_RULES, WISH_DESTINATIONS } from './game/content';
 import {
   ActiveCallerState,
@@ -20,6 +27,7 @@ import {
   CallerRevealResult,
   ChatMessage,
   CueCard,
+  EmptyRevealPromptData,
   GiftBanner,
   JourneyState,
   JourneyStopId,
@@ -52,16 +60,17 @@ function giftEmoji(type: GiftBanner['giftType']): string {
 
 const PHASE_LABELS: Record<BroadcastStats['phase'], string> = {
   prelive: '准备开播',
-  act1_opening: '第一幕 · 圣诞开播',
-  act2_first_call: '第二幕 · 首次连麦算命',
-  act3_challenge: '第三幕 · 高难度踢馆',
-  act4_piggy_chaos: '第四幕 · 猜猪与拆台高潮',
-  act5_rule_storm: '第五幕 · 行规风波与写符',
-  act6_snow_miracle: '第六幕 · 呼风唤雨初雪',
-  act7_finale_ready: '第七幕 · 压轴自算就绪',
-  act8_journey: '第八幕 · 圣诞特别旅程',
-  act9_signoff: '第九幕 · 返回直播间收官',
-  endless: '圣诞封神 · 自由直播',
+  act1_opening: '第一幕 · 圣诞开播热场',
+  act2_first_call: '第二幕 · 大仙初显法力',
+  act3_challenge: '第三幕 · 暗盒踢馆',
+  act4_tan_expose: '第四幕 · 谭道友公开拆台',
+  act5_piggy_chaos: '第五幕 · 每日猜猪',
+  act6_case_and_rules: '第六幕 · 断案与行规风波',
+  act7_talisman_snow: '第七幕 · 写符与呼风唤雨',
+  act8_self_divine: '第八幕 · 大仙给自己算一卦',
+  act9_journey: '第九幕 · 圣诞环游外景',
+  act10_finale: '第十幕 · 阿尔卑斯终章收官',
+  endless: '圣诞小世界 · 自由直播',
 };
 
 class DaxianLiveApp {
@@ -74,6 +83,8 @@ class DaxianLiveApp {
   private activePiggy: PiggyGameOverlay | null = null;
   private activeTalisman: TalismanDrawer | null = null;
   private activeJourney: ChristmasJourneyOverlay | null = null;
+  private activeAlpsFinale: AlpsFinaleDirectorOverlay | null = null;
+  private activeWorld: ChristmasWorldOverlay | null = null;
 
   // DOM refs
   private viewerCountEl!: HTMLElement;
@@ -103,14 +114,17 @@ class DaxianLiveApp {
   private currentCaller: ActiveCallerState | null = null;
   private currentTan: TanState | null = null;
   private drawerMode: 'queue' | 'tan' = 'queue';
-  private souvenirTab: 'poster' | 'recap' = 'poster';
-  private latestSouvenirUrl: string | null = null;
+  private souvenirTab: 'comedy' | 'aesthetic' | 'recap' = 'comedy';
+  private posterUrls: Partial<Record<SouvenirPosterStyle, string>> = {};
+  private latestTribunalVerdict = '';
   private savedSession: PersistedLiveSave | null = null;
+  private permanentWorld: PermanentWorldArchive | null = null;
   private clueOpen = false;
 
   constructor(root: HTMLElement) {
     this.root = root;
     this.savedSession = loadSavedBroadcast();
+    this.permanentWorld = loadPermanentWorld();
     this.mountDOM();
     this.initEngines();
     this.bindUIEvents();
@@ -118,14 +132,23 @@ class DaxianLiveApp {
 
   private mountDOM(): void {
     const saved = this.savedSession;
+    const worldBtnHtml = this.permanentWorld
+      ? `<button type="button" class="prelive-world-btn" id="openWorldFromPreliveBtn">🎄 进入我的 2026 圣诞小世界（3D 树 · 花海 · 收藏馆）</button>`
+      : '';
     const preliveActionsHtml = saved
       ? `
         <div class="prelive-resume-row">
           <button type="button" class="go-live-btn" id="resumeLiveBtn">🔴 继续刚才的直播</button>
-          <button type="button" class="prelive-secondary-btn" id="goLiveBtn">重新开播（清空记录）</button>
+          <button type="button" class="prelive-secondary-btn" id="goLiveBtn">重新开播（清空本局）</button>
+          ${worldBtnHtml}
         </div>
       `
-      : `<button type="button" class="go-live-btn" id="goLiveBtn">🔴 马上开播</button>`;
+      : `
+        <div class="prelive-resume-row">
+          <button type="button" class="go-live-btn" id="goLiveBtn">🔴 马上开播</button>
+          ${worldBtnHtml}
+        </div>
+      `;
 
     const savedSummary = saved
       ? saved.activeCaller
@@ -246,7 +269,7 @@ class DaxianLiveApp {
           </div>
         </section>
 
-        <!-- Finale Souvenir Poster & Post-Game Hub Modal -->
+        <!-- Finale Dual-Style Souvenir Poster, Warm Credits & Permanent World Hub Modal -->
         <div class="souvenir-modal hidden" id="souvenirModal">
           <div class="souvenir-card">
             <div class="drawer-head souvenir-head">
@@ -254,17 +277,21 @@ class DaxianLiveApp {
               <button type="button" class="icon-close-btn" id="closeSouvenirBtn" aria-label="关闭战报">✕</button>
             </div>
             <div class="souvenir-tabs">
-              <button type="button" class="s-tab active" data-stab="poster">🖼️ 纪念海报</button>
-              <button type="button" class="s-tab" data-stab="recap">🏆 名场面与成就</button>
+              <button type="button" class="s-tab active" data-stab="comedy">🤣 抽象搞笑版</button>
+              <button type="button" class="s-tab" data-stab="aesthetic">✨ 精致唯美版</button>
+              <button type="button" class="s-tab" data-stab="recap">💌 致谢与名场面</button>
             </div>
             <div class="souvenir-body" id="souvenirPosterPane">
-              <img id="souvenirImg" class="souvenir-img" alt="2026圣诞直播战报" />
+              <img id="souvenirImg" class="souvenir-img" alt="2026圣诞直播纪念海报" />
             </div>
             <div class="souvenir-body hidden" id="souvenirRecapPane"></div>
             <div class="souvenir-actions">
-              <a id="downloadSouvenirBtn" class="btn-gold" style="text-align:center;text-decoration:none" download="daxian-2026-christmas-live.png">💾 保存海报</a>
-              <button type="button" class="btn-ghost" id="continueLiveBtn">自由直播</button>
-              <button type="button" class="btn-ghost" id="restartLiveBtn">重开一局</button>
+              <a id="downloadSouvenirBtn" class="btn-gold" style="text-align:center;text-decoration:none" download="笑死了大仙-2026圣诞纪念海报-抽象搞笑版.png">💾 保存海报</a>
+              <button type="button" class="btn-gold world-launch-btn" id="openWorldFromSouvenirBtn">🎄 圣诞小世界</button>
+            </div>
+            <div class="souvenir-sub-actions">
+              <button type="button" class="btn-ghost" id="continueLiveBtn">留在直播间自由玩</button>
+              <button type="button" class="btn-ghost" id="restartLiveBtn">重开新局</button>
             </div>
           </div>
         </div>
@@ -319,8 +346,15 @@ class DaxianLiveApp {
           this.sound.stopRainAmbience();
         }
       },
-      onFinaleCakeChange: (active) => {
+      onFinaleCakeChange: (active, cut) => {
         this.studio.setFinaleCake(active);
+        if (cut !== undefined) this.studio.setCakeCut(cut);
+      },
+      onTreeTiltedChange: (tilted) => {
+        this.studio.setTreeTilted(tilted);
+      },
+      onPiggyDumplingHeist: () => {
+        this.studio.triggerPiggyStealDumpling();
       },
       onHighlightProp: (prop) => {
         this.studio.setHighlightedProp(prop);
@@ -363,11 +397,14 @@ class DaxianLiveApp {
       onCallerReveal: (caller, result) => {
         this.showRevealSpotlight(caller, result);
       },
+      onEmptyRevealPrompt: (prompt) => {
+        this.showEmptyRevealModal(prompt);
+      },
       onCueCard: (card) => {
         this.currentCue = card;
         this.renderTopBanner();
       },
-      onRequestPiggyGame: (restored) => this.openPiggyGame(restored ?? null),
+      onRequestPiggyGame: (restored) => this.openPiggyGame(restored ?? this.sim.getPausedPiggy()),
       onRequestTalismanDraw: (purpose) => this.openTalismanDrawer(purpose || 'normal'),
       onStartJourney: (journey, tan) => this.openChristmasJourney(journey, tan),
       onFinaleReady: () => {
@@ -380,6 +417,14 @@ class DaxianLiveApp {
 
     this.studio.onInteraction = (hit) => {
       this.sound.unlock();
+      if (hit.type === 'cake') {
+        this.sim.handleCakeClick();
+        return;
+      }
+      if (hit.type === 'christmas_tree') {
+        this.sim.handleStraightenTree();
+        return;
+      }
       if (hit.type === 'prop' && hit.propId) {
         if (hit.propId === 'shaker') {
           const stick = this.sim.handleShakeCup();
@@ -393,15 +438,23 @@ class DaxianLiveApp {
           this.studio.speak('揉一揉水晶球……等感觉来……', 1.8);
         } else if (hit.propId === 'piggy') {
           this.studio.triggerPiggyBounce();
-          this.openPiggyGame(null);
+          this.openPiggyGame(this.sim.getPausedPiggy());
         }
-      } else if (hit.type !== 'prop') {
+      } else if (
+        hit.type === 'daxian_ear' ||
+        hit.type === 'daxian_glasses' ||
+        hit.type === 'daxian_hat' ||
+        hit.type === 'daxian_face'
+      ) {
         this.sim.handleDaxianPoke(hit.type);
       }
     };
 
     this.studio.onCrystalCharged = () => {
       this.sim.handleCrystalCharged();
+    };
+    this.studio.onRocketHitTree = () => {
+      this.sim.handleRocketHitTree();
     };
   }
 
@@ -451,6 +504,13 @@ class DaxianLiveApp {
       this.startLive(true);
     });
 
+    document.getElementById('openWorldFromPreliveBtn')?.addEventListener('click', () => {
+      this.sound.unlock();
+      if (this.permanentWorld) {
+        this.openChristmasWorld(this.permanentWorld);
+      }
+    });
+
     document.getElementById('chatForm')!.addEventListener('submit', (e) => {
       e.preventDefault();
       this.sound.unlock();
@@ -475,7 +535,7 @@ class DaxianLiveApp {
       if (btn.dataset.action === 'draw') {
         this.openTalismanDrawer('normal');
       } else if (btn.dataset.action === 'piggy') {
-        this.openPiggyGame(null);
+        this.openPiggyGame(this.sim.getPausedPiggy());
       } else if (btn.dataset.action === 'tan_menu') {
         this.openTanActionMenu();
       } else if (btn.dataset.say) {
@@ -526,12 +586,19 @@ class DaxianLiveApp {
     // Souvenir modal tabs & post-finale choices
     const closeSouvenir = () => this.souvenirModal.classList.add('hidden');
     document.getElementById('closeSouvenirBtn')!.addEventListener('click', closeSouvenir);
+    document.getElementById('openWorldFromSouvenirBtn')!.addEventListener('click', () => {
+      closeSouvenir();
+      const archive = this.buildCurrentWorldArchive();
+      savePermanentWorld(archive);
+      this.permanentWorld = archive;
+      this.openChristmasWorld(archive);
+    });
     document.getElementById('continueLiveBtn')!.addEventListener('click', () => {
       closeSouvenir();
       if (this.currentCaller?.id === 'tandaoyou') {
         this.sim.hangUpCaller();
       }
-      this.studio.speak('自由加场模式开启！继续摇签、写符、盲猜、治谭道友嗨起来！', 3.2);
+      this.studio.speak('自由加场模式开启！继续摇签、写符、盲猜、治谭道友，或者随时进圣诞小世界玩！', 3.4);
     });
     document.getElementById('restartLiveBtn')!.addEventListener('click', () => {
       clearSavedBroadcast();
@@ -540,12 +607,8 @@ class DaxianLiveApp {
 
     this.souvenirModal.querySelectorAll('.s-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const tab = (btn as HTMLElement).dataset.stab as 'poster' | 'recap';
-        this.souvenirTab = tab;
-        this.souvenirModal.querySelectorAll('.s-tab').forEach((el) => el.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById('souvenirPosterPane')!.classList.toggle('hidden', tab !== 'poster');
-        document.getElementById('souvenirRecapPane')!.classList.toggle('hidden', tab !== 'recap');
+        const tab = (btn as HTMLElement).dataset.stab as 'comedy' | 'aesthetic' | 'recap';
+        void this.selectSouvenirTab(tab);
       });
     });
 
@@ -571,25 +634,25 @@ class DaxianLiveApp {
   }
 
   /**
-   * Unified Single-Priority Top Banner Lane (top: 56px).
-   * Guarantees zero overlaps between Violation Strip, Mic Toast, Cue Note, Daxian's face, and desk props!
+   * Unified Single-Priority Top Banner Lane (top: 54px).
+   * Guarantees zero overlaps between Sign-Off CTA, Violation Strip, Persistent Tan Stage Guide,
+   * Caller PiP, Daxian's face, and desk props!
    */
   private renderTopBanner(): void {
     clearTimeout(this.bannerHideTimer);
 
-    // Never show top banners while full-screen Journey is active
-    if (this.activeJourney) {
+    if (this.activeJourney || this.activeAlpsFinale || this.activeWorld) {
       this.topBannerSlot.innerHTML = '';
       return;
     }
 
-    // Priority 0: Act 9 Sign-Off CTA takes highest priority when ready!
-    if (this.currentCue?.id === 'cue-act9-signoff') {
-      this.renderCueBanner(this.currentCue, true);
+    // Priority 0: Act 10 Sign-Off CTA takes absolute highest priority and NEVER auto-vanishes!
+    if (this.currentCue?.id === 'cue-act10-signoff') {
+      this.renderCueBanner(this.currentCue, true, false);
       return;
     }
 
-    // Priority 1: Active Tan Violation Strip (if not on mic, or narrow top-left if on mic!)
+    // Priority 1: Active Tan Violation Strip (stays until player acts — never auto-vanishes!)
     const v = this.currentTan?.activeViolation;
     if (v && !this.currentCaller) {
       this.topBannerSlot.innerHTML = `
@@ -614,15 +677,19 @@ class DaxianLiveApp {
         this.sound.unlock();
         this.sim.punishTan('forgive');
       });
-      this.bannerHideTimer = window.setTimeout(() => {
-        if (this.topBannerSlot.querySelector('#violationStrip')) {
-          this.topBannerSlot.innerHTML = '';
-        }
-      }, 14000);
       return;
     }
 
-    // Priority 2: Mic Request Toast (only when idle without active caller)
+    // Priority 2: Persistent Tan Stage-Manager Guide (including Act 2 first-call left-aligned guide!)
+    if (this.currentCue) {
+      const isCallGuide = !!this.currentCaller && this.currentCue.id.startsWith('guide-fish-');
+      if (!this.currentCaller || isCallGuide) {
+        this.renderCueBanner(this.currentCue, !!this.currentCue.persistent, isCallGuide);
+        return;
+      }
+    }
+
+    // Priority 3: Mic Request Toast (when idle & no persistent guide already owns the lane)
     if (this.currentToast && !this.currentCaller) {
       const req = this.currentToast;
       this.topBannerSlot.innerHTML = `
@@ -650,25 +717,35 @@ class DaxianLiveApp {
       return;
     }
 
-    // Priority 3: Producer Cue Note (sleek top strip — NEVER covers Daxian's face!)
-    if (this.currentCue && !this.currentCaller) {
-      this.renderCueBanner(this.currentCue, false);
-      return;
-    }
-
     this.topBannerSlot.innerHTML = '';
   }
 
-  private renderCueBanner(card: CueCard, persistent: boolean): void {
+  private renderCueBanner(card: CueCard, persistent: boolean, narrowForPiP: boolean): void {
+    const elapsedMs = card.createdAt ? Date.now() - card.createdAt : 0;
+    const showEscalated = Boolean(card.escalatedText && elapsedMs >= 18000);
+    const displayText = showEscalated && card.escalatedText ? card.escalatedText : card.text;
+
     this.topBannerSlot.innerHTML = `
-      <div class="top-banner cue-banner ${persistent ? 'vip' : ''}" id="cueBannerCard">
+      <div class="top-banner cue-banner ${card.id === 'cue-act10-signoff' ? 'vip' : ''} ${
+      narrowForPiP ? 'has-pip' : ''
+    }" id="cueBannerCard" data-cue-id="${this.escapeHtml(card.id)}">
         <div class="tb-info">
-          <div class="tb-head">📝 ${this.escapeHtml(card.from)}</div>
-          <div class="tb-text">${this.escapeHtml(card.text)}</div>
+          <div class="tb-head">🎙️ ${this.escapeHtml(card.from)}</div>
+          <div class="tb-text">${this.escapeHtml(displayText)}</div>
         </div>
         <div class="tb-btns">
-          ${card.actionLabel ? `<button type="button" class="btn-accept" data-cue-cta="1">${this.escapeHtml(card.actionLabel)}</button>` : ''}
-          ${!persistent ? `<button type="button" class="v-btn ghost" data-cue-close="1" aria-label="收起">✕</button>` : ''}
+          ${
+            card.actionLabel
+              ? `<button type="button" class="btn-accept" data-cue-cta="1">${this.escapeHtml(
+                  card.actionLabel
+                )}</button>`
+              : ''
+          }
+          ${
+            !persistent
+              ? `<button type="button" class="v-btn ghost" data-cue-close="1" aria-label="收起">✕</button>`
+              : ''
+          }
         </div>
       </div>
     `;
@@ -678,11 +755,22 @@ class DaxianLiveApp {
     });
     this.topBannerSlot.querySelector('[data-cue-cta]')?.addEventListener('click', () => {
       this.sound.unlock();
-      this.currentCue = null;
-      this.renderTopBanner();
+      if (card.id === 'guide-act1-shake') {
+        const stick = this.sim.handleShakeCup(true);
+        this.studio.triggerShaker(stick.rank, stick.title);
+        return;
+      }
       card.onAction?.();
     });
-    if (!persistent) {
+
+    if (persistent && card.escalatedText && !showEscalated) {
+      // Gently escalate hint clarity if player lingers 18s without dismissing the guide!
+      this.bannerHideTimer = window.setTimeout(() => {
+        if (this.currentCue?.id === card.id) {
+          this.renderTopBanner();
+        }
+      }, Math.max(1000, 18000 - elapsedMs));
+    } else if (!persistent) {
       this.bannerHideTimer = window.setTimeout(() => {
         if (this.currentCue?.id === card.id) {
           this.currentCue = null;
@@ -840,18 +928,18 @@ class DaxianLiveApp {
         this.sim.triggerCallerReveal();
       });
       actionsEl.querySelector('[data-pip="piggy"]')?.addEventListener('click', () => {
-        this.openPiggyGame(null);
+        this.openPiggyGame(this.sim.getPausedPiggy());
       });
       actionsEl.querySelector('[data-pip="hangup"]')?.addEventListener('click', () => {
-        this.sim.hangUpCaller();
+        this.sim.hangUpCaller(false, true);
       });
     }
   }
 
   /**
    * Compact single-row Active Caller Context Strip:
-   * Shows live workingGuess confirmation ("当前猜测：..."), remaining probe count,
-   * Clue Notebook button (so clues are NEVER lost in scrolling chat!), and subtle quick-probe chips.
+   * Shows live workingGuess confirmation ("已记下：..."), remaining probe count,
+   * Clue Notebook button, and optional quick-probe chips (never replaces free typing!).
    */
   private renderCallerContextBar(caller: ActiveCallerState | null): void {
     if (!caller) {
@@ -862,32 +950,31 @@ class DaxianLiveApp {
 
     const parts: string[] = [];
 
-    // 1. Guess status badge / Probe counter
     if (caller.id === 'fish' && !caller.resolved) {
       const g = caller.workingGuess;
       const p = g.postureLabel || '姿势?';
       const f = g.facingLabel || '朝向?';
       const col = g.colorLabel || '衣服?';
-      parts.push(`<span class="ctx-pill status">📝 ${this.escapeHtml(`${p} · ${f} · ${col}`)}</span>`);
+      parts.push(`<span class="ctx-pill status">📝 已记下：${this.escapeHtml(`${p} · ${f} · ${col}`)}</span>`);
     } else if (caller.id === 'tan_blind_test' && !caller.resolved) {
       const g = caller.workingGuess;
       const p = g.postureLabel || '姿势?';
       const f = g.facingLabel || '方向?';
       const a = g.activityLabel || '动作?';
-      parts.push(`<span class="ctx-pill status">📝 ${this.escapeHtml(`${p} · ${f} · ${a}`)}</span>`);
+      parts.push(`<span class="ctx-pill status">📝 已记下：${this.escapeHtml(`${p} · ${f} · ${a}`)}</span>`);
     } else if (caller.id === 'skeptic' && !caller.resolved) {
       const left = Math.max(0, (caller.maxProbeTurns || 3) - caller.probesUsed);
       parts.push(`<span class="ctx-pill ${left === 0 ? 'warn' : 'status'}">🔍 追问 ${left}/${caller.maxProbeTurns || 3}</span>`);
-      if (caller.workingGuess.itemLabel) {
-        parts.push(`<span class="ctx-pill status">暂猜:${this.escapeHtml(caller.workingGuess.itemLabel)}</span>`);
+      const guessTxt = caller.workingGuess.itemLabel || caller.workingGuess.freeItemText;
+      if (guessTxt) {
+        parts.push(`<span class="ctx-pill status">已记下：${this.escapeHtml(guessTxt)}</span>`);
       }
     } else if (caller.id === 'bicker' && !caller.resolved) {
       if (caller.workingGuess.culpritLabel) {
-        parts.push(`<span class="ctx-pill status">⚖️ 暂疑:${this.escapeHtml(caller.workingGuess.culpritLabel)}</span>`);
+        parts.push(`<span class="ctx-pill status">⚖️ 暂疑：${this.escapeHtml(caller.workingGuess.culpritLabel)}</span>`);
       }
     }
 
-    // 2. Clue Notebook pill (for clue/interrogation callers — hidden on Finale self-divination!)
     if (caller.id !== 'tandaoyou' && caller.id !== 'tan_piggy_duel') {
       const clueCount = caller.discoveredClues.length;
       parts.push(
@@ -895,7 +982,6 @@ class DaxianLiveApp {
       );
     }
 
-    // 3. Contextual optional quick-action chips (never replaces free typing!)
     if (caller.id === 'tandaoyou' && !caller.resolved) {
       for (const d of WISH_DESTINATIONS) {
         parts.push(
@@ -927,6 +1013,12 @@ class DaxianLiveApp {
               { label: '查窗户阳台', say: '窗户开了吗？阳台有什么异常？' },
               { label: '查垃圾桶', say: '垃圾桶里有没有橘子皮？' },
               { label: '问时间线气味', say: '室友几点回来的？谁手上有橘子味？' },
+            ]
+          : caller.id === 'worker'
+          ? [
+              { label: '问有哪些奖品', say: '你们公司抽奖有哪些奖品呀？' },
+              { label: '断：必中特等奖！', say: '本仙断你今晚必中特等奖！' },
+              { label: '断：喜提老板大饼', say: '看你印堂发亮，八成喜提老板大饼😂' },
             ]
           : [];
 
@@ -968,8 +1060,8 @@ class DaxianLiveApp {
         const el = btn as HTMLElement;
         this.sound.unlock();
         this.sim.launchChristmasJourney(
-          el.dataset.wishDest || '瑞士 · 阿尔卑斯山',
-          (el.dataset.wishId as JourneyStopId) || 'alps'
+          el.dataset.wishDest || '瑞士 · 阿尔卑斯雪夜',
+          (el.dataset.wishId as JourneyStopId) || 'swiss_town'
         );
       });
     });
@@ -1009,9 +1101,76 @@ class DaxianLiveApp {
     });
   }
 
-  /** Dramatic Reveal Comparison Spotlight Modal (Section VII!) */
+  /**
+   * Playful in-character Tan prompt when player clicks「揭晓」with ZERO guesses!
+   * Never fabricates a miss: lets player think more, make a bold blind guess, or explicitly skip.
+   */
+  private showEmptyRevealModal(prompt: EmptyRevealPromptData): void {
+    const armedAt = performance.now() + 260;
+    const blindHtml = prompt.blindOptions
+      .map(
+        (opt) =>
+          `<button type="button" class="empty-blind-chip" data-blind-say="${this.escapeHtml(opt.say)}">🎲 ${this.escapeHtml(opt.label)}</button>`
+      )
+      .join('');
+
+    this.revealModal.innerHTML = `
+      <div class="reveal-card empty-reveal-card">
+        <div class="reveal-head">
+          <div>
+            <div class="reveal-title">🎙️ 谭道友 · 场控拦麦</div>
+            <div class="reveal-sub">${this.escapeHtml(prompt.tanQuip)}</div>
+          </div>
+          <button type="button" class="icon-close-btn" data-er-close="1" aria-label="关闭">✕</button>
+        </div>
+        <div class="empty-reveal-hint">${this.escapeHtml(prompt.hint)}</div>
+        <div class="empty-blind-box hidden" id="emptyBlindBox">
+          <div class="empty-blind-label">挑一句凭直觉大胆蒙，或者自己在下方输入：</div>
+          <div class="empty-blind-list">${blindHtml}</div>
+        </div>
+        <div class="reveal-actions">
+          <button type="button" class="btn-ghost" data-er-think="1">我再想想</button>
+          <button type="button" class="btn-gold" data-er-blind="1">大胆蒙一个</button>
+          <button type="button" class="btn-ghost" data-er-skip="1">这题不算了</button>
+        </div>
+      </div>
+    `;
+    this.revealModal.classList.remove('hidden');
+
+    const close = () => {
+      if (performance.now() < armedAt) return;
+      this.revealModal.classList.add('hidden');
+    };
+    this.revealModal.querySelector('[data-er-close]')?.addEventListener('click', close);
+    this.revealModal.querySelector('[data-er-think]')?.addEventListener('click', () => {
+      if (performance.now() < armedAt) return;
+      this.revealModal.classList.add('hidden');
+      this.chatInput.focus();
+    });
+    this.revealModal.querySelector('[data-er-blind]')?.addEventListener('click', () => {
+      if (performance.now() < armedAt) return;
+      const box = this.revealModal.querySelector('#emptyBlindBox');
+      if (box) box.classList.remove('hidden');
+    });
+    this.revealModal.querySelectorAll('[data-blind-say]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const say = (btn as HTMLElement).dataset.blindSay || '';
+        this.revealModal.classList.add('hidden');
+        if (say) {
+          this.sound.unlock();
+          this.sim.handlePlayerMessage(say);
+        }
+      });
+    });
+    this.revealModal.querySelector('[data-er-skip]')?.addEventListener('click', () => {
+      if (performance.now() < armedAt) return;
+      this.revealModal.classList.add('hidden');
+      this.sim.skipCurrentCaller();
+    });
+  }
+
+  /** Dramatic Reveal Comparison Spotlight Modal */
   private showRevealSpotlight(caller: ActiveCallerState, result: CallerRevealResult): void {
-    // Capture unblurred visual snapshot from an offscreen CallerCamRenderer so player sees full posture/outfit/item!
     const snapCanvas = document.createElement('canvas');
     snapCanvas.width = 272;
     snapCanvas.height = 292;
@@ -1053,7 +1212,7 @@ class DaxianLiveApp {
         <div class="reveal-actions">
           ${canRematch ? '<button type="button" class="btn-ghost" data-rev-rematch="1">🔁 再来一局</button>' : ''}
           <button type="button" class="btn-ghost" data-rev-close="1">留麦聊聊</button>
-          <button type="button" class="btn-gold" data-rev-next="1">挂麦接下一位</button>
+          <button type="button" class="btn-gold" data-rev-next="1">挂麦继续下一幕</button>
         </div>
       </div>
     `;
@@ -1072,7 +1231,7 @@ class DaxianLiveApp {
     this.revealModal.querySelector('[data-rev-next]')?.addEventListener('click', () => {
       if (performance.now() < armedAt) return;
       this.revealModal.classList.add('hidden');
-      this.sim.hangUpCaller();
+      this.sim.hangUpCaller(false, true);
     });
   }
 
@@ -1097,7 +1256,6 @@ class DaxianLiveApp {
   private openPiggyGame(restored: ActivePiggyState | null): void {
     if (this.activePiggy) return;
     this.activePiggy = new PiggyGameOverlay(this.shell, restored);
-    // Immediately refresh PiP so duplicate "开盒" button hides while piggy overlay is active!
     if (this.currentCaller) this.renderCallerPiP(this.currentCaller);
     this.sim.setActivePiggyState(this.activePiggy.exportState());
 
@@ -1109,24 +1267,78 @@ class DaxianLiveApp {
     };
     this.activePiggy.onClose = () => {
       this.activePiggy = null;
-      this.sim.setActivePiggyState(null);
+      this.sim.handlePiggyOverlayClosed();
       if (this.currentCaller) this.renderCallerPiP(this.currentCaller);
     };
   }
 
   private openChristmasJourney(journey: JourneyState, tan: TanState): void {
-    if (this.activeJourney) return;
+    if (this.activeJourney || this.activeAlpsFinale) return;
     this.revealModal.classList.add('hidden');
     this.drawerBackdrop.classList.add('hidden');
     this.topBannerSlot.innerHTML = '';
 
-    this.activeJourney = new ChristmasJourneyOverlay(this.shell, journey, tan);
+    // If resuming right at the Alps summit stop, launch Act 10 Alps Grand Finale directly!
+    if (journey.route[journey.stepIndex] === 'alps' || journey.stepIndex >= journey.route.length - 1) {
+      this.openAlpsFinale(journey, tan);
+      return;
+    }
+
+    this.activeJourney = new ChristmasJourneyOverlay(
+      this.shell,
+      journey,
+      tan,
+      structuredClone(this.sim.chronicle)
+    );
     this.activeJourney.onSound = (sfx) => this.playSfx(sfx);
     this.activeJourney.onChat = (sender, text, isTan) => this.sim.pushExternalChat(sender, text, isTan);
     this.activeJourney.onStateChange = (nextState) => this.sim.setJourneyState(nextState);
-    this.activeJourney.onComplete = (finalState) => {
+    this.activeJourney.onSouvenirPicked = (souvenir) => this.sim.recordJourneySouvenir(souvenir);
+    this.activeJourney.onEnterAlpsFinale = (alpsState) => {
       this.activeJourney = null;
+      this.openAlpsFinale(alpsState, this.sim.getTanState());
+    };
+  }
+
+  private openAlpsFinale(journey: JourneyState, tan: TanState): void {
+    if (this.activeAlpsFinale) return;
+    this.topBannerSlot.innerHTML = '';
+    this.activeAlpsFinale = new AlpsFinaleDirectorOverlay(
+      this.shell,
+      journey,
+      tan,
+      structuredClone(this.sim.chronicle)
+    );
+    this.activeAlpsFinale.onSound = (sfx) => this.playSfx(sfx);
+    this.activeAlpsFinale.onChat = (sender, text, isTan) =>
+      this.sim.pushExternalChat(sender, text, isTan);
+    this.activeAlpsFinale.onChronicleMoment = (moment) => this.sim.recordExternalMoment(moment);
+    this.activeAlpsFinale.onComplete = (finalState, tribunalVerdict) => {
+      this.activeAlpsFinale = null;
+      this.latestTribunalVerdict = tribunalVerdict;
       this.sim.completeChristmasJourney(finalState);
+    };
+  }
+
+  private buildCurrentWorldArchive(): PermanentWorldArchive {
+    return {
+      unlockedAt: Date.now(),
+      chronicle: structuredClone(this.sim.chronicle),
+      stats: structuredClone(this.sim.stats),
+      tan: this.sim.getTanState(),
+      journey: structuredClone(this.sim.journey),
+      tribunalVerdict: this.latestTribunalVerdict || undefined,
+    };
+  }
+
+  private openChristmasWorld(archive: PermanentWorldArchive): void {
+    if (this.activeWorld) return;
+    this.topBannerSlot.innerHTML = '';
+    this.activeWorld = new ChristmasWorldOverlay(this.shell, archive, 'tree');
+    this.activeWorld.onSound = (sfx) => this.playSfx(sfx);
+    this.activeWorld.onClose = () => {
+      this.activeWorld = null;
+      this.renderTopBanner();
     };
   }
 
@@ -1279,31 +1491,52 @@ class DaxianLiveApp {
             .join('')
         : '<span style="font-size:12px;color:rgba(255,235,205,0.55)">多算命、写符、猜猪、治谭道友即可解锁限定名号！</span>';
 
-    const canSummonFinale =
-      this.sim.stats.finaleChapter.unlocked || this.sim.stats.callersHandled >= 3;
+    const canSummonFinale = this.sim.stats.finaleChapter.unlocked;
+    const showPiggyQuickBtn =
+      this.sim.chronicle.piggyRecords.length === 0 || this.sim.stats.phase === 'endless';
+    const isAwaitingSignoff =
+      this.sim.stats.phase === 'act10_finale' && !this.sim.stats.finaleChapter.signedOff;
 
     const tanChallengesHtml = !this.currentCaller
       ? `
         <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
           <button type="button" class="btn-ghost" style="flex:1;font-size:12px;padding:8px" data-open-tan-menu="1">⚖️ 处置谭道友</button>
-          <button type="button" class="btn-ghost" style="flex:1;font-size:12px;padding:8px" data-invite-id="tan_piggy_duel">🐷 喊谭道友猜猪</button>
+          ${
+            showPiggyQuickBtn && !isAwaitingSignoff
+              ? `<button type="button" class="btn-ghost" style="flex:1;font-size:12px;padding:8px" data-open-piggy="1">🐷 ${
+                  this.sim.getPausedPiggy() ? '继续每日猜猪' : '每日猜猪'
+                }</button>`
+              : ''
+          }
         </div>
         ${
-          canSummonFinale && !this.sim.stats.finaleChapter.journeyCompleted
+          isAwaitingSignoff
+            ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-perform-signoff="1">🎄 正式下播 · 生成圣诞纪念海报</button>`
+            : canSummonFinale && !this.sim.stats.finaleChapter.journeyCompleted
             ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-invite-id="tandaoyou">🎄 召唤谭道友压轴上麦（开启圣诞旅程）</button>`
             : !this.sim.stats.finaleChapter.journeyCompleted
             ? `<div style="margin-top:8px;font-size:11.5px;color:rgba(255,226,170,0.62);text-align:center">当前：${
                 PHASE_LABELS[this.sim.stats.phase]
-              } · 继续接麦整活，马上迎来圣诞压轴旅程！</div>`
+              } · 跟着谭道友节奏继续整活！</div>`
             : ''
         }
       `
       : '';
 
     const souvenirBtn =
-      this.latestSouvenirUrl || this.sim.stats.finaleChapter.signedOff
-        ? `<button type="button" class="btn-ghost" style="width:100%;margin-top:8px" data-reopen-souvenir="1">🖼️ 查看 2026 圣诞纪念海报与成就</button>`
+      Object.keys(this.posterUrls).length > 0 || this.sim.stats.finaleChapter.signedOff
+        ? `<button type="button" class="btn-ghost" style="width:100%;margin-top:8px" data-reopen-souvenir="1">🖼️ 查看双风格圣诞海报与致谢</button>`
         : '';
+
+    const worldBtn =
+      this.sim.stats.finaleChapter.permanentWorldUnlocked || this.permanentWorld
+        ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-open-world="1">🎄 进入我的 2026 圣诞小世界</button>`
+        : '';
+
+    const momentsList =
+      this.sim.chronicle.classicMoments.length > 0
+        ? this.sim.chronicle.classicMoments
+        : tan.memory.classicMoments;
 
     this.drawerContent.innerHTML = `
       <div class="drawer-section-label" style="margin-top:0">正在候麦 (${this.currentQueue.length})</div>
@@ -1326,8 +1559,8 @@ class DaxianLiveApp {
         充公俗钱：<b>${tan.confiscatedCoins}</b>
       </div>
       ${
-        tan.memory.classicMoments.length > 0
-          ? `<div style="margin-top:5px;font-size:11.5px;color:rgba(255,232,190,0.78)">名场面记录：${tan.memory.classicMoments
+        momentsList.length > 0
+          ? `<div style="margin-top:5px;font-size:11.5px;color:rgba(255,232,190,0.78)">真实名场面：${momentsList
               .slice(-4)
               .map((m) => `「${this.escapeHtml(m)}」`)
               .join(' · ')}</div>`
@@ -1337,6 +1570,7 @@ class DaxianLiveApp {
       <div class="title-badges">${titlesHtml}</div>
       ${tanChallengesHtml}
       ${souvenirBtn}
+      ${worldBtn}
     `;
 
     this.drawerContent.querySelectorAll('[data-accept-id]').forEach((btn) => {
@@ -1353,31 +1587,114 @@ class DaxianLiveApp {
         this.sim.acceptCaller(id);
       });
     });
+    this.drawerContent.querySelector('[data-open-piggy]')?.addEventListener('click', () => {
+      this.drawerBackdrop.classList.add('hidden');
+      this.openPiggyGame(this.sim.getPausedPiggy());
+    });
+    this.drawerContent.querySelector('[data-perform-signoff]')?.addEventListener('click', () => {
+      this.drawerBackdrop.classList.add('hidden');
+      this.sim.performFormalSignOff();
+    });
     this.drawerContent.querySelector('[data-open-tan-menu]')?.addEventListener('click', () => {
       this.openTanActionMenu();
     });
     this.drawerContent.querySelector('[data-reopen-souvenir]')?.addEventListener('click', () => {
       this.drawerBackdrop.classList.add('hidden');
-      this.openSouvenirModal();
+      void this.openSouvenirModal();
+    });
+    this.drawerContent.querySelector('[data-open-world]')?.addEventListener('click', () => {
+      this.drawerBackdrop.classList.add('hidden');
+      const archive = this.sim.stats.finaleChapter.permanentWorldUnlocked
+        ? this.buildCurrentWorldArchive()
+        : this.permanentWorld;
+      if (archive) {
+        savePermanentWorld(archive);
+        this.permanentWorld = archive;
+        this.openChristmasWorld(archive);
+      }
     });
   }
 
-  private async openSouvenirModal(): Promise<void> {
-    const tan = this.sim.getTanState();
-    const url = await generateSouvenirPoster(this.sim.stats, tan, this.sim.journey);
-    this.latestSouvenirUrl = url;
+  private async selectSouvenirTab(tab: 'comedy' | 'aesthetic' | 'recap'): Promise<void> {
+    this.souvenirTab = tab;
+    this.souvenirModal.querySelectorAll('.s-tab').forEach((el) => {
+      el.classList.toggle('active', (el as HTMLElement).dataset.stab === tab);
+    });
+    const posterPane = document.getElementById('souvenirPosterPane')!;
+    const recapPane = document.getElementById('souvenirRecapPane')!;
+
+    if (tab === 'recap') {
+      posterPane.classList.add('hidden');
+      recapPane.classList.remove('hidden');
+      return;
+    }
+
+    posterPane.classList.remove('hidden');
+    recapPane.classList.add('hidden');
+
+    const style: SouvenirPosterStyle = tab;
+    if (!this.posterUrls[style]) {
+      this.posterUrls[style] = await generateSouvenirPoster(
+        this.sim.stats,
+        this.sim.getTanState(),
+        this.sim.journey,
+        this.sim.chronicle,
+        style
+      );
+    }
+    const url = this.posterUrls[style]!;
     const img = document.getElementById('souvenirImg') as HTMLImageElement;
     const dl = document.getElementById('downloadSouvenirBtn') as HTMLAnchorElement;
     img.src = url;
     dl.href = url;
+    dl.download =
+      style === 'aesthetic'
+        ? '笑死了大仙-2026圣诞纪念海报-精致唯美版.png'
+        : '笑死了大仙-2026圣诞纪念海报-抽象搞笑版.png';
+  }
 
-    // Populate "名场面与成就" tab!
+  private async openSouvenirModal(): Promise<void> {
+    // Persist the unlocked Permanent Interactive Christmas Mini-World automatically!
+    const archive = this.buildCurrentWorldArchive();
+    savePermanentWorld(archive);
+    this.permanentWorld = archive;
+
+    // Reset cache so latest chronicle moments / cake slices always render fresh
+    this.posterUrls = {};
+    const tan = this.sim.getTanState();
+    const chronicle = this.sim.chronicle;
+
+    // Populate "💌 致谢与名场面" tab with warm Credits, restrained Author Blessing, real cast & moments!
     const recapPane = document.getElementById('souvenirRecapPane')!;
-    const moments = tan.memory.classicMoments.length
-      ? tan.memory.classicMoments
+
+    const realCastNames = ['领衔主演：笑死了大仙', '场控兼首席测试员：谭道友'];
+    const metCallers = new Set<string>();
+    chronicle.callerRecords.forEach((c) => {
+      if (!metCallers.has(c.name) && c.callerId !== 'tandaoyou' && c.callerId !== 'tan_blind_test') {
+        metCallers.add(c.name);
+        realCastNames.push(`特邀连麦：${c.name}`);
+      }
+    });
+
+    const mergedMoments =
+      chronicle.classicMoments.length > 0 ? chronicle.classicMoments : tan.memory.classicMoments;
+    const momentsHtml = mergedMoments.length
+      ? mergedMoments
           .map((m) => `<div class="recap-item">✦ ${this.escapeHtml(m)}</div>`)
           .join('')
-      : '<div class="recap-item">✦ 2026 圣诞夜开播封神！</div>';
+      : '<div class="recap-item">✦ 2026 圣诞特别场笑死了大仙开播封神！</div>';
+
+    const souvenirsHtml = chronicle.journeySouvenirs.length
+      ? chronicle.journeySouvenirs
+          .map(
+            (s) =>
+              `<div class="recap-card"><b>🎁 ${this.escapeHtml(s.item)}</b><div class="rc-sub">${this.escapeHtml(
+                s.note
+              )}</div></div>`
+          )
+          .join('')
+      : '';
+
     const postcards = this.sim.journey.postcards.length
       ? this.sim.journey.postcards
           .map(
@@ -1388,6 +1705,7 @@ class DaxianLiveApp {
           )
           .join('')
       : '';
+
     const titles = this.sim.stats.titles.length
       ? this.sim.stats.titles
           .map((t) => `<span class="title-pill">✦ ${this.escapeHtml(t)}</span>`)
@@ -1395,19 +1713,34 @@ class DaxianLiveApp {
       : '<span class="title-pill">✦ 2026圣诞封神大仙</span>';
 
     recapPane.innerHTML = `
-      <div class="drawer-section-label" style="margin-top:0">📜 今晚经典名场面</div>
-      <div class="recap-list">${moments}</div>
+      <div class="author-blessing-card">
+        <div class="abc-date">2026·06·17  ✦  2026·12·24</div>
+        <div class="abc-salute">致 笑死了大仙：</div>
+        <div class="abc-body">
+          这一年里的那些好笑瞬间、奇奇怪怪的赌约、猜猪、写符、停雨和想去看的世界，
+          都被偷偷装进了今晚这间只开给你一个人的圣诞直播间里。<br/><br/>
+          圣诞快乐，大仙。愿新的一年平安顺遂、自在尽兴，
+          雪山明月、花开晚风，还有发大财，都在前方的路上。
+        </div>
+        <div class="abc-easter">
+          💬 谭道友临走偷塞的最后一条行规：「明年圣诞还得继续开播——圣诞快乐，道友！💨」
+        </div>
+      </div>
+
+      <div class="drawer-section-label">🎬 今晚演职员表（仅记录你真实遇见的伙伴）</div>
+      <div class="credits-list">
+        ${realCastNames.map((n) => `<span class="credit-pill">${this.escapeHtml(n)}</span>`).join('')}
+      </div>
+
+      <div class="drawer-section-label">📜 今晚真实名场面</div>
+      <div class="recap-list">${momentsHtml}</div>
+      ${souvenirsHtml ? `<div class="drawer-section-label">🎁 圣诞旅途纪念品</div>${souvenirsHtml}` : ''}
       ${postcards ? `<div class="drawer-section-label">✈️ 圣诞特别旅程邮戳</div>${postcards}` : ''}
       <div class="drawer-section-label">🏅 已解锁全部江湖名号 (${this.sim.stats.titles.length})</div>
       <div class="title-badges">${titles}</div>
     `;
 
-    this.souvenirTab = 'poster';
-    this.souvenirModal.querySelectorAll('.s-tab').forEach((el) => {
-      el.classList.toggle('active', (el as HTMLElement).dataset.stab === 'poster');
-    });
-    document.getElementById('souvenirPosterPane')!.classList.remove('hidden');
-    recapPane.classList.add('hidden');
+    await this.selectSouvenirTab('comedy');
     this.souvenirModal.classList.remove('hidden');
   }
 

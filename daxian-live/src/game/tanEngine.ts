@@ -24,6 +24,8 @@ export interface TanEngineHostHooks {
   getLatestTalismanUrl: () => string | null;
   onOpenTalismanToSealTan: () => void;
   onApplySealToActiveTanPiP: (url: string) => void;
+  onTanActionRecorded?: (action: TanPunishmentType, summary: string) => void;
+  onDumplingFine?: () => void;
 }
 
 export function createInitialTanState(): TanState {
@@ -239,9 +241,9 @@ export class TanDaoyouEngine {
     } else if (kind === 'fee_heckle') {
       const signText =
         this.state.memory.lastSignMode === 1
-          ? '刚喊完莫拿俗钱'
+          ? '刚喊完莫着俗钱'
           : this.state.memory.lastSignMode === 2
-          ? '自己翻出“仙家也要吃饭”'
+          ? '自己翻出“大仙也要吃饭”'
           : '牌子上明写着“不准不要钱”';
       this.say(`咳咳，${this.callDaxian()}，你${signText}，那我发个洗过澡的“不俗之钱”你收不收？`, true);
       this.hooks.schedule(900, () => {
@@ -365,6 +367,7 @@ export class TanDaoyouEngine {
       this.hooks.pushViewer(14, '哈哈哈哈榜一大哥喜提禁言！大仙威武！！👏');
       this.hooks.bumpHeat(16, 920, 260);
       this.recordMoment(`当众把谭道友禁言（累计${s.muteCount}次）`);
+      this.hooks.onTanActionRecorded?.('mute', `禁言谭道友 30 秒（累计第 ${s.muteCount} 次）`);
       this.emitState();
       return;
     }
@@ -421,6 +424,7 @@ export class TanDaoyouEngine {
       });
       this.hooks.bumpHeat(18, 1050, 300);
       this.recordMoment('大仙当场撤销谭道友房管身份');
+      this.hooks.onTanActionRecorded?.('demote', '当场撤销谭道友房管身份');
       this.emitState();
       return;
     }
@@ -466,6 +470,7 @@ export class TanDaoyouEngine {
       });
       this.hooks.bumpHeat(17, 980, 280);
       this.recordMoment('大仙把谭道友一脚踢下连麦席');
+      this.hooks.onTanActionRecorded?.('kick_mic', '把谭道友一脚踢下连麦席');
       this.emitState();
       return;
     }
@@ -476,15 +481,16 @@ export class TanDaoyouEngine {
       s.activeViolation = null;
       this.hooks.sound('coin');
       this.hooks.addTitle('俗钱没收官');
-      this.hooks.reactDaxian('greedy', `这波违规没收虚拟俗钱 ${amt} 元宝充公！仙家也要吃饭！`, 3.4);
+      this.hooks.reactDaxian('greedy', `这波违规没收虚拟俗钱 ${amt} 元宝充公！大仙也要吃饭！`, 3.4);
       this.hooks.sendGift('谭道友', 'ingot', `被没收的俗钱×${amt}`, '大仙手真快，我还没来得及捂住口袋！', 520);
       this.hooks.schedule(1000, () => {
         if (!this.isMuted()) {
-          this.say(`不是说好不要俗钱的吗${this.callDaxian()}！！怎么一没收手速比谁都快😂`);
+          this.say(`不是说好莫着俗钱的吗${this.callDaxian()}！！怎么一没收手速比谁都快😂`);
         }
-        this.hooks.pushViewer(2, '嘴上俗钱退散，没收起来毫不手软哈哈哈哈');
+        this.hooks.pushViewer(2, '嘴上莫着俗钱，没收起来毫不手软哈哈哈哈');
       });
       this.hooks.bumpHeat(14, 720, 200);
+      this.hooks.onTanActionRecorded?.('confiscate', `没收谭道友虚拟俗钱 ${amt} 元宝`);
       this.emitState();
       return;
     }
@@ -538,9 +544,13 @@ export class TanDaoyouEngine {
       this.hooks.schedule(1800, () => {
         this.hooks.sendGift('谭道友', f.giftType, f.giftName, f.deliverNote, action === 'fine_rocket' ? 1200 : 620);
         this.hooks.pushViewer(14, `哈哈哈哈大仙一张罚单，榜一乖乖把【${f.label}】交上来了！`);
+        if (action === 'fine_dumpling') {
+          this.hooks.onDumplingFine?.();
+        }
       });
       this.hooks.bumpHeat(15, 780, 220);
       this.recordMoment(`罚谭道友上交${f.label}`);
+      this.hooks.onTanActionRecorded?.(action, `罚谭道友上交${f.label}`);
       this.emitState();
       return;
     }
@@ -577,6 +587,7 @@ export class TanDaoyouEngine {
       });
       this.hooks.bumpHeat(14, 700, 210);
       this.recordMoment('逼谭道友当众宣读狡辩版检讨书');
+      this.hooks.onTanActionRecorded?.('apology', '罚谭道友当众宣读检讨书');
       this.emitState();
       return;
     }
@@ -599,14 +610,14 @@ export class TanDaoyouEngine {
       this.hooks.schedule(1100, () => {
         this.hooks.pushViewer(3, `收到大仙！新行规「${rule}」我们立刻遵守！`);
       });
-      this.hooks.schedule(3600, () => {
-        // Tan immediately tests the new rule boundary if not muted!
+      this.hooks.schedule(2400, () => {
         if (!this.isMuted()) {
-          this.triggerMischief('rule_loophole');
+          this.say(`等等大仙，那我把「${rule}」倒着念算不算擦边？😂（算了算了圣诞夜不顶风作案，我先老实记小本本！）`);
         }
       });
       this.hooks.bumpHeat(16, 860, 240);
       this.recordMoment(`新立行规「${rule}」`);
+      this.hooks.onTanActionRecorded?.('new_rule', `新立行规「${rule}」`);
       this.emitState();
       return;
     }
@@ -623,6 +634,7 @@ export class TanDaoyouEngine {
         this.hooks.sendGift('谭道友', 'ingot', '良心发现元宝', '谢谢大仙高抬贵手，这把绝不拆台！', 450);
       });
       this.hooks.bumpHeat(9, 480, 140);
+      this.hooks.onTanActionRecorded?.('forgive', '圣诞夜大度饶了谭道友一回');
       this.emitState();
     }
   }
@@ -651,6 +663,7 @@ export class TanDaoyouEngine {
     });
     this.hooks.bumpHeat(18, 1020, 310);
     this.recordMoment('用亲笔灵符把谭道友贴脸封印');
+    this.hooks.onTanActionRecorded?.('talisman_seal', '用亲笔灵符把谭道友贴脸封印');
     this.emitState();
   }
 
