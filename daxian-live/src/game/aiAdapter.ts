@@ -1,55 +1,157 @@
-import { ActiveCallerState } from '../types';
+import {
+  ActiveCallerState,
+  BickerCulpritCanon,
+  CallerMood,
+  FishColorCanon,
+  FishFacingCanon,
+  FishPostureCanon,
+  SkepticItemCanon,
+  TanActivityCanon,
+  TanFacingCanon,
+} from '../types';
+import { UtteranceIntent } from './nlp';
 
 /**
- * Optional Pluggable Virtual Caller AI Adapter Architecture.
+ * Cloudflare Pages Functions (/api/chat) Client Adapter with Strict Local Fallback.
  *
  * SAFETY & PRODUCT BOUNDARIES:
- * 1. NEVER stores or requires API keys on the client; defaults cleanly to 100% offline local play.
- * 2. ONLY permitted for purely fictional virtual callers (NEVER simulates Tan Daoyou / real people).
- * 3. NEVER mutates or overrides pre-locked game secrets/outcomes.
- * 4. Enforces strict timeout & offline fallback on network errors.
+ * 1. NEVER stores API keys on the client; calls same-origin /api/chat proxy.
+ * 2. NEVER uses AI to simulate Tan Daoyou or any real person, nor fabricates shared memories.
+ * 3. NEVER mutates pre-locked game secrets/outcomes.
+ * 4. Enforces 3.5s hard timeout and instantaneously caches unconfigured/offline state so
+ *    local development & offline play experience ZERO latency penalty.
  */
+
 export interface VirtualCallerAIRequest {
+  mode?: 'parse_only' | 'parse_and_reply';
   callerId: ActiveCallerState['id'];
   callerName: string;
   playerMessage: string;
   turnCount: number;
-  lockedSummaryHint: string; // Non-spoiling mood/context only
+  lockedSummaryHint: string;
+  workingGuessSummary?: string;
   discoveredClues?: string[];
+  probesLeft?: number;
+  resolved?: boolean;
+}
+
+export interface LLMStructuredAssist {
+  intent?: UtteranceIntent;
+  guesses?: {
+    posture?: FishPostureCanon | null;
+    facing?: FishFacingCanon | TanFacingCanon | null;
+    color?: FishColorCanon | null;
+    activity?: TanActivityCanon | null;
+    item?: SkepticItemCanon | null;
+    freeItemText?: string | null;
+    culprit?: BickerCulpritCanon | null;
+  };
+  reply?: string | null;
+  mood?: CallerMood;
 }
 
 export interface VirtualCallerAIAdapter {
   isEnabled(): boolean;
   generateReply(req: VirtualCallerAIRequest): Promise<string | null>;
+  assistTurn?(req: VirtualCallerAIRequest): Promise<LLMStructuredAssist | null>;
 }
 
-const DISALLOWED_FOR_AI: Set<ActiveCallerState['id']> = new Set([
+const DISALLOWED_FOR_AI_REPLY: Set<ActiveCallerState['id']> = new Set([
   'tandaoyou',
   'tan_blind_test',
   'tan_piggy_duel',
 ]);
 
-class OfflineDefaultAIAdapter implements VirtualCallerAIAdapter {
+class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
+  private disabledForSession = false;
+
   public isEnabled(): boolean {
-    return false;
+    return !this.disabledForSession;
   }
-  public async generateReply(): Promise<string | null> {
-    return null;
+
+  public async assistTurn(req: VirtualCallerAIRequest): Promise<LLMStructuredAssist | null> {
+    if (this.disabledForSession) return null;
+
+    const isTanCaller = DISALLOWED_FOR_AI_REPLY.has(req.callerId);
+    const mode = isTanCaller ? 'parse_only' : req.mode || 'parse_and_reply';
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3500);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode,
+          callerId: req.callerId,
+          callerName: req.callerName,
+          scenarioHint: req.lockedSummaryHint,
+          playerMessage: req.playerMessage,
+          workingGuessSummary: req.workingGuessSummary || '',
+          discoveredClues: req.discoveredClues || [],
+          probesLeft: req.probesLeft,
+          resolved: req.resolved,
+        }),
+        signal: controller.signal,
+      });
+
+      if (res.status === 404 || res.status === 405) {
+        // Local Vite dev server without Pages Functions — disable silently for this session
+        this.disabledForSession = true;
+        return null;
+      }
+      if (!res.ok) return null;
+
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        reason?: string;
+        data?: LLMStructuredAssist;
+      };
+      if (!payload.ok) {
+        if (payload.reason === 'unconfigured') {
+          this.disabledForSession = true;
+        }
+        return null;
+      }
+      const data = payload.data || null;
+      if (data && isTanCaller) {
+        data.reply = null; // Double-enforce zero AI dialogue for Tan Daoyou
+      }
+      return data;
+    } catch {
+      return null;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  public async generateReply(req: VirtualCallerAIRequest): Promise<string | null> {
+    if (DISALLOWED_FOR_AI_REPLY.has(req.callerId)) return null;
+    const assisted = await this.assistTurn({ ...req, mode: 'parse_and_reply' });
+    return assisted?.reply?.trim() ? assisted.reply.trim().slice(0, 96) : null;
   }
 }
 
-let activeAdapter: VirtualCallerAIAdapter = new OfflineDefaultAIAdapter();
+let activeAdapter: VirtualCallerAIAdapter = new CloudflareProxyAIAdapter();
 
 export function registerOptionalCallerAI(adapter: VirtualCallerAIAdapter): void {
   activeAdapter = adapter;
 }
 
+export async function tryOptionalStructuredAssist(
+  req: VirtualCallerAIRequest
+): Promise<LLMStructuredAssist | null> {
+  if (!activeAdapter.isEnabled() || !activeAdapter.assistTurn) return null;
+  return activeAdapter.assistTurn(req);
+}
+
 export async function tryOptionalVirtualCallerReply(
   req: VirtualCallerAIRequest,
-  timeoutMs = 2200
+  timeoutMs = 3500
 ): Promise<string | null> {
-  // Hard boundary: never use generative AI for Tan Daoyou (scripted producer persona)
-  if (DISALLOWED_FOR_AI.has(req.callerId)) return null;
+  // Hard boundary: NEVER use generative AI for Tan Daoyou or real people!
+  if (DISALLOWED_FOR_AI_REPLY.has(req.callerId)) return null;
   if (!activeAdapter.isEnabled()) return null;
 
   try {
@@ -57,7 +159,7 @@ export async function tryOptionalVirtualCallerReply(
       window.setTimeout(() => resolve(null), timeoutMs);
     });
     const reply = await Promise.race([activeAdapter.generateReply(req), timer]);
-    return typeof reply === 'string' && reply.trim().length > 0 ? reply.trim().slice(0, 140) : null;
+    return typeof reply === 'string' && reply.trim().length > 0 ? reply.trim().slice(0, 96) : null;
   } catch {
     return null;
   }

@@ -59,7 +59,7 @@ export class PiggyGameOverlay {
 
     container.appendChild(this.root);
 
-    if (restored && restored.active && restored.slots.length > 0) {
+    if (restored && restored.slots.length > 0) {
       this.round = restored.round;
       this.slots = structuredClone(restored.slots);
       this.misses = restored.misses;
@@ -168,8 +168,8 @@ export class PiggyGameOverlay {
 
     const subtitle =
       this.round === 1
-        ? '六盒内容已开局锁死！揪出【小红猪】（连错5次解锁反向明灯史诗彩蛋）'
-        : '加赛彩蛋局！四盒已锁死，揪出【柠檬猪】一雪前耻！';
+        ? '六只盲盒位置已开局锁死！凭直觉揪出【小红猪】吧！'
+        : '加赛局！四只盲盒已锁死，凭直觉揪出【柠檬猪】！';
 
     this.root.innerHTML = `
       <div class="piggy-panel" role="dialog" aria-label="每日猜猪盲盒">
@@ -190,7 +190,7 @@ export class PiggyGameOverlay {
               ? '<button type="button" class="btn-gold small" data-action="next">🍋 再战：找柠檬猪！</button>'
               : this.finishedRound
               ? '<button type="button" class="btn-gold small" data-action="done">收摊回直播间</button>'
-              : '<span class="piggy-lock-tag">🔒 盒位已锁 · 绝不改盒</span>'
+              : '<span class="piggy-lock-tag">🔒 盒位已锁 · 收起可续玩</span>'
           }
         </div>
       </div>
@@ -208,7 +208,7 @@ export class PiggyGameOverlay {
     this.root.querySelector('[data-action="close"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       if (performance.now() < this.armedAt) return;
-      this.closeCleanly();
+      this.closeCleanly(false);
     });
     this.root.querySelector('[data-action="next"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -217,7 +217,7 @@ export class PiggyGameOverlay {
     });
     this.root.querySelector('[data-action="done"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.closeCleanly();
+      this.closeCleanly(true);
     });
   }
 
@@ -284,9 +284,18 @@ export class PiggyGameOverlay {
     }
   }
 
-  private closeCleanly(): void {
+  private closeCleanly(completedAll: boolean): void {
+    const snapshot = this.exportState();
+    const shouldPreserve =
+      !completedAll &&
+      snapshot !== null &&
+      !(snapshot.round === 2 && snapshot.finishedRound);
     this.destroy();
-    this.onStateChange?.(null);
+    if (shouldPreserve && snapshot) {
+      this.onStateChange?.({ ...snapshot, active: false });
+    } else {
+      this.onStateChange?.(null);
+    }
     this.onClose?.();
   }
 

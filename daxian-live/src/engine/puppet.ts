@@ -1,7 +1,14 @@
 import { DaxianMood, GiftType, PropId, SignMode, WindowScene } from '../types';
 
 export interface PuppetInteractionHit {
-  type: 'daxian_ear' | 'daxian_glasses' | 'daxian_hat' | 'daxian_face' | 'prop';
+  type:
+    | 'daxian_ear'
+    | 'daxian_glasses'
+    | 'daxian_hat'
+    | 'daxian_face'
+    | 'prop'
+    | 'cake'
+    | 'christmas_tree';
   propId?: PropId;
   x: number;
   y: number;
@@ -29,6 +36,7 @@ interface GiftEffect {
   t: number;
   duration: number;
   sender: string;
+  treeHitFired?: boolean;
 }
 
 interface RainDrop {
@@ -51,8 +59,8 @@ export const STAGE_H = 1376;
 
 const SIGN_LABELS: Record<SignMode, [string, string]> = {
   0: ['心诚则灵', '不准不要钱'],
-  1: ['拿走拿走', '莫拿俗钱'],
-  2: ['开玩笑的', '仙家要吃饭'],
+  1: ['拿走拿走', '莫着俗钱'],
+  2: ['开玩笑的', '大仙要吃饭'],
 };
 
 // Desk prop hitboxes strictly inside mobile-safe horizontal band (x=126..642) & above live chat!
@@ -86,7 +94,16 @@ export class LiveStudioRenderer {
   private prevWindowScene: WindowScene = 'rain';
   private signMode: SignMode = 0;
   private finaleCakeActive = false;
+  private cakeCut = false;
+  private cakeSliceAnim = 0;
   private callerPiPActive = false;
+
+  // Canvas-native prop chain reactions (Rocket hits Christmas tree, Piggy steals dumpling!)
+  private treeTilted = false;
+  private treeTiltAngle = 0;
+  private treeTiltVel = 0;
+  private treeHover = false;
+  private dumplingHeistTimer = 0; // 0..1 animation progress
 
   // Living Daxian Puppet state
   private mood: DaxianMood = 'idle';
@@ -123,7 +140,16 @@ export class LiveStudioRenderer {
   // Prop interactive states
   private propHover: PropId | null = null;
   private highlightedProp: PropId | null = null;
-  private pendingTap: { propId?: PropId; bodyHit?: 'daxian_ear' | 'daxian_glasses' | 'daxian_hat' | 'daxian_face'; startX: number; startY: number; stageX: number; stageY: number } | null = null;
+  private pendingTap: {
+    propId?: PropId;
+    isCake?: boolean;
+    isTree?: boolean;
+    bodyHit?: 'daxian_ear' | 'daxian_glasses' | 'daxian_hat' | 'daxian_face';
+    startX: number;
+    startY: number;
+    stageX: number;
+    stageY: number;
+  } | null = null;
   private shakerShake = 0;
   private crystalCharge = 0;
   private crystalRubbing = false;
@@ -144,6 +170,7 @@ export class LiveStudioRenderer {
   // Callbacks
   public onInteraction?: (hit: PuppetInteractionHit) => void;
   public onCrystalCharged?: () => void;
+  public onRocketHitTree?: () => void;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -271,10 +298,11 @@ export class LiveStudioRenderer {
       this.lookTargetY = Math.max(-1, Math.min(1, (pt.y - 490) / 320));
       this.autoLookTimer = 2.6;
 
-      // Hover detection for desk props
+      // Hover detection for desk props & tilted Christmas tree
       this.propHover = this.hitTestProp(pt.x, pt.y);
+      this.treeHover = this.treeTilted && this.hitTestTree(pt.x, pt.y);
       this.canvas.style.cursor =
-        this.propHover || this.hitTestDaxian(pt.x, pt.y) ? 'pointer' : 'default';
+        this.propHover || this.treeHover || this.hitTestDaxian(pt.x, pt.y) ? 'pointer' : 'default';
 
       // Rubbing crystal ball charges psychic energy!
       if (this.crystalRubbing && this.isLive) {
@@ -304,6 +332,16 @@ export class LiveStudioRenderer {
       if (propId) {
         // Prevent mobile browsers from synthesizing a delayed click that penetrates newly opened overlays!
         e.preventDefault();
+        if (propId === 'piggy' && this.finaleCakeActive) {
+          this.pendingTap = {
+            isCake: true,
+            startX: e.clientX,
+            startY: e.clientY,
+            stageX: pt.x,
+            stageY: pt.y,
+          };
+          return;
+        }
         if (propId === 'crystal') {
           this.crystalRubbing = true;
           this.crystalCharge = Math.min(1, this.crystalCharge + 0.36);
@@ -322,6 +360,18 @@ export class LiveStudioRenderer {
         // Defer modal-opening/discrete prop activation to pointerup so touch cannot click-through
         this.pendingTap = {
           propId,
+          startX: e.clientX,
+          startY: e.clientY,
+          stageX: pt.x,
+          stageY: pt.y,
+        };
+        return;
+      }
+
+      if (this.treeTilted && this.hitTestTree(pt.x, pt.y)) {
+        e.preventDefault();
+        this.pendingTap = {
+          isTree: true,
           startX: e.clientX,
           startY: e.clientY,
           stageX: pt.x,
@@ -351,7 +401,21 @@ export class LiveStudioRenderer {
       const moveDist = Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY);
       if (moveDist > 26) return;
 
-      if (tap.propId) {
+      if (tap.isCake) {
+        this.triggerCakeSlice();
+        this.onInteraction?.({
+          type: 'cake',
+          x: tap.stageX,
+          y: tap.stageY,
+        });
+      } else if (tap.isTree) {
+        this.straightenTree();
+        this.onInteraction?.({
+          type: 'christmas_tree',
+          x: tap.stageX,
+          y: tap.stageY,
+        });
+      } else if (tap.propId) {
         this.onInteraction?.({
           type: 'prop',
           propId: tap.propId,
@@ -387,6 +451,10 @@ export class LiveStudioRenderer {
       }
     }
     return null;
+  }
+
+  private hitTestTree(x: number, y: number): boolean {
+    return x >= 585 && x <= 758 && y >= 435 && y <= 810;
   }
 
   private hitTestDaxian(
@@ -492,10 +560,68 @@ export class LiveStudioRenderer {
 
   public setFinaleCake(active: boolean): void {
     this.finaleCakeActive = active;
+    if (!active) this.cakeCut = false;
     if (active) {
       this.piggyBounce = 1.0;
       this.spawnSparkles(PROP_LAYOUT.piggy.x, PROP_LAYOUT.piggy.y, '#ffe082', 18);
     }
+  }
+
+  public setCakeCut(cut: boolean): void {
+    this.cakeCut = cut;
+  }
+
+  public triggerCakeSlice(): void {
+    this.cakeCut = true;
+    this.cakeSliceAnim = 1.0;
+    this.piggyBounce = 0.85;
+    this.triggerMood('celebrate', 3.4);
+    this.spawnSparkles(PROP_LAYOUT.piggy.x, PROP_LAYOUT.piggy.y - 24, '#ffe082', 22);
+    this.spawnConfetti(28);
+    this.spawnLikeHeart(8);
+  }
+
+  public setTreeTilted(tilted: boolean): void {
+    this.treeTilted = tilted;
+    this.treeTiltAngle = tilted ? 0.25 : 0;
+    this.treeTiltVel = 0;
+  }
+
+  public triggerRocketHitTree(): void {
+    this.treeTilted = true;
+    this.treeTiltAngle = 0.34;
+    this.treeTiltVel = 2.4;
+    this.screenShake = Math.max(this.screenShake, 0.55);
+    this.spawnSparkles(678, 565, '#ffd166', 24);
+    for (let i = 0; i < 18; i++) {
+      this.particles.push({
+        x: 640 + Math.random() * 90,
+        y: 480 + Math.random() * 190,
+        vx: -80 - Math.random() * 120,
+        vy: -50 + Math.random() * 120,
+        size: 5 + Math.random() * 6,
+        alpha: 1,
+        life: 0,
+        maxLife: 1.6 + Math.random() * 0.8,
+        color: i % 3 === 0 ? '#e63946' : i % 3 === 1 ? '#ffd166' : '#2d6a4f',
+        kind: 'confetti',
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 12,
+      });
+    }
+  }
+
+  public straightenTree(): void {
+    this.treeTilted = false;
+    this.treeTiltVel = -4.2;
+    this.triggerMood('smug', 2.4);
+    this.spawnSparkles(678, 560, '#a8ff78', 18);
+  }
+
+  public triggerPiggyStealDumpling(): void {
+    this.dumplingHeistTimer = 1.0;
+    this.piggyBounce = 1.0;
+    this.spawnSparkles(PROP_LAYOUT.piggy.x - 42, PROP_LAYOUT.piggy.y - 16, '#fff3b0', 14);
   }
 
   public setCallerPiPActive(active: boolean): void {
@@ -773,10 +899,18 @@ export class LiveStudioRenderer {
     this.shakerShake = Math.max(0, this.shakerShake - dt * 1.15);
     this.signFlipAnim = Math.max(0, this.signFlipAnim - dt * 2.4);
     this.piggyBounce = Math.max(0, this.piggyBounce - dt * 1.8);
+    this.cakeSliceAnim = Math.max(0, this.cakeSliceAnim - dt * 0.75);
+    this.dumplingHeistTimer = Math.max(0, this.dumplingHeistTimer - dt * 0.36);
     this.screenShake = Math.max(0, this.screenShake - dt * 1.5);
     if (!this.crystalRubbing) {
       this.crystalCharge = Math.max(0, this.crystalCharge - dt * 0.25);
     }
+
+    // Spring tilt physics for studio Christmas tree (tilted to ~0.24 rad when hit by rocket!)
+    const targetTreeTilt = this.treeTilted ? 0.24 : 0;
+    const treeAcc = -58 * (this.treeTiltAngle - targetTreeTilt) - 6.8 * this.treeTiltVel;
+    this.treeTiltVel += treeAcc * dt;
+    this.treeTiltAngle += this.treeTiltVel * dt;
 
     // Flying comic laugh tears when laughing!
     if (this.mood === 'laugh' && Math.random() < dt * 10) {
@@ -857,24 +991,31 @@ export class LiveStudioRenderer {
     for (let i = this.giftEffects.length - 1; i >= 0; i--) {
       const g = this.giftEffects[i];
       g.t += dt;
-      if (g.type === 'rocket' && g.t < g.duration * 0.75 && Math.random() < dt * 42) {
+      if (g.type === 'rocket') {
         const p = Math.min(1, g.t / (g.duration * 0.65));
-        const rx = -60 + p * (STAGE_W + 180);
-        const ry = STAGE_H * 0.78 - p * STAGE_H * 0.72;
-        this.particles.push({
-          x: rx - 24,
-          y: ry + 20,
-          vx: -60 + (Math.random() - 0.5) * 80,
-          vy: 40 + (Math.random() - 0.5) * 80,
-          size: 10 + Math.random() * 14,
-          alpha: 0.9,
-          life: 0,
-          maxLife: 0.55,
-          color: Math.random() < 0.5 ? '#ff9f1c' : '#ffe66d',
-          kind: 'sparkle',
-          rot: 0,
-          vrot: 4,
-        });
+        if (!g.treeHitFired && p >= 0.72) {
+          g.treeHitFired = true;
+          this.triggerRocketHitTree();
+          this.onRocketHitTree?.();
+        }
+        if (g.t < g.duration * 0.75 && Math.random() < dt * 42) {
+          const rx = -60 + p * (STAGE_W + 180);
+          const ry = STAGE_H * 0.78 - p * STAGE_H * 0.72;
+          this.particles.push({
+            x: rx - 24,
+            y: ry + 20,
+            vx: -60 + (Math.random() - 0.5) * 80,
+            vy: 40 + (Math.random() - 0.5) * 80,
+            size: 10 + Math.random() * 14,
+            alpha: 0.9,
+            life: 0,
+            maxLife: 0.55,
+            color: Math.random() < 0.5 ? '#ff9f1c' : '#ffe66d',
+            kind: 'sparkle',
+            rot: 0,
+            vrot: 4,
+          });
+        }
       }
       if (g.t >= g.duration) {
         this.giftEffects.splice(i, 1);
@@ -1242,6 +1383,80 @@ export class LiveStudioRenderer {
       const [lx, ly] = treeLights[i];
       const tw = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(this.elapsed * (2.6 + (i % 5) * 0.5) + i * 1.3));
       drawGlow(lx, ly, 16, i % 3 === 0 ? `rgba(255, 224, 130, ${tw * 0.45})` : `rgba(255, 168, 92, ${tw * 0.35})`);
+    }
+
+    // Chain Reaction #1: Rocket hits & tilts the Christmas tree on the right!
+    if (Math.abs(this.treeTiltAngle) > 0.015 || this.treeTilted) {
+      ctx.save();
+      const pivotX = 682;
+      const pivotY = 805;
+      ctx.translate(pivotX, pivotY);
+      ctx.rotate(-this.treeTiltAngle);
+
+      // Layered crooked pine silhouette & star topper leaning toward Daxian
+      const layers = [
+        { y: -320, w: 62, h: 95 },
+        { y: -245, w: 88, h: 105 },
+        { y: -158, w: 112, h: 118 },
+      ];
+      for (const l of layers) {
+        ctx.fillStyle = 'rgba(20, 66, 44, 0.92)';
+        ctx.strokeStyle = 'rgba(255, 224, 140, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, l.y);
+        ctx.lineTo(l.w, l.y + l.h);
+        ctx.lineTo(-l.w, l.y + l.h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Crooked glowing star topper!
+      ctx.fillStyle = '#ffe066';
+      ctx.shadowColor = '#ffd166';
+      ctx.shadowBlur = 16;
+      ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★', 0, -335);
+      ctx.shadowBlur = 0;
+
+      // Dangling baubles
+      const ornaments: Array<[number, number, string]> = [
+        [-22, -255, '#e63946'],
+        [24, -225, '#ffd166'],
+        [-42, -165, '#ff9f1c'],
+        [36, -145, '#e63946'],
+        [-12, -105, '#ffe066'],
+      ];
+      for (const [ox, oy, col] of ornaments) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (this.treeTilted && this.isLive) {
+        ctx.save();
+        const bx = 602;
+        const by = 605 + Math.sin(this.elapsed * 3) * 4;
+        ctx.font = '800 16px "Noto Sans SC", sans-serif';
+        const label = '🎄 撞歪了·点扶正';
+        const bw = ctx.measureText(label).width + 18;
+        ctx.fillStyle = this.treeHover ? 'rgba(245, 196, 81, 0.96)' : 'rgba(145, 24, 30, 0.9)';
+        ctx.strokeStyle = '#ffe082';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(bx - bw / 2, by - 16, bw, 32, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = this.treeHover ? '#241008' : '#fff5d6';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx, by + 1);
+        ctx.restore();
+      }
     }
     ctx.restore();
   }
@@ -1659,23 +1874,23 @@ export class LiveStudioRenderer {
   }
 
   private renderAltarProps(ctx: CanvasRenderingContext2D): void {
-    // Organic zero-clutter story cue: subtle golden breathing aura behind the relevant prop
+    // Organic zero-clutter story cue: calm, gentle golden breathing aura behind the relevant prop
     if (this.highlightedProp && this.isLive) {
       const hp = PROP_LAYOUT[this.highlightedProp];
-      const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 4.2);
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 2.1);
       ctx.save();
-      const hg = ctx.createRadialGradient(hp.x, hp.y, 12, hp.x, hp.y, hp.r + 18 + pulse * 10);
-      hg.addColorStop(0, `rgba(255, 224, 122, ${0.32 + pulse * 0.22})`);
-      hg.addColorStop(0.65, `rgba(245, 180, 60, ${0.14 + pulse * 0.12})`);
+      const hg = ctx.createRadialGradient(hp.x, hp.y, 12, hp.x, hp.y, hp.r + 16 + pulse * 8);
+      hg.addColorStop(0, `rgba(255, 224, 122, ${0.24 + pulse * 0.16})`);
+      hg.addColorStop(0.65, `rgba(245, 180, 60, ${0.1 + pulse * 0.09})`);
       hg.addColorStop(1, 'rgba(245, 180, 60, 0)');
       ctx.fillStyle = hg;
       ctx.beginPath();
-      ctx.arc(hp.x, hp.y, hp.r + 22 + pulse * 10, 0, Math.PI * 2);
+      ctx.arc(hp.x, hp.y, hp.r + 20 + pulse * 8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = `rgba(255, 232, 146, ${0.45 + pulse * 0.4})`;
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = `rgba(255, 232, 146, ${0.32 + pulse * 0.28})`;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.arc(hp.x, hp.y, hp.r - 4 + pulse * 6, 0, Math.PI * 2);
+      ctx.arc(hp.x, hp.y, hp.r - 3 + pulse * 5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -1900,13 +2115,44 @@ export class LiveStudioRenderer {
       drawPropBadge(p.x, p.y, this.crystalCharge > 0.1 ? '揉搓起卦中…' : p.label, hov);
     }
 
-    // 5. Daily Piggy Mascot (小红猪) OR Christmas Cake in Finale!
+    // 5. Daily Piggy Mascot (小红猪 + 偷饺子彩蛋) OR Interactive Christmas Cake in Finale!
     {
       const p = PROP_LAYOUT.piggy;
       const hov = this.propHover === 'piggy';
       const hop = this.piggyBounce > 0 ? Math.sin(this.piggyBounce * Math.PI) * -22 : 0;
+
+      // Chain Reaction #2: Piggy darts over and steals a steaming dumpling!
+      let heistOffsetX = 0;
+      let heistOffsetY = 0;
+      if (!this.finaleCakeActive && this.dumplingHeistTimer > 0) {
+        const prog = 1 - this.dumplingHeistTimer; // 0 -> 1
+        const dash = Math.sin(prog * Math.PI);
+        heistOffsetX = -dash * 74;
+        heistOffsetY = -Math.abs(Math.sin(prog * Math.PI * 3)) * 18;
+        // Draw steaming dumpling plate on desk
+        ctx.save();
+        ctx.translate(p.x - 76, p.y + 8);
+        ctx.fillStyle = '#fff3d6';
+        ctx.strokeStyle = '#d4a359';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 30, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (prog < 0.48) {
+          ctx.fillText('🥟', -8, 2);
+          ctx.fillText('🥟', 10, 4);
+        } else {
+          ctx.fillText('🥟', 10, 4);
+        }
+        ctx.restore();
+      }
+
       ctx.save();
-      ctx.translate(p.x, p.y + (hov ? -6 : 0) + hop);
+      ctx.translate(p.x + heistOffsetX, p.y + (hov ? -6 : 0) + hop + heistOffsetY);
 
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.beginPath();
@@ -1914,7 +2160,7 @@ export class LiveStudioRenderer {
       ctx.fill();
 
       if (this.finaleCakeActive) {
-        // Warm glowing Christmas Cake on the altar!
+        // Warm glowing Christmas Cake on the altar (supports interactive slicing!)
         ctx.fillStyle = '#fff5e4';
         ctx.beginPath();
         ctx.roundRect(-36, -10, 72, 40, 10);
@@ -1923,25 +2169,71 @@ export class LiveStudioRenderer {
         ctx.beginPath();
         ctx.roundRect(-38, -14, 76, 15, 8);
         ctx.fill();
-        // Candle & flickering flame
-        ctx.fillStyle = '#ffd166';
-        ctx.fillRect(-3.5, -38, 7, 24);
-        const fSize = 7 + Math.sin(this.elapsed * 18) * 1.5;
-        ctx.fillStyle = '#ff9f1c';
-        ctx.beginPath();
-        ctx.ellipse(0, -45, fSize * 0.65, fSize, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fff3b0';
-        ctx.beginPath();
-        ctx.arc(0, -43, 3, 0, Math.PI * 2);
-        ctx.fill();
+        // Cream dots
+        ctx.fillStyle = '#fffdf7';
+        for (let d = -26; d <= 26; d += 13) {
+          ctx.beginPath();
+          ctx.arc(d, -14, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (this.cakeCut) {
+          // Cut slice gently lifted to the side for "免费一对一吃蛋糕"!
+          const lift = Math.sin(this.cakeSliceAnim * Math.PI) * 14;
+          ctx.fillStyle = '#3b1c12';
+          ctx.beginPath();
+          ctx.moveTo(8, -10);
+          ctx.lineTo(28, -10);
+          ctx.lineTo(28, 30);
+          ctx.lineTo(8, 30);
+          ctx.closePath();
+          ctx.fill();
+          ctx.save();
+          ctx.translate(22, -18 - lift);
+          ctx.rotate(0.14);
+          ctx.fillStyle = '#fff5e4';
+          ctx.beginPath();
+          ctx.roundRect(-12, -8, 24, 20, 4);
+          ctx.fill();
+          ctx.fillStyle = '#e63946';
+          ctx.fillRect(-12, -10, 24, 6);
+          ctx.fillStyle = '#ffd166';
+          ctx.font = '15px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🍓', 0, -14);
+          ctx.restore();
+        } else {
+          // Candle & flickering flame
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(-3.5, -38, 7, 24);
+          const fSize = 7 + Math.sin(this.elapsed * 18) * 1.5;
+          ctx.fillStyle = '#ff9f1c';
+          ctx.beginPath();
+          ctx.ellipse(0, -45, fSize * 0.65, fSize, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff3b0';
+          ctx.beginPath();
+          ctx.arc(0, -43, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (this.images.piggy_red?.complete) {
         const w = 104;
         const h = 76;
         ctx.drawImage(this.images.piggy_red, -w / 2, -h / 2 - 2, w, h);
+        // Dumpling in piggy's mouth on the dash back!
+        if (this.dumplingHeistTimer > 0 && this.dumplingHeistTimer < 0.52) {
+          ctx.font = '24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🥟', -26, 6);
+        }
       }
       ctx.restore();
-      drawPropBadge(p.x, p.y, this.finaleCakeActive ? '圣诞蛋糕' : p.label, hov);
+      const badgeLabel = this.finaleCakeActive
+        ? this.cakeCut
+          ? '再切一口蛋糕'
+          : '切圣诞蛋糕'
+        : p.label;
+      drawPropBadge(p.x, p.y, badgeLabel, hov);
     }
   }
 

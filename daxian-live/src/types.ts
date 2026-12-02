@@ -33,12 +33,13 @@ export type BroadcastPhase =
   | 'act1_opening'
   | 'act2_first_call'
   | 'act3_challenge'
-  | 'act4_piggy_chaos'
-  | 'act5_rule_storm'
-  | 'act6_snow_miracle'
-  | 'act7_finale_ready'
-  | 'act8_journey'
-  | 'act9_signoff'
+  | 'act4_tan_expose'
+  | 'act5_piggy_chaos'
+  | 'act6_case_and_rules'
+  | 'act7_talisman_snow'
+  | 'act8_self_divine'
+  | 'act9_journey'
+  | 'act10_finale'
   | 'endless';
 
 export type WeatherPredictionKind = 'stop_snow' | 'heavier_rain' | 'chaos_thunder';
@@ -196,6 +197,7 @@ export interface CallerRevealResult {
   rows: RevealBreakdownRow[];
   reactionLine: string;
   rewardNote?: string;
+  skipped?: boolean;
 }
 
 export interface WorkingGuess {
@@ -210,6 +212,7 @@ export interface WorkingGuess {
   activityLabel?: string;
   item?: SkepticItemCanon;
   itemLabel?: string;
+  freeItemText?: string;
   culprit?: BickerCulpritCanon;
   culpritLabel?: string;
   rawText?: string;
@@ -230,10 +233,12 @@ export interface ActiveCallerState {
   probesUsed: number;
   maxProbeTurns?: number;
   resolved: boolean;
+  skipped?: boolean;
   workingGuess: WorkingGuess;
   eliminated: string[];
   discoveredClues: ClueRecord[];
   askedTopics: string[];
+  bucketDepth?: Record<string, number>;
   crystalUsedOnCaller?: boolean;
   pendingConfirmCandidate?: string;
   revealResult?: CallerRevealResult;
@@ -340,13 +345,14 @@ export interface TanState {
   memory: TanMemory;
 }
 
-export type JourneyStopId = 'la' | 'london' | 'alps';
+export type JourneyStopId = 'la' | 'london' | 'swiss_town' | 'alps';
 
 export interface JourneyPostcard {
   stopId: JourneyStopId;
   city: string;
   caption: string;
   blessing: string;
+  souvenir?: string;
 }
 
 export interface JourneyState {
@@ -356,6 +362,8 @@ export interface JourneyState {
   interactedStops: JourneyStopId[];
   postcards: JourneyPostcard[];
   completed: boolean;
+  preferredStart?: JourneyStopId;
+  chosenSouvenir?: string;
   customWishText?: string;
 }
 
@@ -367,6 +375,68 @@ export interface FinaleChapterHook {
   selectedDestination: string | null;
   selectedScene: WindowScene | null;
   readyForFutureChapters: boolean;
+  permanentWorldUnlocked?: boolean;
+}
+
+export type PropChainEventId =
+  | 'rocket_hit_tree'
+  | 'tree_fixed'
+  | 'piggy_stole_dumpling'
+  | 'fee_storm'
+  | 'rain_stopped'
+  | 'easter_0617'
+  | 'cake_shared';
+
+export interface ChronicleTalisman {
+  dataUrl: string;
+  label: string;
+  createdAt: number;
+  slappedOnTan: boolean;
+}
+
+export interface ChronicleCallerRecord {
+  callerId: CallerId;
+  name: string;
+  outcome: 'hit' | 'partial' | 'miss' | 'skipped' | 'open';
+  summary: string;
+  timestamp: number;
+}
+
+export interface ChronicleTanAction {
+  action: TanPunishmentType;
+  summary: string;
+  timestamp: number;
+}
+
+export interface ChronicleSouvenir {
+  stopId: JourneyStopId;
+  item: string;
+  note: string;
+}
+
+/**
+ * Unified real-playthrough chronicle powering Act 10 foreshadowing callbacks,
+ * tree ornaments, violation tribunal, dual-style souvenir posters, and the permanent world.
+ * Strictly records ONLY genuinely experienced events (never fabricates skipped/unplayed content).
+ */
+export interface BroadcastChronicle {
+  drawnTalismans: ChronicleTalisman[];
+  callerRecords: ChronicleCallerRecord[];
+  piggyRecords: Array<{
+    target: '小红猪' | '柠檬猪';
+    misses: number;
+    avoidedFive: boolean;
+    timestamp: number;
+  }>;
+  rulesCreated: string[];
+  tanActions: ChronicleTanAction[];
+  propChainEvents: PropChainEventId[];
+  journeySouvenirs: ChronicleSouvenir[];
+  classicMoments: string[];
+  customWishText?: string;
+  easter0617Found: boolean;
+  treeFixedCount: number;
+  cakeSlicesShared: number;
 }
 
 export interface BroadcastStats {
@@ -395,31 +465,61 @@ export interface CueCard {
   id: string;
   from: string;
   text: string;
+  escalatedText?: string;
   actionLabel?: string;
+  persistent?: boolean;
+  propHint?: PropId | null;
+  createdAt?: number;
   onAction?: () => void;
 }
 
+export interface EmptyRevealPromptData {
+  callerId: CallerId;
+  callerName: string;
+  tanQuip: string;
+  hint: string;
+  blindOptions: Array<{ label: string; say: string }>;
+}
+
+export interface DirectorMilestoneFlags {
+  act1ShookStick: boolean;
+  act2FirstCallDone: boolean;
+  act3SkepticDone: boolean;
+  act4TanExposed: boolean;
+  act5PiggyDone: boolean;
+  act6BickerDone: boolean;
+  act6RuleStormDone: boolean;
+  act7TalismanDone: boolean;
+  act7SnowDone: boolean;
+  act8FinaleUnlocked: boolean;
+  rocketHitTreeFired: boolean;
+  piggyDumplingFired: boolean;
+  feeStormFired: boolean;
+  talismanDoubtFired: boolean;
+  snowPromptFired: boolean;
+  tanBlindQueued: boolean;
+  tanPiggyQueued: boolean;
+  tanFinaleQueued: boolean;
+}
+
 export interface PersistedLiveSave {
-  version: 3;
+  version: 4;
   savedAt: number;
   windowScene: WindowScene;
   signMode: SignMode;
   finaleCakeActive: boolean;
+  cakeCut: boolean;
+  treeTilted: boolean;
   completedCallers: CallerId[];
   regularPoolIds: CallerId[];
   waitingQueue: CallerRequest[];
   activeCaller: ActiveCallerState | null;
   activePiggy: ActivePiggyState | null;
+  pausedPiggy: ActivePiggyState | null;
   journey: JourneyState;
   stats: BroadcastStats;
   tan: TanState;
+  chronicle: BroadcastChronicle;
   recentChats: ChatMessage[];
-  flags: {
-    tanBlindQueued: boolean;
-    tanPiggyQueued: boolean;
-    tanFinaleQueued: boolean;
-    talismanDoubtFired: boolean;
-    feeDisputeFired: boolean;
-    snowPromptFired: boolean;
-  };
+  flags: DirectorMilestoneFlags;
 }
