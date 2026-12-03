@@ -1,0 +1,259 @@
+import { V4Act1Overlay } from './v4Act1Teleport';
+import { V4Act2LAOverlay } from './v4Act2LA';
+import { V4Act3SwissOverlay } from './v4Act3Swiss';
+import { V4Act4CabinOverlay } from './v4Act4Cabin';
+import { V4Act5ParticlesOverlay } from './v4Act5Particles';
+import { V4Act6BloomOverlay } from './v4Act6Bloom';
+import { V4Act7WorldOverlay } from './v4Act7World';
+import {
+  BroadcastChronicle,
+  BroadcastStats,
+  CabinPlacement,
+  LaPostcardData,
+  SnowglobeDesign,
+  TanState,
+  V4ActId,
+  V4PermanentWorldArchive,
+  V4StoryProgress,
+} from '../types';
+
+export function createInitialV4Progress(): V4StoryProgress {
+  return {
+    act: 'studio',
+    act1Step: 'self_divine',
+    laLanded: false,
+    laExploredSpots: [],
+    laCluesFound: [],
+    laPiggyFound: false,
+    laReversePiggyDone: false,
+    laFerrisDone: false,
+    laLondonCameoDone: false,
+    laDaxianX: 0.2,
+    swissLanded: false,
+    swissMarketSpots: [],
+    swissBargainDone: false,
+    swissSnowglobeDone: false,
+    swissTrackPhase: 'dispatch_crew',
+    swissTrainDone: false,
+    swissDaxianX: 0.42,
+    cabinDoorOpened: false,
+    cabinFireplaceLit: false,
+    cabinExploredSpots: [],
+    cabinPlacementsDone: false,
+    cabinCallbacksDone: false,
+    cabinAwardsDone: false,
+    cabinCakeDone: false,
+  };
+}
+
+export interface V4DirectorHost {
+  getStats: () => BroadcastStats;
+  getTan: () => TanState;
+  getChronicle: () => BroadcastChronicle;
+  onSound: (
+    sfx:
+      | 'shaker'
+      | 'glint'
+      | 'magic'
+      | 'christmas'
+      | 'stamp'
+      | 'mic'
+      | 'boing'
+      | 'pig_win'
+      | 'pig_miss'
+      | 'coin'
+      | 'wood'
+      | 'rocket'
+  ) => void;
+  onProgressPersisted: (progress: V4StoryProgress) => void;
+  onTalismanAdded: (dataUrl: string, label: string) => void;
+  onAddCoins: (delta: number, note: string) => void;
+  onPostcardSaved: (card: LaPostcardData) => void;
+  onSnowglobeSaved: (sg: SnowglobeDesign) => void;
+  onTrainPhotoSaved: (dataUrl: string) => void;
+  onTreePhotoSaved: (dataUrl: string) => void;
+  onBloomPhotoSaved: (dataUrl: string) => void;
+  onPlacementsSaved: (placements: CabinPlacement[]) => void;
+  onAwardsGenerated: (awards: Array<{ title: string; reason: string }>) => void;
+  onCakeShared: (slices: number) => void;
+  onMoment: (moment: string) => void;
+  onArchiveUpdated: (archive: V4PermanentWorldArchive) => void;
+  onRestartStory: () => void;
+}
+
+/**
+ * Single Mainline V4.0 Story State Machine (`《咱们飞过去吧》`).
+ *
+ * Strictly enforces sequential non-skippable act progression across ALL 7 Acts:
+ *   studio -> act1_teleport -> act2_la (+ London cameo) -> act3_swiss -> act4_alps_cabin
+ *   -> act5_particles (Three.js WebGL2 + UnrealBloom) -> act6_bloom (Feathered Melt & Letter)
+ *   -> act7_signoff (One-Time Formal Sign-Off & Dual-Save Permanent Christmas World)
+ *
+ * Every sub-step, keepsake, coin balance, and cabin placement persists immediately
+ * so browser refreshes seamlessly resume at the exact mid-act checkpoint.
+ */
+export class V4StoryDirector {
+  private container: HTMLElement;
+  private progress: V4StoryProgress;
+  private host: V4DirectorHost;
+  private activeOverlay: { destroy: () => void } | null = null;
+
+  constructor(container: HTMLElement, initialProgress: V4StoryProgress, host: V4DirectorHost) {
+    this.container = container;
+    this.progress = structuredClone(initialProgress);
+    this.host = host;
+
+    if (this.progress.act === 'studio') {
+      this.progress.act = 'act1_teleport';
+      this.persist();
+    }
+    this.mountCurrentAct();
+  }
+
+  public getProgress(): V4StoryProgress {
+    return structuredClone(this.progress);
+  }
+
+  private patchProgress(patch: Partial<V4StoryProgress>): void {
+    Object.assign(this.progress, patch);
+    this.persist();
+  }
+
+  private persist(): void {
+    this.host.onProgressPersisted(structuredClone(this.progress));
+  }
+
+  private advanceTo(nextAct: V4ActId): void {
+    this.activeOverlay?.destroy();
+    this.activeOverlay = null;
+    this.progress.act = nextAct;
+    this.persist();
+    this.mountCurrentAct();
+  }
+
+  private mountCurrentAct(): void {
+    this.activeOverlay?.destroy();
+    this.activeOverlay = null;
+
+    const act = this.progress.act;
+    if (act === 'act1_teleport') {
+      this.activeOverlay = new V4Act1Overlay(
+        this.container,
+        this.progress,
+        this.host.getStats(),
+        this.host.getTan(),
+        this.host.getChronicle(),
+        {
+          onSound: (sfx) => this.host.onSound(sfx),
+          onProgressChange: (p) => this.patchProgress(p),
+          onTalismanAdded: (url, lbl) => this.host.onTalismanAdded(url, lbl),
+          onMoment: (m) => this.host.onMoment(m),
+          onComplete: () => this.advanceTo('act2_la'),
+        }
+      );
+      return;
+    }
+
+    if (act === 'act2_la') {
+      this.activeOverlay = new V4Act2LAOverlay(
+        this.container,
+        this.progress,
+        this.host.getTan(),
+        this.host.getChronicle(),
+        {
+          onSound: (sfx) => this.host.onSound(sfx),
+          onProgressChange: (p) => this.patchProgress(p),
+          onAddCoins: (d, note) => this.host.onAddCoins(d, note),
+          onPostcardSaved: (card) => this.host.onPostcardSaved(card),
+          onMoment: (m) => this.host.onMoment(m),
+          onComplete: () => this.advanceTo('act3_swiss'),
+        }
+      );
+      return;
+    }
+
+    if (act === 'act3_swiss') {
+      this.activeOverlay = new V4Act3SwissOverlay(
+        this.container,
+        this.progress,
+        this.host.getTan(),
+        this.host.getChronicle(),
+        {
+          onSound: (sfx) => this.host.onSound(sfx),
+          onProgressChange: (p) => this.patchProgress(p),
+          onSpendOrGiftCoins: (d, note) => this.host.onAddCoins(d, note),
+          onSnowglobeSaved: (sg) => this.host.onSnowglobeSaved(sg),
+          onTrainPhotoSaved: (url) => this.host.onTrainPhotoSaved(url),
+          onMoment: (m) => this.host.onMoment(m),
+          onComplete: () => this.advanceTo('act4_alps_cabin'),
+        }
+      );
+      return;
+    }
+
+    if (act === 'act4_alps_cabin') {
+      this.activeOverlay = new V4Act4CabinOverlay(
+        this.container,
+        this.progress,
+        this.host.getStats(),
+        this.host.getTan(),
+        this.host.getChronicle(),
+        {
+          onSound: (sfx) => this.host.onSound(sfx),
+          onProgressChange: (p) => this.patchProgress(p),
+          onPlacementsSaved: (pl) => this.host.onPlacementsSaved(pl),
+          onAwardsGenerated: (aw) => this.host.onAwardsGenerated(aw),
+          onCakeShared: (slices) => this.host.onCakeShared(slices),
+          onAddCoins: (d, note) => this.host.onAddCoins(d, note),
+          onMoment: (m) => this.host.onMoment(m),
+          onComplete: () => this.advanceTo('act5_particles'),
+        }
+      );
+      return;
+    }
+
+    if (act === 'act5_particles') {
+      this.activeOverlay = new V4Act5ParticlesOverlay(
+        this.container,
+        this.host.getStats(),
+        this.host.getChronicle(),
+        {
+          onSound: (sfx) => this.host.onSound(sfx),
+          onTreePhotoSaved: (url) => this.host.onTreePhotoSaved(url),
+          onMoment: (m) => this.host.onMoment(m),
+          onComplete: () => this.advanceTo('act6_bloom'),
+        }
+      );
+      return;
+    }
+
+    if (act === 'act6_bloom') {
+      this.activeOverlay = new V4Act6BloomOverlay(this.container, {
+        onSound: (sfx) => this.host.onSound(sfx),
+        onBloomPhotoSaved: (url) => this.host.onBloomPhotoSaved(url),
+        onMoment: (m) => this.host.onMoment(m),
+        onComplete: () => this.advanceTo('act7_signoff'),
+      });
+      return;
+    }
+
+    if (act === 'act7_signoff') {
+      this.activeOverlay = new V4Act7WorldOverlay(
+        this.container,
+        this.host.getStats(),
+        this.host.getTan(),
+        this.host.getChronicle(),
+        {
+          onSound: (sfx) => this.host.onSound(sfx),
+          onArchiveUpdated: (arch) => this.host.onArchiveUpdated(arch),
+          onRestartStory: () => this.host.onRestartStory(),
+        }
+      );
+    }
+  }
+
+  public destroy(): void {
+    this.activeOverlay?.destroy();
+    this.activeOverlay = null;
+  }
+}

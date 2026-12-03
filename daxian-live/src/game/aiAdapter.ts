@@ -129,11 +129,55 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   public async generateReply(req: VirtualCallerAIRequest): Promise<string | null> {
     if (DISALLOWED_FOR_AI_REPLY.has(req.callerId)) return null;
     const assisted = await this.assistTurn({ ...req, mode: 'parse_and_reply' });
-    return assisted?.reply?.trim() ? assisted.reply.trim().slice(0, 96) : null;
+    return assisted?.reply?.trim() ? assisted.reply.trim().slice(0, 68) : null;
+  }
+
+  public async generateAmbientDanmaku(
+    roomContext: string,
+    playerMessage = ''
+  ): Promise<string[] | null> {
+    if (this.disabledForSession) return null;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3200);
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'ambient_danmaku',
+          roomContext,
+          playerMessage,
+        }),
+        signal: controller.signal,
+      });
+      if (res.status === 404 || res.status === 405) {
+        this.disabledForSession = true;
+        return null;
+      }
+      if (!res.ok) return null;
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        reason?: string;
+        data?: { lines?: string[] };
+      };
+      if (!payload.ok) {
+        if (payload.reason === 'unconfigured') this.disabledForSession = true;
+        return null;
+      }
+      return Array.isArray(payload.data?.lines) && payload.data!.lines.length > 0
+        ? payload.data!.lines
+        : null;
+    } catch {
+      return null;
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
 }
 
-let activeAdapter: VirtualCallerAIAdapter = new CloudflareProxyAIAdapter();
+let activeAdapter: VirtualCallerAIAdapter & {
+  generateAmbientDanmaku?: (roomContext: string, playerMessage?: string) => Promise<string[] | null>;
+} = new CloudflareProxyAIAdapter();
 
 export function registerOptionalCallerAI(adapter: VirtualCallerAIAdapter): void {
   activeAdapter = adapter;
@@ -144,6 +188,14 @@ export async function tryOptionalStructuredAssist(
 ): Promise<LLMStructuredAssist | null> {
   if (!activeAdapter.isEnabled() || !activeAdapter.assistTurn) return null;
   return activeAdapter.assistTurn(req);
+}
+
+export async function tryOptionalAmbientDanmaku(
+  roomContext: string,
+  playerMessage = ''
+): Promise<string[] | null> {
+  if (!activeAdapter.isEnabled() || !activeAdapter.generateAmbientDanmaku) return null;
+  return activeAdapter.generateAmbientDanmaku(roomContext, playerMessage);
 }
 
 export async function tryOptionalVirtualCallerReply(
@@ -159,7 +211,7 @@ export async function tryOptionalVirtualCallerReply(
       window.setTimeout(() => resolve(null), timeoutMs);
     });
     const reply = await Promise.race([activeAdapter.generateReply(req), timer]);
-    return typeof reply === 'string' && reply.trim().length > 0 ? reply.trim().slice(0, 96) : null;
+    return typeof reply === 'string' && reply.trim().length > 0 ? reply.trim().slice(0, 68) : null;
   } catch {
     return null;
   }

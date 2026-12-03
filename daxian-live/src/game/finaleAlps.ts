@@ -128,11 +128,15 @@ export class AlpsFinaleDirectorOverlay {
     container: HTMLElement,
     state: JourneyState,
     tan: TanState,
-    chronicle: BroadcastChronicle
+    chronicle: BroadcastChronicle,
+    initialStage?: AlpsStage
   ) {
     this.state = structuredClone(state);
     this.tan = structuredClone(tan);
     this.chronicle = structuredClone(chronicle);
+    if (initialStage) {
+      this.stage = initialStage;
+    }
 
     this.root = document.createElement('div');
     this.root.className = 'alps-finale-overlay';
@@ -372,7 +376,7 @@ export class AlpsFinaleDirectorOverlay {
         }
         this.onSound?.('stamp');
         this.onChronicleMoment?.(`阿尔卑斯雪山审判谭道友：${this.tribunalVerdict}`);
-        this.onChat?.('雪山弹幕', `哈哈哈哈大仙终审判决：「${this.tribunalVerdict}」！大快人心！`, false);
+        this.onChat?.('雪山弹幕', `大仙终审判决：「${this.tribunalVerdict}」，挺合理的。`, false);
         this.renderTribunal();
       });
     });
@@ -482,7 +486,7 @@ export class AlpsFinaleDirectorOverlay {
         <div class="quiz-result-box">
           <div class="qr-line"><b>🎙️ 谭道友装神弄鬼掐指一算：</b>${this.escapeHtml(this.quizTanGuess)}</div>
           <div class="qr-line miss"><b>❌ 惨烈翻车后疯狂嘴硬：</b>${this.escapeHtml(this.quizTanExcuse)}</div>
-          <div class="qr-danmaku">💬 雪山公屏：哈哈哈哈天道好轮回！！榜一嘴硬台词全跟大仙学的！！</div>
+          <div class="qr-danmaku">💬 雪山公屏：这嘴硬台词绝对跟大仙学的。</div>
         </div>
       `
           : ''
@@ -503,21 +507,17 @@ export class AlpsFinaleDirectorOverlay {
       const q = prompt.trim() || '猜猜本大仙现在最想吃什么？';
       this.quizPromptText = q;
       if (/吃|宵夜|喝|点|奶茶|饺子/.test(q)) {
-        this.quizTanGuess = '哼小菜一碟！按雪山风向推算，大仙此刻肯定最想吃……一碗凉拌折耳根配冰美式！绝对错不了！';
-        this.quizTanExcuse =
-          '啊？？完全不对？！那肯定是雪山海拔太高把馋虫信号折射偏了！这把属于大气干扰不算我输！';
+        this.quizTanGuess = '按你平时的路数，现在肯定最想吃……折耳根配冰美式。';
+        this.quizTanExcuse = '不对啊？那应该是海拔太高，信号飘偏了。';
       } else if (/左手|右手|哪只手/.test(q)) {
-        this.quizTanGuess = '我用量子力学精密计算过了——肯定在你的第三只手……不是，绝对在左手！百分百锁定左手！';
-        this.quizTanExcuse =
-          '诶你手速太快偷换了吧！！这叫“薛定谔的圣诞元宝”，掀开前其实在左手，看一眼就量子坍缩到右手了！';
+        this.quizTanGuess = '这还用猜，肯定在左手。';
+        this.quizTanExcuse = '行，你手快，肯定刚偷偷换边了。';
       } else if (/动物|猫|狗|兔|猪/.test(q)) {
-        this.quizTanGuess = '不用想，大仙心里默念的一定是一只正在滑雪的霸王龙！极具仙气！';
-        this.quizTanExcuse =
-          '离谱？哪离谱了！霸王龙四舍五入也算史前大兔子嘛！这叫玄学通感，不准笑我！！';
+        this.quizTanGuess = '心里想的肯定是只滑雪的霸王龙。';
+        this.quizTanExcuse = '别笑，霸王龙四舍五入也算大兔子。';
       } else {
-        this.quizTanGuess = `针对「${q}」——本首席测试员夜观星象三秒钟，断定答案一定和“穿棉裤吃火锅顺便中五块钱彩票”有关！`;
-        this.quizTanExcuse =
-          '完全没沾边？？咳咳，大仙你刚才心里肯定偷偷改剧本了！原来当大仙嘴硬的感觉这么爽哈哈哈哈！';
+        this.quizTanGuess = `关于「${q}」，我盲猜跟吃火锅顺便中五块钱有关。`;
+        this.quizTanExcuse = '完全不对？那肯定是你刚才偷偷改答案了。';
       }
       this.reversalDone = true;
       this.onSound?.('pig_miss');
@@ -545,8 +545,8 @@ export class AlpsFinaleDirectorOverlay {
       <p class="alps-sub">
         ${
           this.hidePiggyTarget < 0
-            ? '大仙点选 1 个红金盲盒，亲自把【小红猪】藏进去，然后围观谭道友挨个开盒！'
-            : this.hidePiggyStatus || '小红猪藏好啦！围观谭道友表演反向欧皇！'
+            ? '选 1 个盲盒把小红猪藏进去，看谭道友挨个翻。'
+            : this.hidePiggyStatus || '藏好了，看谭道友怎么猜。'
         }
       </p>
       <div class="hide-piggy-grid">
@@ -576,10 +576,10 @@ export class AlpsFinaleDirectorOverlay {
           .join('')}
       </div>
       <div class="reversal-footer-btns">
-        <button type="button" class="alps-ghost-btn" id="switchReversalBtn">🔮 顺便试试出题考他</button>
+        <button type="button" class="alps-ghost-btn" id="switchReversalBtn">🔮 顺便出题考他</button>
         ${
           this.reversalDone
-            ? `<button type="button" class="btn-gold alps-main-btn" id="toNatureMagicBtn">🌌 玩够了 · 抬头看阿尔卑斯雪夜</button>`
+            ? `<button type="button" class="btn-gold alps-main-btn" id="toNatureMagicBtn">🌌 玩够了 · 去看雪夜</button>`
             : ''
         }
       </div>
@@ -595,7 +595,7 @@ export class AlpsFinaleDirectorOverlay {
         this.hidePiggyTarget = idx;
         this.hidePiggyOpened = [];
         this.hidePiggyRunning = true;
-        this.hidePiggyStatus = `你偷偷把小红猪藏进了 ${idx + 1} 号盒！谭道友摩拳擦掌走过来了……`;
+        this.hidePiggyStatus = `小红猪藏进 ${idx + 1} 号盒了，谭道友走过来了……`;
         this.onSound?.('stamp');
         this.renderReversal();
 
@@ -607,12 +607,12 @@ export class AlpsFinaleDirectorOverlay {
         }
         const openOrder = [...decoys, idx];
         const lines = [
-          '谭道友：看我一发入魂——诶？？怎么是摸鱼猪？！',
-          '谭道友：热身而已！第二盒必中——卧槽干饭猪？！大仙你是不是施法了！',
-          '谭道友：三连空？？不可能绝对不可能！！',
-          '谭道友：四连精准避开……我手开始抖了救命啊！！😂',
-          '谭道友：五连绝世全空！！我终于懂了当年大仙六选五避开小红猪是什么痛！！',
-          '谭道友：哈哈哈哈最后这盒终于是小红猪了！行，今晚我心服口服认栽！🐷✨',
+          '谭道友：第一盒先看看——诶，摸鱼猪？',
+          '谭道友：热身而已，第二个肯定是……干饭猪？你动过手脚吧。',
+          '谭道友：三个都不对？',
+          '谭道友：四个都避开了，不是，这概率不对吧。',
+          '谭道友：五个全空……我现在懂你上次的感觉了。',
+          '谭道友：最后一个才是小红猪。行，我服了。',
         ];
 
         openOrder.forEach((boxIdx, step) => {
@@ -623,8 +623,8 @@ export class AlpsFinaleDirectorOverlay {
               this.hidePiggyRunning = false;
               this.reversalDone = true;
               this.onSound?.('pig_win');
-              this.onChronicleMoment?.('雪山亲手藏小红猪，围观谭道友五连精准避开破防');
-              this.onChat?.('谭道友', '我服了大仙！六选五精准避开小红猪的玄学诅咒居然传到我身上了😂', true);
+              this.onChronicleMoment?.('雪山藏小红猪，看谭道友连避五盒');
+              this.onChat?.('谭道友', '行，六选五避开小红猪这手艺传到我身上了。', true);
             } else {
               this.onSound?.('pig_miss');
             }
@@ -949,32 +949,32 @@ export class AlpsFinaleDirectorOverlay {
       if (rec.callerId === 'fish') {
         out.push({
           sender: '小鱼干',
-          text: '大仙圣诞快乐！！今晚磨砂镜头第一卦太好笑了，愿 2027 一直顺顺利利！🎄',
+          text: '圣诞快乐大仙，今晚第一卦挺好玩的，2027 顺顺利利。🎄',
         });
       } else if (rec.callerId === 'skeptic') {
         out.push({
-          sender: '量子算命学',
-          text: '作为理科生我郑重承认：这棵雪山圣诞树和今晚的快乐 100% 科学成立！✨',
+          sender: '物理系阿哲',
+          text: '这棵雪山圣诞树确实挺好看，圣诞快乐。✨',
         });
       } else if (rec.callerId === 'bicker') {
         out.push({
           sender: '熬夜冠军小王',
-          text: '我和室友刚把圣诞橘子一人一半吃完了！祝笑死了大仙圣诞快乐发大财🍊',
+          text: '我和室友把橘子一人一半吃完了，圣诞快乐！🍊',
         });
       } else if (rec.callerId === 'worker') {
         out.push({
-          sender: '打工人小陈',
-          text: '沾大仙仙气！！祝大仙 2027 欧气拉满、远离加班天天开心！',
+          sender: '钱包在哭',
+          text: '沾点好运，祝大仙 2027 少熬夜多开心。',
         });
       } else if (rec.callerId === 'traveler') {
         out.push({
           sender: '远行旅人',
-          text: '雪山上的星空真美呀，祝大仙新的一年旅途处处见花开！',
+          text: '雪山上的星空挺美的，新年旅途愉快。',
         });
       } else if (rec.callerId === 'veteran') {
         out.push({
-          sender: '资深老粉',
-          text: '从夏天一路看到圣诞夜，笑死了大仙永远是全网最可爱的顶流！❤️',
+          sender: '锦鲤转发专业户',
+          text: '从夏天看到圣诞夜，圣诞快乐大仙。❤️',
         });
       }
     }

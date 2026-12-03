@@ -108,12 +108,12 @@ export function buildRealTreeOrnaments(chronicle: BroadcastChronicle): TreeMemor
     raw.push({
       id: 'orn-red-piggy',
       emoji: '🐷',
-      title: piggyRed.avoidedFive ? '反向明灯小红猪' : '小红猪挂件',
+      title: piggyRed.avoidedFive ? '五连避猪纪念挂件' : '小红猪挂件',
       detail: piggyRed.avoidedFive
-        ? '史诗名场面：六选一连避五次精准避开小红猪！'
+        ? '六选一连避五次精准避开小红猪！'
         : piggyRed.misses === 0
-        ? '一发入魂，第一盒就把小红猪精准揪了出来！'
-        : `翻到第 ${piggyRed.misses + 1} 盒成功揪出了小红猪！`,
+        ? '第一盒就把小红猪揪出来了！'
+        : `翻到第 ${piggyRed.misses + 1} 盒揪出了小红猪。`,
       color: '#ff6b7a',
     });
   }

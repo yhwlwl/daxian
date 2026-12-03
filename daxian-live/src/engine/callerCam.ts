@@ -1,12 +1,13 @@
 import { ActiveCallerState, TanState } from '../types';
+import { resolveCallerArtUrl } from '../game/assets';
 
 /**
- * V2.0 High-Craft Animated Live-Cam & Reveal Renderer for On-Mic Callers.
+ * High-Craft Animated Live-Cam & Reveal Renderer for On-Mic Callers.
  *
- * Renders warm, atmospheric room environments and full-body / 3/4-body visual scenes
- * that faithfully depict EVERY pre-locked truth dimension (posture, furniture, facing/light,
- * outfit color & garment details, handheld activity, thermos reveal, and culprit vignette)
- * so the unblur / reveal moment is genuinely verifiable and memorable!
+ * Supports bespoke 3D-illustrated caller portraits & reveal scenes via assets.ts
+ * (with subtle camera breathing, frosted privacy blur, reveal flash, talisman slap,
+ * and mute overlays), while cleanly falling back to procedural room scenes for
+ * callers whose illustrated assets are pending.
  */
 export class CallerCamRenderer {
   private canvas: HTMLCanvasElement;
@@ -21,6 +22,8 @@ export class CallerCamRenderer {
   private wasRevealed = false;
   private talismanImg: HTMLImageElement | null = null;
   private lastTalismanUrl = '';
+  private portraitImg: HTMLImageElement | null = null;
+  private lastPortraitUrl = '';
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -41,6 +44,26 @@ export class CallerCamRenderer {
 
     this.caller = caller;
     if (tanState !== undefined) this.tanState = tanState;
+
+    const artUrl = resolveCallerArtUrl(caller);
+    if (artUrl && artUrl !== this.lastPortraitUrl) {
+      this.lastPortraitUrl = artUrl;
+      const img = new Image();
+      img.onload = () => {
+        if (this.lastPortraitUrl === artUrl) {
+          this.portraitImg = img;
+        }
+      };
+      img.onerror = () => {
+        if (this.lastPortraitUrl === artUrl) {
+          this.portraitImg = null;
+        }
+      };
+      img.src = artUrl;
+    } else if (!artUrl) {
+      this.portraitImg = null;
+      this.lastPortraitUrl = '';
+    }
 
     const effectiveSealUrl =
       caller?.talismanSlappedUrl ||
@@ -98,6 +121,29 @@ export class CallerCamRenderer {
     this.render(0.016);
   }
 
+  private renderIllustratedPortrait(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    img: HTMLImageElement,
+    c: ActiveCallerState,
+    isSpeaking: boolean,
+    bob: number
+  ): void {
+    const zoom = 1.03 + (isSpeaking ? Math.abs(Math.sin(this.elapsed * 9)) * 0.015 : Math.sin(this.elapsed * 1.8) * 0.01);
+    const scale = Math.max(w / img.width, h / img.height) * zoom;
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    const dx = (w - dw) * 0.5;
+    const dy = (h - dh) * 0.28 + bob * 0.7;
+    ctx.drawImage(img, dx, dy, dw, dh);
+
+    if (c.id === 'tan_blind_test' && c.tanBlindSecret && c.secretRevealed) {
+      const dirMap = { north: '🧭 朝北', south: '🧭 朝南', east: '🧭 朝东', west: '🧭 朝西' };
+      this.drawCornerTag(ctx, w - 70, 34, `${dirMap[c.tanBlindSecret.facingCanon]} ${c.tanBlindSecret.activityEmoji}`);
+    }
+  }
+
   private render(dt: number): void {
     const ctx = this.ctx;
     const w = this.canvas.width;
@@ -123,8 +169,12 @@ export class CallerCamRenderer {
       ctx.filter = `blur(${(this.blurAmount * 15).toFixed(1)}px)`;
     }
 
-    this.renderRoomBackdrop(ctx, w, h, c, isTan);
-    this.renderFullSceneCharacter(ctx, w, h, c, isTan, isSpeaking, blink, tanMuted, bob);
+    if (this.portraitImg && this.portraitImg.complete && this.portraitImg.naturalWidth > 0) {
+      this.renderIllustratedPortrait(ctx, w, h, this.portraitImg, c, isSpeaking, bob);
+    } else {
+      this.renderRoomBackdrop(ctx, w, h, c, isTan);
+      this.renderFullSceneCharacter(ctx, w, h, c, isTan, isSpeaking, blink, tanMuted, bob);
+    }
 
     ctx.restore(); // end blur filter
 

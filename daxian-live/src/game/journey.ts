@@ -29,15 +29,15 @@ const LA_SUNSET_CHOICES = [
 
 const LONDON_FORTUNES = [
   '“转角总有暖灯留着给你，2027 淋不到一场烦心雨。”',
-  '“牛顿在伦敦书店留了张字条：今晚雪夜归笑死了大仙管。”',
+  '“旧书页里夹着张小卡片：今晚雪夜刚好，别赶时间。”',
   '“伦敦的细雪落在肩头，把一整年的疲惫轻轻抖落。”',
 ];
 
 const SWISS_SOUVENIRS = [
   { id: 'mulled_cup', label: '🍷 热红酒木杯', note: '瑞士圣诞市集挑的暖手热红酒木杯，带着肉桂与柑橘香气。' },
   { id: 'snowglobe', label: '🔮 雪山水晶球', note: '轻轻一晃就有阿尔卑斯细雪落下的手工雪山水晶球。' },
-  { id: 'chocolate', label: '🍫 手工松露巧克力', note: '大仙也要吃饭！顺手囤的一盒瑞士圣诞限定松露巧克力。' },
-  { id: 'wood_piggy', label: '🐷 木雕小红猪', note: '在童话市集一眼挑中的木雕小红猪，这次绝不会精准避开！' },
+  { id: 'chocolate', label: '🍫 手工松露巧克力', note: '大仙也要吃饭，顺手囤的一盒瑞士圣诞限定松露巧克力。' },
+  { id: 'wood_piggy', label: '🐷 木雕小红猪', note: '在童话市集一眼挑中的木雕小红猪，这次绝不会避开。' },
 ];
 
 /**
@@ -128,29 +128,29 @@ export class ChristmasJourneyOverlay {
     const m = this.tan.memory;
     if (stopId === 'la') {
       if (this.tan.muteCount > 0) {
-        return `（吹着加州海风，我差点忘了今晚被您禁言 ${this.tan.muteCount} 回的委屈哈哈！）`;
+        return `吹着加州海风，我差点忘了今晚被禁言 ${this.tan.muteCount} 回的事。`;
       }
       if (m.piggyHistory.some((p) => p.avoidedFive)) {
-        return '（放心大仙，太平洋这么大，六选五避开小红猪也能被海风吹成好运气！）';
+        return '放心，太平洋这么大，六选五避开小红猪的事吹吹海风就过去了。';
       }
-      return '（全直播间 88 万老铁都在跟着大仙一起吹太平洋落日晚风！）';
+      return '海风还挺舒服，先看看落日再说。';
     }
     if (stopId === 'london') {
       if (this.chronicle.drawnTalismans.length > 0) {
-        return '（大仙你看！我把您今晚亲笔画的那张灵符一路揣到伦敦，古董书店老板都看呆了！）';
+        return '你画的那张符我顺手揣过来了，书店老板看了半天没看懂。';
       }
       if (this.tan.customRules.length > 0) {
-        return `（连伦敦书店老板都听说了您的新行规「${this.tan.customRules[0]}」，吓得连夜背诵！）`;
+        return `顺便提醒一下，「${this.tan.customRules[0]}」这条我还没忘。`;
       }
-      return '（伦敦今夜没下烦心雨，只有温柔圣诞细雪，连牛顿都给大仙鼓掌！）';
+      return '今晚没下雨，飘着一点细雪，挺安静的。';
     }
     if (stopId === 'swiss_town') {
       if (m.piggyHistory.length > 0) {
-        return '（传送法力偏了五公里落进雪夜童话市集——跟猜猪一样自带浪漫偏差！）';
+        return '落点稍微偏了几公里，不过这小镇看着还挺热闹。';
       }
-      return '（先在童话木屋市集挑件纪念品，再校准坐标飞上阿尔卑斯山巅！）';
+      return '先在市集转转，待会再往阿尔卑斯山上去。';
     }
-    return '（准备冲向阿尔卑斯山巅终章！）';
+    return '准备去阿尔卑斯山那边了。';
   }
 
   private pushOutdoorDanmaku(sender: string, text: string, isHost = false): void {

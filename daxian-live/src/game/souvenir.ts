@@ -9,11 +9,11 @@ function computeStreamerArchetype(stats: BroadcastStats, tan?: TanState): string
   const hits = tan?.memory.daxianHits || 0;
   const misses = tan?.memory.daxianMisses || 0;
 
-  if (stats.redPiggyAvoidedFiveTimes) return '反向明灯 · 喜剧封神大仙';
-  if (totalPunish >= 3) return '铁血执法 · 行规暴君大仙';
-  if (hits >= 3 && hits >= misses * 2) return '法眼如炬 · 神机妙算宗师';
-  if (misses > hits && misses >= 2) return '嘴硬气场强 · 节目效果之王';
-  return '全能整活 · 2026圣诞顶流大仙';
+  if (stats.redPiggyAvoidedFiveTimes) return '六选五避猪专家';
+  if (totalPunish >= 3) return '行规执法官';
+  if (hits >= 3 && hits >= misses * 2) return '今晚状态挺准';
+  if (misses > hits && misses >= 2) return '嘴硬气场很稳';
+  return '2026圣诞特别场大仙';
 }
 
 function collectRealMoments(chronicle?: BroadcastChronicle, tan?: TanState): string[] {
@@ -35,7 +35,7 @@ function collectRealMoments(chronicle?: BroadcastChronicle, tan?: TanState): str
 
   const filtered = merged.filter((m) => !m.includes('大仙自算'));
   if (filtered.length === 0) {
-    return ['2026 圣诞特别场笑死了大仙开播封神，88.8w 人共同见证！'];
+    return ['2026 圣诞夜直播间留念'];
   }
 
   const priorityPatterns = [
@@ -59,20 +59,20 @@ function collectRealMoments(chronicle?: BroadcastChronicle, tan?: TanState): str
 }
 
 function pickTopTitles(titles: string[]): string[] {
-  if (titles.length === 0) return ['笑死了大仙本尊', '圣诞夜开播达人'];
+  if (titles.length === 0) return ['笑死了大仙', '圣诞夜开播'];
   const priority = [
-    '精准避开小红猪·反向明灯',
+    '精准避开小红猪',
     '免费一对一吃蛋糕',
-    '2026圣诞封神大仙',
+    '2026圣诞特别场',
     '柠檬猪捕手',
-    '玄学破防大师',
-    '玄学包青天',
+    '暗盒猜中',
+    '橘子侦探',
     '识破谭道友',
-    '亲笔封印榜一',
-    '铁面无私撤房管',
-    '一发入魂猪神',
-    '名不虚传',
-    '唤雪宗师',
+    '亲笔封嘴',
+    '撤房管大仙',
+    '一发猜中猪',
+    '真算准了',
+    '唤雪大仙',
     '行规制定者',
   ];
   const sorted = [...titles].sort((a, b) => {
@@ -456,7 +456,7 @@ function drawComedyPoster(
   ctx.font = '500 16.5px "PingFang SC", sans-serif';
   ctx.fillText(
     chronicle && chronicle.cakeSlicesShared > 0
-      ? '🎂 免费一对一吃蛋糕终极福利已兑现 · 新年平安发大财！'
+      ? '🎂 免费一对一吃蛋糕已兑现 · 新年平安发大财！'
       : '愿风起花开，雪山明月与星辰皆如愿，新年平安发大财！',
     w / 2,
     1134

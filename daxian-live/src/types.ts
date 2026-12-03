@@ -414,9 +414,79 @@ export interface ChronicleSouvenir {
   note: string;
 }
 
+export type V4ActId =
+  | 'studio'
+  | 'act1_teleport'
+  | 'act2_la'
+  | 'act3_swiss'
+  | 'act4_alps_cabin'
+  | 'act5_particles'
+  | 'act6_bloom'
+  | 'act7_signoff';
+
+export type SunsetKind = 'peach' | 'gold' | 'violet';
+
+export interface LaPostcardData {
+  dataUrl: string;
+  sunsetActual: SunsetKind;
+  sunsetGuessed: SunsetKind;
+  hit: boolean;
+  caption: string;
+  createdAt: number;
+}
+
+export interface SnowglobeDesign {
+  base: 'walnut' | 'brass' | 'ice';
+  building: 'chalet' | 'tree' | 'peak';
+  figure: 'red_piggy' | 'lemon_piggy' | 'snowman';
+  weather: 'snow' | 'gold_dust' | 'aurora';
+  previewDataUrl?: string;
+}
+
+export interface CabinPlacement {
+  id: 'snowglobe' | 'la_postcard' | 'talisman' | 'red_piggy';
+  label: string;
+  xPct: number; // 8..92
+  yPct: number; // 18..78
+}
+
+export interface V4StoryProgress {
+  act: V4ActId;
+  /** Act 1 sub-step */
+  act1Step: 'self_divine' | 'tan_call' | 'talisman_cast' | 'done';
+  act1DivinationLine?: string;
+  /** Act 2 LA sub-state */
+  laLanded: boolean;
+  laExploredSpots: string[];
+  laCluesFound: string[];
+  laPiggyFound: boolean;
+  laReversePiggyDone: boolean;
+  laSunsetActual?: SunsetKind;
+  laSunsetGuess?: SunsetKind;
+  laFerrisDone: boolean;
+  laLondonCameoDone: boolean;
+  laDaxianX: number;
+  /** Act 3 Swiss sub-state */
+  swissLanded: boolean;
+  swissMarketSpots: string[];
+  swissBargainDone: boolean;
+  swissSnowglobeDone: boolean;
+  swissTrackPhase: 'dispatch_crew' | 'piggy_sabotage' | 'depart_ready' | 'departed';
+  swissTrainDone: boolean;
+  swissDaxianX: number;
+  /** Act 4 Alps Cabin sub-state */
+  cabinDoorOpened: boolean;
+  cabinFireplaceLit: boolean;
+  cabinExploredSpots: string[];
+  cabinPlacementsDone: boolean;
+  cabinCallbacksDone: boolean;
+  cabinAwardsDone: boolean;
+  cabinCakeDone: boolean;
+}
+
 /**
- * Unified real-playthrough chronicle powering Act 10 foreshadowing callbacks,
- * tree ornaments, violation tribunal, dual-style souvenir posters, and the permanent world.
+ * Unified real-playthrough chronicle powering Act 1-7 foreshadowing callbacks,
+ * tree ornaments, annual awards, souvenir posters, and the permanent world.
  * Strictly records ONLY genuinely experienced events (never fabricates skipped/unplayed content).
  */
 export interface BroadcastChronicle {
@@ -437,6 +507,29 @@ export interface BroadcastChronicle {
   easter0617Found: boolean;
   treeFixedCount: number;
   cakeSlicesShared: number;
+  /** V4.0 persistent adventure inventory */
+  vulgarCoins?: number;
+  laPostcard?: LaPostcardData;
+  snowglobe?: SnowglobeDesign;
+  trainPhotoUrl?: string;
+  treePhotoUrl?: string;
+  bloomPhotoUrl?: string;
+  cabinPlacements?: CabinPlacement[];
+  annualAwards?: Array<{ title: string; reason: string }>;
+}
+
+/**
+ * Dual-Save V4.0 Permanent World Archive (stored independently from mainline `story_save`).
+ * Unlocking once preserves the user's Permanent Christmas World, keepsakes, cabin placements,
+ * and Particle Lab forever—even if they start a brand-new mainline playthrough.
+ */
+export interface V4PermanentWorldArchive {
+  version: 1;
+  signedOffOnce: boolean;
+  completedAt: string;
+  stats: BroadcastStats;
+  tan: TanState;
+  chronicle: BroadcastChronicle;
 }
 
 export interface BroadcastStats {
@@ -517,6 +610,7 @@ export interface PersistedLiveSave {
   activePiggy: ActivePiggyState | null;
   pausedPiggy: ActivePiggyState | null;
   journey: JourneyState;
+  v4Progress?: V4StoryProgress;
   stats: BroadcastStats;
   tan: TanState;
   chronicle: BroadcastChronicle;
