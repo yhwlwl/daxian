@@ -1,8 +1,4 @@
 import { ASSETS } from './assets';
-import { TalismanDrawer } from './talisman';
-import { V4Act2LAOverlay } from './v4Act2LA';
-import { V4Act3SwissOverlay } from './v4Act3Swiss';
-import { V4Act4CabinOverlay } from './v4Act4Cabin';
 import { V4Act5ParticlesOverlay } from './v4Act5Particles';
 import { V4Act6BloomOverlay } from './v4Act6Bloom';
 import {
@@ -10,13 +6,11 @@ import {
   BroadcastStats,
   TanState,
   V4PermanentWorldArchive,
-  V4StoryProgress,
 } from '../types';
 
 export const WORLD_ARCHIVE_STORAGE_KEY = 'daxian_v4_world_archive_v1';
 
 export type PosterThemeId = 'crimson_gold' | 'aurora_snow' | 'spring_bloom';
-type HubTab = 'world' | 'arcade' | 'report' | 'archive';
 
 export interface V4Act7Callbacks {
   onSound?: (
@@ -45,17 +39,18 @@ export function saveWorldArchive(archive: V4PermanentWorldArchive): void {
 }
 
 /**
- * V4.0 Act 7: 正式下播与永久圣诞世界
+ * V4.5 Act 7: 安静下播 & 单屏阿尔卑斯圣诞圣地
  *
- * Dual-Save Independence:
- * - `world_archive` lives independently of `story_save`.
- * - One-time Formal Sign-Off (`正式下播`) plays ONLY on first playthrough completion;
- *   subsequent visits open directly into the Permanent Christmas World Hub!
- * - Features:
- *   1. 永久圣诞世界自由重游（洛杉矶 / 瑞士小镇 / 阿尔卑斯木屋保留摆放 / 星空花海）
- *   2. 3D 粒子实验室（自由切换 4 形态 / 4 色板 / 辉光强度 / 挂件）
- *   3. 自由整活（制符 / 反向猜猪 / DIY 水晶球 / 雪国列车 / 切蛋糕 / 重读圣诞来信）
- *   4. 年度战报 + 3 种风格专属纪念海报生成下载 + 生涯档案
+ * Replaces 4-tab clutter & stat counters with atmospheric serenity:
+ * 1. Quiet Live Sign-Off Beat:
+ *    - "观众：大仙，明天还播吗？" -> "大仙：这个得先让我给自己算一卦。"
+ *    - Shows strictly 1–3 genuinely experienced highlights (ZERO fabricated stats or punishment counts)
+ * 2. Minimalist 1-Screen Alpine Sanctuary over `journey_alps_bloom.jpg`:
+ *    - ✨ 重温今晚的圣诞奇迹 (replays continuous Act 5 -> Act 6 spring bloom sequence)
+ *    - ✉️ 重读圣诞来信 (opens `CHRISTMAS_LETTER` directly)
+ *    - 🖼️ 保存一张纪念图 (renders clean Alpine souvenir poster using real highlights only)
+ *    - 🔄 重新开播
+ *    - Honest persistence notice:「纪念与来信已保存在当前浏览器，随时回来翻看。」
  */
 export class V4Act7WorldOverlay {
   private root: HTMLElement;
@@ -63,10 +58,9 @@ export class V4Act7WorldOverlay {
   private cb: V4Act7Callbacks;
 
   private showingSignOff = false;
-  private activeTab: HubTab = 'world';
-  private posterTheme: PosterThemeId = 'crimson_gold';
   private activeSubApp: { destroy: () => void } | null = null;
   private subAppContainer: HTMLElement | null = null;
+  private posterModal: HTMLElement | null = null;
 
   constructor(
     container: HTMLElement,
@@ -109,430 +103,155 @@ export class V4Act7WorldOverlay {
     this.cb.onArchiveUpdated(this.archive);
   }
 
+  /** Pulls ONLY 1–3 genuinely experienced highlights (zero fabricated stats or punishment counts). */
+  private collectRealHighlights(): string[] {
+    const c = this.archive.chronicle;
+    const out: string[] = [];
+
+    if (c.callerHighlightLines && c.callerHighlightLines.length > 0) {
+      out.push(c.callerHighlightLines[0]);
+    }
+    if (c.laTalismanOutcome === 'hotdog_sauce') {
+      out.push('海风把亲笔符吹进热狗酱碟，小红猪一路认到雪山');
+    } else if (c.laTalismanOutcome === 'balloon_chaos') {
+      out.push('洛杉矶海边气球大乱斗后带回来的笑声');
+    } else if (c.laTalismanOutcome === 'caught_clean') {
+      out.push('乘风稳稳接住亲笔符，完好带到雪山木屋');
+    }
+
+    if (c.cabinCakeOutcome === 'fed_piggy_first') {
+      out.push('雪山木屋里先把蛋糕顶上最红的大草莓喂给了小红猪');
+    } else if (c.cabinCakeOutcome === 'piggy_snatched') {
+      out.push('刚切开木屋草莓蛋糕就被小红猪叼走草莓蹭一鼻奶油');
+    } else if (c.cabinCakeOutcome === 'dodged_piggy') {
+      out.push('端起草莓蛋糕盘潇洒一闪躲开小红猪偷袭');
+    }
+
+    if (out.length < 3 && c.classicMoments && c.classicMoments.length > 0) {
+      for (let i = c.classicMoments.length - 1; i >= 0 && out.length < 3; i--) {
+        const m = c.classicMoments[i];
+        if (!out.some((x) => x.includes(m.slice(0, 8)))) {
+          out.push(m);
+        }
+      }
+    }
+
+    if (out.length === 0) {
+      out.push('从冬夜直播间出发，最后在阿尔卑斯提前看见了春天');
+    }
+    return out.slice(0, 3);
+  }
+
   private render(): void {
     if (this.showingSignOff) {
       this.renderOneTimeSignOff();
     } else {
-      this.renderPermanentWorldHub();
+      this.renderSanctuary();
     }
   }
 
-  // ==================== ONE-TIME FORMAL SIGN-OFF (仅此一次正式下播) ====================
+  // =========================================================================
+  // 1. QUIET SIGN-OFF BEAT
+  // =========================================================================
 
   private renderOneTimeSignOff(): void {
-    const s = this.archive.stats;
-    const c = this.archive.chronicle;
+    const highlights = this.collectRealHighlights();
     this.root.innerHTML = `
-      <div class="a7-signoff-stage">
-        <img src="${ASSETS.world.alpsBloom}" alt="阿尔卑斯花海" class="a7-signoff-bg" />
+      <div class="a7-signoff-quiet" style="background-image:url('${ASSETS.world.alpsBloom}')">
         <div class="a7-signoff-scrim"></div>
-
         <div class="a7-signoff-card">
-          <div class="a7-offair-pill">● OFF AIR · 正式下播</div>
-          <img src="${ASSETS.daxian.avatar}" alt="笑死了大仙" class="a7-signoff-avatar" />
-          <h2 class="a7-signoff-title">2026 圣诞特别直播 · 圆满下播</h2>
-          <p class="a7-signoff-desc">
-            这一场从直播间飞到洛杉矶、瑞士小镇、阿尔卑斯木屋与春日花海的旅途，就正式下播啦。
-            之后不再回到旧直播间，但你的<b>永久圣诞世界</b>、所有亲手留下的纪念物与粒子实验室，会一直为你亮着灯。
-          </p>
+          <div class="a7-signoff-badge">圣诞特别场 · 即将下播</div>
+          <h2 class="a7-signoff-title">花谷清晨的风停了</h2>
 
-          <div class="a7-mini-stats">
-            <div><b>${s.callersHandled}</b><span>接待观众</span></div>
-            <div><b>${c.vulgarCoins ?? 0}</b><span>留存俗钱</span></div>
-            <div><b>${(c.cabinPlacements || []).length}</b><span>木屋纪念</span></div>
-            <div><b>${(c.annualAwards || []).length}</b><span>年度称号</span></div>
+          <div class="a7-closing-dialog">
+            <div class="a7-cd-line viewer"><b>两点还不睡（弹幕）：</b>大仙，明天还播吗？</div>
+            <div class="a7-cd-line host"><b>笑死了大仙：</b>这个得先让我给自己算一卦。</div>
           </div>
 
-          <button type="button" class="btn-gold v4-main-cta" id="a7EnterWorldBtn">
-            🎄 正式下播 · 推开永久圣诞世界
+          <div class="a7-highlights-box">
+            <div class="a7-hl-label">今晚真实留下的几个画面</div>
+            ${highlights.map((h) => `<div class="a7-hl-item">✦ ${this.escapeHtml(h)}</div>`).join('')}
+          </div>
+
+          <button type="button" class="btn-gold a7-signoff-btn" id="a7FormalSignOffBtn">
+            🌙 正式下播
           </button>
         </div>
       </div>
     `;
 
-    this.root.querySelector('#a7EnterWorldBtn')?.addEventListener('click', () => {
+    this.root.querySelector('#a7FormalSignOffBtn')?.addEventListener('click', () => {
       this.cb.onSound?.('christmas');
       this.archive.signedOffOnce = true;
+      this.archive.completedAt = new Date().toISOString();
       this.persistArchive();
       this.showingSignOff = false;
       this.render();
     });
   }
 
-  // ==================== PERMANENT CHRISTMAS WORLD HUB ====================
+  // =========================================================================
+  // 2. MINIMALIST 1-SCREEN ALPINE SANCTUARY
+  // =========================================================================
 
-  private renderPermanentWorldHub(): void {
+  private renderSanctuary(): void {
     this.root.innerHTML = `
-      <div class="a7-hub">
-        <header class="a7-hub-head">
-          <div class="a7-hub-brand">
-            <img src="${ASSETS.daxian.avatar}" alt="大仙" />
-            <div>
-              <div class="a7-hub-title">笑死了大仙 · 永久圣诞世界</div>
-              <div class="a7-hub-sub">2026 圣诞旅途已圆满归档 · 随时重游与整活</div>
+      <div class="a7-sanctuary" style="background-image:url('${ASSETS.world.alpsBloom}')">
+        <div class="a7-sanctuary-scrim"></div>
+
+        <div class="a7-sanctuary-body">
+          <header class="a7-sanctuary-head">
+            <div class="a7-sanctuary-kicker">2026 圣诞特别场</div>
+            <h1 class="a7-sanctuary-title">阿尔卑斯 · 冬雪与花开</h1>
+            <p class="a7-sanctuary-sub">雪会化，花会开，圣诞快乐。</p>
+          </header>
+
+          <div class="a7-sanctuary-actions">
+            <button type="button" class="btn-gold a7-primary-btn" id="a7ReplayMiracleBtn">
+              ✨ 重温今晚的圣诞奇迹
+            </button>
+            <button type="button" class="a7-glass-btn" id="a7ReadLetterBtn">
+              ✉️ 重读圣诞来信
+            </button>
+
+            <div class="a7-secondary-row">
+              <button type="button" class="a7-subtle-btn" id="a7SavePosterBtn">
+                🖼️ 保存一张纪念图
+              </button>
+              <button type="button" class="a7-subtle-btn" id="a7RestartBtn">
+                🔄 重新开播
+              </button>
             </div>
           </div>
-          <span class="v4-coin-pill">💰 ${this.archive.chronicle.vulgarCoins ?? 0}</span>
-        </header>
 
-        <nav class="a7-hub-tabs">
-          <button type="button" class="a7-tab${this.activeTab === 'world' ? ' active' : ''}" data-tab="world">🏔️ 永久世界</button>
-          <button type="button" class="a7-tab${this.activeTab === 'arcade' ? ' active' : ''}" data-tab="arcade">🎮 自由整活</button>
-          <button type="button" class="a7-tab${this.activeTab === 'report' ? ' active' : ''}" data-tab="report">🖼️ 战报海报</button>
-          <button type="button" class="a7-tab${this.activeTab === 'archive' ? ' active' : ''}" data-tab="archive">📜 生涯档案</button>
-        </nav>
+          <footer class="a7-sanctuary-foot">
+            纪念与来信已保存在当前浏览器，随时回来翻看。
+          </footer>
+        </div>
 
-        <div class="a7-hub-body" id="a7HubBody"></div>
+        <div class="a7-subapp-layer hidden" id="a7SubAppHost"></div>
+        <div class="a7-poster-modal hidden" id="a7PosterModal"></div>
       </div>
-      <div class="a7-subapp-layer hidden" id="a7SubAppLayer"></div>
     `;
 
-    this.subAppContainer = this.root.querySelector('#a7SubAppLayer');
+    this.subAppContainer = this.root.querySelector('#a7SubAppHost');
+    this.posterModal = this.root.querySelector('#a7PosterModal');
 
-    this.root.querySelectorAll('[data-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.activeTab = (btn as HTMLElement).dataset.tab as HubTab;
-        this.cb.onSound?.('wood');
-        this.renderPermanentWorldHub();
-      });
+    this.root.querySelector('#a7ReplayMiracleBtn')?.addEventListener('click', () => {
+      this.cb.onSound?.('magic');
+      this.launchMiracleReplay();
     });
-
-    const body = this.root.querySelector('#a7HubBody')!;
-    if (this.activeTab === 'world') this.renderWorldTab(body);
-    else if (this.activeTab === 'arcade') this.renderArcadeTab(body);
-    else if (this.activeTab === 'report') this.renderReportPosterTab(body);
-    else this.renderArchiveTab(body);
-  }
-
-  private renderWorldTab(body: Element): void {
-    body.innerHTML = `
-      <div class="a7-hero-card" id="openParticleLabBtn">
-        <div class="a7-hero-badge">WebGL 3D · 自由调参</div>
-        <div class="a7-hero-title">✨ 粒子实验室 · 圣诞奇迹</div>
-        <div class="a7-hero-desc">自由切换粒子银河 / 大仙星座 / 3D 圣诞树 / 发光礼盒，换色板、调辉光、挂满 9 件挂件。</div>
-      </div>
-
-      <div class="a7-dest-grid">
-        <button type="button" class="a7-dest-card" data-visit="la">
-          <img src="${ASSETS.world.laBoardwalkPano}" alt="洛杉矶海滨" />
-          <div class="a7-dest-info"><b>🌴 洛杉矶海滨</b><span>2.5D 栈道 · 摩天轮明信片</span></div>
-        </button>
-        <button type="button" class="a7-dest-card" data-visit="swiss">
-          <img src="${ASSETS.world.swissMarketPano}" alt="瑞士圣诞小镇" />
-          <div class="a7-dest-info"><b>❄️ 瑞士圣诞小镇</b><span>雪夜市集 · 雪国列车</span></div>
-        </button>
-        <button type="button" class="a7-dest-card" data-visit="cabin">
-          <img src="${ASSETS.world.alpsCabinLit}" alt="阿尔卑斯木屋" />
-          <div class="a7-dest-info"><b>🔥 阿尔卑斯木屋</b><span>壁炉常亮 · 保留纪念摆放</span></div>
-        </button>
-        <button type="button" class="a7-dest-card" data-visit="bloom">
-          <img src="${ASSETS.world.alpsBloom}" alt="阿尔卑斯花海" />
-          <div class="a7-dest-info"><b>🌸 星空与春日花海</b><span>看流星 · 融雪开花 · 读来信</span></div>
-        </button>
-      </div>
-
-      <button type="button" class="btn-ghost a7-restart-btn" id="a7NewRunBtn">
-        🔄 新开一周目主线剧情（不影响当前永久世界档案）
-      </button>
-    `;
-
-    body.querySelector('#openParticleLabBtn')?.addEventListener('click', () => this.launchParticleLab());
-    body.querySelectorAll('[data-visit]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const dest = (btn as HTMLElement).dataset.visit as 'la' | 'swiss' | 'cabin' | 'bloom';
-        this.launchRevisit(dest);
-      });
+    this.root.querySelector('#a7ReadLetterBtn')?.addEventListener('click', () => {
+      this.cb.onSound?.('glint');
+      this.launchLetter();
     });
-    body.querySelector('#a7NewRunBtn')?.addEventListener('click', () => {
+    this.root.querySelector('#a7SavePosterBtn')?.addEventListener('click', () => {
+      this.cb.onSound?.('stamp');
+      void this.openPosterPreview();
+    });
+    this.root.querySelector('#a7RestartBtn')?.addEventListener('click', () => {
       this.cb.onRestartStory();
     });
-  }
-
-  private renderArcadeTab(body: Element): void {
-    const items = [
-      { id: 'talisman', ico: '🖌️', title: '亲手画符', desc: '重画一张新朱砂符纸存进档案' },
-      { id: 'particle_lab', ico: '🎄', title: '粒子圣诞树调色', desc: '切换 4 种 HDR 光效与挂件' },
-      { id: 'la_free', ico: '🐷', title: '洛杉矶反向猜猪', desc: '重游海滨栈道，继续收谭道友俗钱' },
-      { id: 'swiss_free', ico: '🔮', title: 'DIY 雪山水晶球', desc: '重新搭配底座、微缩雪屋与猪猪' },
-      { id: 'cabin_free', ico: '🎂', title: '木屋布置与切蛋糕', desc: '调整纪念物摆放或再切一块草莓蛋糕' },
-      { id: 'letter', ico: '✉️', title: '重读圣诞来信', desc: '回到阿尔卑斯花海重读专属来信' },
-    ];
-    body.innerHTML = `
-      <div class="a7-arcade-grid">
-        ${items
-          .map(
-            (it) => `
-          <button type="button" class="a7-arcade-card" data-arcade="${it.id}">
-            <div class="a7-ar-ico">${it.ico}</div>
-            <b>${it.title}</b>
-            <span>${it.desc}</span>
-          </button>
-        `
-          )
-          .join('')}
-      </div>
-    `;
-
-    body.querySelectorAll('[data-arcade]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = (btn as HTMLElement).dataset.arcade || '';
-        this.cb.onSound?.('glint');
-        if (id === 'talisman') this.launchFreeTalisman();
-        else if (id === 'particle_lab') this.launchParticleLab();
-        else if (id === 'la_free') this.launchRevisit('la');
-        else if (id === 'swiss_free') this.launchRevisit('swiss');
-        else if (id === 'cabin_free') this.launchRevisit('cabin');
-        else if (id === 'letter') this.launchRevisit('letter');
-      });
-    });
-  }
-
-  private renderReportPosterTab(body: Element): void {
-    const s = this.archive.stats;
-    const c = this.archive.chronicle;
-    const t = this.archive.tan;
-    const graded = c.callerRecords.filter((r) => r.outcome === 'hit' || r.outcome === 'partial' || r.outcome === 'miss');
-    const hits = graded.filter((r) => r.outcome === 'hit' || r.outcome === 'partial').length;
-    const hitRate = graded.length > 0 ? Math.round((hits / graded.length) * 100) : 100;
-
-    body.innerHTML = `
-      <div class="a7-report-grid">
-        <div class="a7-stat-box"><span>摇签 / 接待观众</span><b>${s.sticksShaken} 签 · ${s.callersHandled} 位 (${hitRate}%)</b></div>
-        <div class="a7-stat-box"><span>直播与旅途俗钱</span><b>${c.vulgarCoins ?? 0} 枚</b></div>
-        <div class="a7-stat-box"><span>管教谭道友次数</span><b>${t.muteCount + t.demoteCount + t.kickCount + t.talismanSealCount} 次</b></div>
-        <div class="a7-stat-box"><span>亲手制符 / 切蛋糕</span><b>${c.drawnTalismans.length} 张 / ${c.cakeSlicesShared} 份</b></div>
-      </div>
-
-      <div class="a7-poster-block">
-        <div class="a7-section-lbl">🖼️ 专属纪念海报（3 种风格即时切换）</div>
-        <div class="a7-theme-row">
-          <button type="button" class="v4-opt-pill${this.posterTheme === 'crimson_gold' ? ' active' : ''}" data-pt="crimson_gold">🏮 金红贺岁</button>
-          <button type="button" class="v4-opt-pill${this.posterTheme === 'aurora_snow' ? ' active' : ''}" data-pt="aurora_snow">🌌 雪夜极光</button>
-          <button type="button" class="v4-opt-pill${this.posterTheme === 'spring_bloom' ? ' active' : ''}" data-pt="spring_bloom">🌸 春日花海</button>
-        </div>
-        <canvas width="360" height="540" class="a7-poster-canvas" id="a7PosterCanvas"></canvas>
-        <button type="button" class="btn-gold v4-main-cta" id="a7DownloadPosterBtn">⬇️ 保存专属纪念海报 (PNG)</button>
-      </div>
-    `;
-
-    const canvas = body.querySelector('#a7PosterCanvas') as HTMLCanvasElement;
-    this.drawPoster(canvas);
-
-    body.querySelectorAll('[data-pt]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.posterTheme = (btn as HTMLElement).dataset.pt as PosterThemeId;
-        this.cb.onSound?.('wood');
-        this.renderReportPosterTab(body);
-      });
-    });
-
-    body.querySelector('#a7DownloadPosterBtn')?.addEventListener('click', () => {
-      this.cb.onSound?.('stamp');
-      try {
-        const a = document.createElement('a');
-        a.href = canvas.toDataURL('image/png');
-        a.download = `daxian-2026-christmas-${this.posterTheme}.png`;
-        a.click();
-      } catch {
-        // ignore download block in sandbox
-      }
-    });
-  }
-
-  private drawPoster(canvas: HTMLCanvasElement): void {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const w = canvas.width;
-    const h = canvas.height;
-    const c = this.archive.chronicle;
-    const s = this.archive.stats;
-    const awards = c.annualAwards || [];
-
-    const bgUrl =
-      this.posterTheme === 'crimson_gold'
-        ? ASSETS.world.alpsCabinLit
-        : this.posterTheme === 'aurora_snow'
-        ? ASSETS.world.swissMarketPano
-        : ASSETS.world.alpsBloom;
-
-    const paint = (bgImg: HTMLImageElement | null, avImg: HTMLImageElement | null, postImg: HTMLImageElement | null, sgImg: HTMLImageElement | null) => {
-      ctx.clearRect(0, 0, w, h);
-
-      // Background art cover
-      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        const sc = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight);
-        const dw = bgImg.naturalWidth * sc;
-        const dh = bgImg.naturalHeight * sc;
-        ctx.drawImage(bgImg, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
-      }
-
-      // Theme atmospheric overlay
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      if (this.posterTheme === 'crimson_gold') {
-        grad.addColorStop(0, 'rgba(62, 12, 14, 0.72)');
-        grad.addColorStop(0.5, 'rgba(30, 12, 10, 0.52)');
-        grad.addColorStop(1, 'rgba(22, 8, 8, 0.92)');
-      } else if (this.posterTheme === 'aurora_snow') {
-        grad.addColorStop(0, 'rgba(8, 22, 46, 0.74)');
-        grad.addColorStop(0.5, 'rgba(10, 26, 48, 0.48)');
-        grad.addColorStop(1, 'rgba(6, 12, 26, 0.92)');
-      } else {
-        grad.addColorStop(0, 'rgba(36, 52, 42, 0.52)');
-        grad.addColorStop(0.5, 'rgba(24, 38, 30, 0.42)');
-        grad.addColorStop(1, 'rgba(18, 24, 20, 0.90)');
-      }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-
-      // Ornate gold double frame
-      ctx.strokeStyle = 'rgba(245, 196, 81, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(12, 12, w - 24, h - 24);
-      ctx.strokeStyle = 'rgba(245, 196, 81, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(18, 18, w - 36, h - 36);
-
-      // Header title
-      ctx.fillStyle = '#ffe599';
-      ctx.font = '800 11px "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('2026 CHRISTMAS SPECIAL · 笑死了大仙', w * 0.5, 44);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 22px "PingFang SC", sans-serif';
-      ctx.fillText('《咱们飞过去吧》纪念海报', w * 0.5, 76);
-
-      // Hero avatar badge
-      if (avImg && avImg.complete && avImg.naturalWidth > 0) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(w * 0.5, 148, 46, 0, Math.PI * 2);
-        ctx.fillStyle = '#f5c451';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(w * 0.5, 148, 43, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.drawImage(avImg, w * 0.5 - 43, 148 - 43, 86, 86);
-        ctx.restore();
-      }
-
-      // Two keepsake thumbnails (LA postcard + Snowglobe)
-      if (postImg && postImg.complete && postImg.naturalWidth > 0) {
-        ctx.save();
-        ctx.strokeStyle = '#f5c451';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(32, 212, 140, 102);
-        ctx.drawImage(postImg, 32, 212, 140, 102);
-        ctx.restore();
-      }
-      if (sgImg && sgImg.complete && sgImg.naturalWidth > 0) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(18, 14, 24, 0.72)';
-        ctx.strokeStyle = '#f5c451';
-        ctx.lineWidth = 2;
-        ctx.fillRect(188, 212, 140, 102);
-        ctx.strokeRect(188, 212, 140, 102);
-        const sh = 96;
-        const sw = (sgImg.naturalWidth / Math.max(1, sgImg.naturalHeight)) * sh;
-        ctx.drawImage(sgImg, 258 - sw * 0.5, 215, sw, sh);
-        ctx.restore();
-      }
-
-      // Annual Awards Ribbon
-      ctx.fillStyle = 'rgba(20, 11, 8, 0.76)';
-      ctx.beginPath();
-      ctx.roundRect(28, 330, w - 56, 124, 14);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(245, 196, 81, 0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffd97d';
-      ctx.font = '800 12px "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('🏅 2026 仙界年度荣誉称号', w * 0.5, 354);
-
-      const showAwards = awards.length > 0 ? awards.slice(0, 3) : [{ title: '✈️ 说走就走旅行家', reason: '' }];
-      ctx.fillStyle = '#fff5e0';
-      ctx.font = '800 13.5px "PingFang SC", sans-serif';
-      showAwards.forEach((aw, i) => {
-        ctx.fillText(aw.title, w * 0.5, 382 + i * 24);
-      });
-
-      // Stats footer strip
-      ctx.fillStyle = '#ffe599';
-      ctx.font = '700 11px "PingFang SC", sans-serif';
-      ctx.fillText(
-        `接待观众 ${s.callersHandled} 位 · 留存俗钱 ${c.vulgarCoins ?? 0} · 亲笔符 ${c.drawnTalismans.length} 张`,
-        w * 0.5,
-        482
-      );
-      ctx.fillStyle = 'rgba(255, 244, 220, 0.72)';
-      ctx.font = '600 10px "PingFang SC", sans-serif';
-      ctx.fillText('洛杉矶海滨 → 瑞士雪国列车 → 阿尔卑斯花海 · 2026.12.25', w * 0.5, 506);
-    };
-
-    const bgImg = new Image();
-    const avImg = new Image();
-    const postImg = new Image();
-    const sgImg = new Image();
-    const redraw = () => paint(bgImg, avImg, postImg, sgImg);
-    bgImg.onload = redraw;
-    avImg.onload = redraw;
-    postImg.onload = redraw;
-    sgImg.onload = redraw;
-    bgImg.src = bgUrl;
-    avImg.src = ASSETS.daxian.avatar;
-    postImg.src = c.laPostcard?.dataUrl || ASSETS.world.laSunsets.peach;
-    sgImg.src = c.snowglobe?.previewDataUrl || ASSETS.world.ornaments.snowglobe;
-    redraw();
-  }
-
-  private renderArchiveTab(body: Element): void {
-    const c = this.archive.chronicle;
-    const rules = this.archive.tan.customRules;
-    const awards = c.annualAwards || [];
-
-    body.innerHTML = `
-      <div class="a7-arch-sec">
-        <div class="a7-section-lbl">📸 旅途珍藏影像</div>
-        <div class="a7-gallery-grid">
-          ${c.laPostcard?.dataUrl ? `<div class="a7-gal-item"><img src="${c.laPostcard.dataUrl}" alt="洛杉矶明信片"/><span>洛杉矶明信片</span></div>` : ''}
-          ${c.snowglobe?.previewDataUrl ? `<div class="a7-gal-item"><img src="${c.snowglobe.previewDataUrl}" alt="雪山水晶球"/><span>DIY 水晶球</span></div>` : ''}
-          ${c.treePhotoUrl ? `<div class="a7-gal-item"><img src="${c.treePhotoUrl}" alt="粒子圣诞树"/><span>3D 粒子圣诞树</span></div>` : ''}
-          ${c.bloomPhotoUrl ? `<div class="a7-gal-item"><img src="${c.bloomPhotoUrl}" alt="阿尔卑斯花海"/><span>阿尔卑斯花海</span></div>` : ''}
-          ${c.drawnTalismans.slice(-2).map((t) => `<div class="a7-gal-item"><img src="${t.dataUrl}" alt="${this.escapeHtml(t.label)}"/><span>${this.escapeHtml(t.label)}</span></div>`).join('')}
-        </div>
-      </div>
-
-      <div class="a7-arch-sec">
-        <div class="a7-section-lbl">🏅 年度称号</div>
-        <div class="a7-pill-list">
-          ${(awards.length ? awards : [{ title: '✈️ 说走就走旅行家', reason: '完整走过 2026 圣诞旅途' }])
-            .map((a) => `<div class="a7-arch-row"><b>${this.escapeHtml(a.title)}</b><span>${this.escapeHtml(a.reason)}</span></div>`)
-            .join('')}
-        </div>
-      </div>
-
-      <div class="a7-arch-sec">
-        <div class="a7-section-lbl">📜 直播间行规与高光时刻</div>
-        <div class="a7-pill-list">
-          ${rules.map((r) => `<div class="a7-arch-row"><b>行规：</b><span>${this.escapeHtml(r)}</span></div>`).join('')}
-          ${c.classicMoments.slice(-5).map((m) => `<div class="a7-arch-row"><span>✨ ${this.escapeHtml(m)}</span></div>`).join('')}
-        </div>
-      </div>
-    `;
-  }
-
-  // ==================== FREE-REVISIT & LAB SUB-APPS ====================
-
-  private openSubAppHost(): HTMLElement {
-    this.closeSubApp();
-    if (!this.subAppContainer) throw new Error('SubApp host missing');
-    this.subAppContainer.classList.remove('hidden');
-    this.subAppContainer.innerHTML = `<button type="button" class="a7-floating-back" id="a7SubBackBtn">← 返回永久世界</button><div class="a7-subapp-mount" id="a7SubMount"></div>`;
-    this.subAppContainer.querySelector('#a7SubBackBtn')?.addEventListener('click', () => this.closeSubApp());
-    return this.subAppContainer.querySelector('#a7SubMount')!;
   }
 
   private closeSubApp(): void {
@@ -542,83 +261,17 @@ export class V4Act7WorldOverlay {
       this.subAppContainer.innerHTML = '';
       this.subAppContainer.classList.add('hidden');
     }
-    this.renderPermanentWorldHub();
   }
 
-  private launchParticleLab(): void {
+  private launchMiracleReplay(): void {
     this.closeSubApp();
     if (!this.subAppContainer) return;
     this.subAppContainer.classList.remove('hidden');
     this.subAppContainer.innerHTML = '';
-    this.activeSubApp = new V4Act5ParticlesOverlay(
-      this.subAppContainer,
-      this.archive.stats,
-      this.archive.chronicle,
-      {
-        onSound: (s) => this.cb.onSound?.(s),
-        onTreePhotoSaved: (url) => {
-          this.archive.chronicle.treePhotoUrl = url;
-          this.persistArchive();
-        },
-        onComplete: () => this.closeSubApp(),
-      },
-      {
-        labMode: true,
-        onExitLab: () => this.closeSubApp(),
-      }
-    );
-  }
 
-  private launchFreeTalisman(): void {
-    const mount = this.openSubAppHost();
-    this.activeSubApp = new TalismanDrawer(
-      mount,
-      (res) => {
-        this.archive.chronicle.drawnTalismans.push({
-          label: res.label,
-          dataUrl: res.dataUrl,
-          createdAt: Date.now(),
-          slappedOnTan: false,
-        });
-        this.persistArchive();
-        this.closeSubApp();
-      },
-      () => this.closeSubApp()
-    );
-  }
-
-  private launchRevisit(dest: 'la' | 'swiss' | 'cabin' | 'bloom' | 'letter'): void {
-    const freeProg: V4StoryProgress = {
-      act: 'act7_signoff',
-      act1Step: 'done',
-      laLanded: true,
-      laExploredSpots: [],
-      laCluesFound: ['prints', 'shop'],
-      laPiggyFound: true,
-      laReversePiggyDone: false,
-      laFerrisDone: false,
-      laLondonCameoDone: true,
-      laDaxianX: 0.45,
-      swissLanded: true,
-      swissMarketSpots: [],
-      swissBargainDone: false,
-      swissSnowglobeDone: false,
-      swissTrackPhase: 'dispatch_crew',
-      swissTrainDone: false,
-      swissDaxianX: 0.42,
-      cabinDoorOpened: true,
-      cabinFireplaceLit: true,
-      cabinExploredSpots: [],
-      cabinPlacementsDone: false,
-      cabinCallbacksDone: false,
-      cabinAwardsDone: false,
-      cabinCakeDone: false,
-    };
-
-    if (dest === 'bloom' || dest === 'letter') {
-      this.closeSubApp();
+    const mountBloom = () => {
+      this.activeSubApp?.destroy();
       if (!this.subAppContainer) return;
-      this.subAppContainer.classList.remove('hidden');
       this.subAppContainer.innerHTML = '';
       this.activeSubApp = new V4Act6BloomOverlay(
         this.subAppContainer,
@@ -632,76 +285,165 @@ export class V4Act7WorldOverlay {
         },
         {
           freeRevisit: true,
-          openLetterDirectly: dest === 'letter',
+          alreadyThawing: true,
           onExitRevisit: () => this.closeSubApp(),
         }
       );
-      return;
+    };
+
+    this.activeSubApp = new V4Act5ParticlesOverlay(
+      this.subAppContainer,
+      this.archive.stats,
+      this.archive.chronicle,
+      {
+        onSound: (s) => this.cb.onSound?.(s),
+        onTreePhotoSaved: (url) => {
+          this.archive.chronicle.treePhotoUrl = url;
+          this.persistArchive();
+        },
+        onComplete: mountBloom,
+      },
+      {
+        labMode: false,
+        onExitLab: () => this.closeSubApp(),
+      }
+    );
+  }
+
+  private launchLetter(): void {
+    this.closeSubApp();
+    if (!this.subAppContainer) return;
+    this.subAppContainer.classList.remove('hidden');
+    this.subAppContainer.innerHTML = '';
+    this.activeSubApp = new V4Act6BloomOverlay(
+      this.subAppContainer,
+      {
+        onSound: (s) => this.cb.onSound?.(s),
+        onComplete: () => this.closeSubApp(),
+      },
+      {
+        freeRevisit: true,
+        openLetterDirectly: true,
+        onExitRevisit: () => this.closeSubApp(),
+      }
+    );
+  }
+
+  private async openPosterPreview(): Promise<void> {
+    if (!this.posterModal) return;
+    const dataUrl = await this.generateCleanAlpinePoster();
+    this.posterModal.classList.remove('hidden');
+    this.posterModal.innerHTML = `
+      <div class="a7-poster-card">
+        <div class="a7-pm-head">
+          <span>🖼️ 2026 圣诞夜纪念图</span>
+          <button type="button" class="icon-close-btn" id="a7ClosePosterBtn">✕</button>
+        </div>
+        <img src="${dataUrl}" alt="2026圣诞夜纪念图" class="a7-poster-preview" />
+        <div class="a7-pm-actions">
+          <a href="${dataUrl}" download="笑死了大仙-2026圣诞留念.png" class="btn-gold a7-dl-btn">⬇️ 保存到相册</a>
+        </div>
+      </div>
+    `;
+    this.posterModal.querySelector('#a7ClosePosterBtn')?.addEventListener('click', () => {
+      this.posterModal?.classList.add('hidden');
+      if (this.posterModal) this.posterModal.innerHTML = '';
+    });
+  }
+
+  private async generateCleanAlpinePoster(): Promise<string> {
+    const W = 720;
+    const H = 1040;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d')!;
+
+    const loadImg = (url: string): Promise<HTMLImageElement | null> =>
+      new Promise((res) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => res(im);
+        im.onerror = () => res(null);
+        im.src = url;
+      });
+
+    const bg = await loadImg(ASSETS.world.alpsBloom);
+    const heroAvatar = await loadImg(ASSETS.daxian.avatar);
+    const highlights = this.collectRealHighlights();
+
+    if (bg) {
+      const s = Math.max(W / bg.naturalWidth, H / bg.naturalHeight);
+      const dw = bg.naturalWidth * s;
+      const dh = bg.naturalHeight * s;
+      ctx.drawImage(bg, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
+    } else {
+      ctx.fillStyle = '#182438';
+      ctx.fillRect(0, 0, W, H);
     }
 
-    const mount = this.openSubAppHost();
-    if (dest === 'la') {
-      this.activeSubApp = new V4Act2LAOverlay(mount, freeProg, this.archive.tan, this.archive.chronicle, {
-        onSound: (s) => this.cb.onSound?.(s),
-        onProgressChange: () => {},
-        onAddCoins: (d) => {
-          this.archive.chronicle.vulgarCoins = Math.max(0, (this.archive.chronicle.vulgarCoins || 0) + d);
-          this.persistArchive();
-        },
-        onPostcardSaved: (card) => {
-          this.archive.chronicle.laPostcard = card;
-          this.persistArchive();
-        },
-        onMoment: () => {},
-        onComplete: () => this.closeSubApp(),
-      });
-    } else if (dest === 'swiss') {
-      this.activeSubApp = new V4Act3SwissOverlay(mount, freeProg, this.archive.tan, this.archive.chronicle, {
-        onSound: (s) => this.cb.onSound?.(s),
-        onProgressChange: () => {},
-        onSpendOrGiftCoins: (d) => {
-          this.archive.chronicle.vulgarCoins = Math.max(0, (this.archive.chronicle.vulgarCoins || 0) + d);
-          this.persistArchive();
-        },
-        onSnowglobeSaved: (sg) => {
-          this.archive.chronicle.snowglobe = sg;
-          this.persistArchive();
-        },
-        onTrainPhotoSaved: (url) => {
-          this.archive.chronicle.trainPhotoUrl = url;
-          this.persistArchive();
-        },
-        onMoment: () => {},
-        onComplete: () => this.closeSubApp(),
-      });
-    } else {
-      this.activeSubApp = new V4Act4CabinOverlay(
-        mount,
-        freeProg,
-        this.archive.stats,
-        this.archive.tan,
-        this.archive.chronicle,
-        {
-          onSound: (s) => this.cb.onSound?.(s),
-          onProgressChange: () => {},
-          onPlacementsSaved: (pl) => {
-            this.archive.chronicle.cabinPlacements = pl;
-            this.persistArchive();
-          },
-          onAwardsGenerated: () => {},
-          onCakeShared: (n) => {
-            this.archive.chronicle.cakeSlicesShared += n;
-            this.persistArchive();
-          },
-          onAddCoins: (d) => {
-            this.archive.chronicle.vulgarCoins = Math.max(0, (this.archive.chronicle.vulgarCoins || 0) + d);
-            this.persistArchive();
-          },
-          onMoment: () => {},
-          onComplete: () => this.closeSubApp(),
-        }
-      );
+    // Gentle frosted dusk gradient over bottom half for crisp typography
+    const scrim = ctx.createLinearGradient(0, 0, 0, H);
+    scrim.addColorStop(0, 'rgba(12, 18, 32, 0.22)');
+    scrim.addColorStop(0.45, 'rgba(12, 18, 32, 0.35)');
+    scrim.addColorStop(1, 'rgba(10, 14, 24, 0.90)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle hairline gold border
+    ctx.strokeStyle = 'rgba(255, 224, 150, 0.48)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+
+    // Header
+    ctx.fillStyle = '#fde6b0';
+    ctx.font = '700 18px "Noto Sans SC", sans-serif';
+    ctx.fillText('2026·12·25  ✦  阿尔卑斯花谷', 48, 72);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 42px "Noto Sans SC", sans-serif';
+    ctx.fillText('圣诞夜留念', 48, 128);
+
+    // Avatar badge at bottom card
+    if (heroAvatar) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(88, 730, 36, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(heroAvatar, 52, 694, 72, 72);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255, 224, 150, 0.72)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(88, 730, 36, 0, Math.PI * 2);
+      ctx.stroke();
     }
+
+    ctx.fillStyle = '#ffebc0';
+    ctx.font = '700 22px "Noto Sans SC", sans-serif';
+    ctx.fillText('「既然还没到花开的时候，那本仙先给你们预览一下。」', 142, 724);
+    ctx.fillStyle = 'rgba(255, 244, 224, 0.72)';
+    ctx.font = '500 17px "Noto Sans SC", sans-serif';
+    ctx.fillText('—— 笑死了大仙 & 谭道友', 142, 754);
+
+    // Genuine highlights ONLY
+    ctx.fillStyle = '#fde6b0';
+    ctx.font = '700 18px "Noto Sans SC", sans-serif';
+    ctx.fillText('今晚留下的几件事', 48, 818);
+
+    ctx.font = '500 19px "Noto Sans SC", sans-serif';
+    ctx.fillStyle = '#fffaf2';
+    highlights.forEach((line, idx) => {
+      const y = 856 + idx * 34;
+      const truncated = line.length > 31 ? line.slice(0, 31) + '…' : line;
+      ctx.fillText(`✦  ${truncated}`, 48, y);
+    });
+
+    ctx.fillStyle = 'rgba(255, 232, 188, 0.56)';
+    ctx.font = '500 15px "Noto Sans SC", sans-serif';
+    ctx.fillText('雪会化，花会开 · 笑死了大仙 2026 圣诞特别场', 48, H - 52);
+
+    return canvas.toDataURL('image/png');
   }
 
   private escapeHtml(s: string): string {

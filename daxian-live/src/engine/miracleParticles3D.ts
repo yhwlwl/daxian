@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ASSETS } from '../game/assets';
 
 export type MiracleStageId = 'talisman' | 'galaxy' | 'constellation' | 'tree' | 'gift' | 'supernova';
 export type MiraclePaletteId = 'classic' | 'aurora' | 'champagne' | 'rose';
@@ -27,44 +28,51 @@ export interface MiracleEngineOptions {
   onConstellationProgress?: (litCount: number, total: number, completed: boolean) => void;
 }
 
-// 20-star silhouette of 戴眼镜的大仙兔 (tall bunny ears, Daoist cap, face contour, twin round glasses, cheeky smile)
+// 25-star silhouette of 笑死了大仙: tall tapered bunny ears, centered Daoist cap, round bunny cheeks,
+// iconic rounded-square glasses anchor stars, buck teeth + cheeky tongue arc!
 const DAXIAN_CONSTELLATION_PTS: Array<[number, number, number]> = [
-  // Left ear (0..3)
-  [-0.78, 1.32, 0.06],
-  [-1.12, 2.48, -0.04],
-  [-0.64, 2.58, 0.04],
-  [-0.38, 1.46, 0.06],
-  // Daoist tall cap (4..7)
-  [-0.34, 1.50, 0.10],
-  [-0.30, 2.16, 0.12],
-  [0.30, 2.16, 0.12],
-  [0.34, 1.50, 0.10],
-  // Right ear (8..10)
-  [0.64, 2.58, 0.04],
-  [1.12, 2.48, -0.04],
-  [0.78, 1.32, 0.06],
-  // Face lower contour (11..13)
-  [1.08, 0.34, 0.05],
-  [0.0, -0.76, 0.10],
-  [-1.08, 0.34, 0.05],
-  // Left big round glasses outer & inner (14..15)
-  [-0.84, 0.48, 0.22],
-  [-0.12, 0.48, 0.24],
-  // Right big round glasses inner & outer (16..17)
-  [0.12, 0.48, 0.24],
-  [0.84, 0.48, 0.22],
-  // Cheeky smile (18..19)
-  [-0.36, -0.22, 0.18],
-  [0.36, -0.22, 0.18],
+  // Left bunny ear (0..3)
+  [-0.68, 1.40, 0.08],
+  [-1.08, 2.74, -0.02], // 1: Hero left ear peak
+  [-0.64, 2.86, 0.04],  // 2: Hero left ear inner tip
+  [-0.36, 1.56, 0.08],
+  // Right bunny ear (4..7)
+  [0.36, 1.56, 0.08],
+  [0.64, 2.86, 0.04],   // 5: Hero right ear inner tip
+  [1.08, 2.74, -0.02],  // 6: Hero right ear peak
+  [0.68, 1.40, 0.08],
+  // Centered Daoist tall cap + jade crest (8..12)
+  [-0.38, 1.58, 0.12],
+  [-0.30, 2.18, 0.14],
+  [0.00, 2.36, 0.16],   // 10: Hero Daoist cap peak
+  [0.30, 2.18, 0.14],
+  [0.38, 1.58, 0.12],
+  // Wide bunny cheeks & chin contour (13..15)
+  [1.16, 0.42, 0.06],   // 13: Hero right cheek
+  [0.00, -0.86, 0.12],  // 14: Hero chin
+  [-1.16, 0.42, 0.06],  // 15: Hero left cheek
+  // Iconic rounded-square glasses (temple, center irises, bridge) (16..21)
+  [-0.90, 0.50, 0.24],  // 16: Hero left temple
+  [-0.51, 0.44, 0.26],  // 17: Hero left cyan iris center
+  [-0.14, 0.52, 0.26],
+  [0.14, 0.52, 0.26],
+  [0.51, 0.44, 0.26],   // 20: Hero right cyan iris center
+  [0.90, 0.50, 0.24],   // 21: Hero right temple
+  // Cheeky smile + signature buck teeth & sticking tongue apex (22..24)
+  [-0.40, -0.22, 0.18],
+  [0.06, -0.48, 0.20],  // 23: Hero cheeky sticking tongue star
+  [0.40, -0.22, 0.18],
 ];
 
+const HERO_CONSTELLATION_STARS = new Set<number>([1, 2, 5, 6, 10, 13, 14, 15, 16, 17, 20, 21, 23]);
+
 const DAXIAN_CONSTELLATION_EDGES: Array<[number, number]> = [
-  [0, 1], [1, 2], [2, 3], // left ear
-  [3, 4], [4, 5], [5, 6], [6, 7], [4, 7], // Daoist cap
-  [7, 8], [8, 9], [9, 10], // right ear
-  [10, 11], [11, 12], [12, 13], [13, 0], // face contour
-  [15, 16], // glasses bridge
-  [18, 12], [12, 19], [18, 19], // grin
+  [0, 1], [1, 2], [2, 3], // Left ear
+  [4, 5], [5, 6], [6, 7], // Right ear
+  [3, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 4], [8, 12], // Daoist cap
+  [7, 13], [13, 14], [14, 15], [15, 0], // Plush face contour
+  [16, 18], [18, 19], [19, 21], // Top brow frame + bridge
+  [22, 24], [22, 23], [23, 24], // Smile + tongue arc
 ];
 
 // Dual-pass GPU particle budget:
@@ -421,6 +429,12 @@ export class MiracleParticles3DEngine {
   private constellationLineMat: THREE.LineBasicMaterial | null = null;
   private starRingMesh: THREE.Group | null = null;
   private glassesGroup: THREE.Group | null = null;
+  private cascadeRunning = false;
+
+  // Grounded Alpine winter-to-spring backdrop planes
+  private nightBackdropMesh: THREE.Mesh | null = null;
+  private valleyPortalMesh: THREE.Mesh | null = null;
+  private valleyPortalMat: THREE.MeshBasicMaterial | null = null;
 
   private bgPoints: THREE.Points | null = null;
   private fallbackCanvas: HTMLCanvasElement | null = null;
@@ -505,7 +519,7 @@ export class MiracleParticles3DEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x040715);
-    this.scene.fog = new THREE.FogExp2(0x040818, 0.028);
+    this.scene.fog = new THREE.FogExp2(0x040818, 0.011);
 
     const aspect = width / height;
     this.camZ = aspect < 0.72 ? 11.4 : 8.5;
@@ -524,6 +538,7 @@ export class MiracleParticles3DEngine {
     this.worldGroup.position.y = aspect < 0.72 ? 0.66 : 0.10;
     this.scene.add(this.worldGroup);
 
+    this.buildAlpineBackdrop(aspect);
     this.buildBackgroundCosmos();
     this.buildVolumetricAuras();
     this.buildAllFormations(null);
@@ -542,6 +557,44 @@ export class MiracleParticles3DEngine {
     this.bindEvents();
     this.lastTime = performance.now();
     this.startLoop();
+  }
+
+  private buildAlpineBackdrop(aspect: number): void {
+    if (!this.scene) return;
+    // Far moonlit snowy Alps plane dimmed safely below bloom threshold (0x4c5d80 ~ 0.34 lum)
+    // so every galaxy/constellation/tree particle sits grounded over the cabin's Alpine night peaks!
+    const nightTex = this.textureLoader.load(ASSETS.world.alpsNight);
+    nightTex.colorSpace = THREE.SRGBColorSpace;
+    const h = 25;
+    const w = Math.max(25, h * Math.max(aspect, 1));
+    const nightMat = new THREE.MeshBasicMaterial({
+      map: nightTex,
+      color: 0x4c5d80,
+      fog: false,
+      depthWrite: false,
+    });
+    this.nightBackdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), nightMat);
+    this.nightBackdropMesh.position.set(0, -0.4, -18);
+    this.nightBackdropMesh.renderOrder = -10;
+    this.scene.add(this.nightBackdropMesh);
+
+    // Expanding spring Alpine valley portal revealed from Gift Box -> continuous into Act 6!
+    const bloomTex = this.textureLoader.load(ASSETS.world.alpsBloom);
+    bloomTex.colorSpace = THREE.SRGBColorSpace;
+    this.valleyPortalMat = new THREE.MeshBasicMaterial({
+      map: bloomTex,
+      color: 0xdbe6f4,
+      transparent: true,
+      opacity: 0,
+      fog: false,
+      depthWrite: false,
+    });
+    this.valleyPortalMesh = new THREE.Mesh(new THREE.CircleGeometry(7.2, 48), this.valleyPortalMat);
+    this.valleyPortalMesh.position.set(0, 0.35, -3.2);
+    this.valleyPortalMesh.scale.set(0.16, 0.16, 1);
+    this.valleyPortalMesh.visible = false;
+    this.valleyPortalMesh.renderOrder = -4;
+    this.scene.add(this.valleyPortalMesh);
   }
 
   private createRadialGlowTexture(): THREE.CanvasTexture {
@@ -974,46 +1027,55 @@ export class MiracleParticles3DEngine {
         }
       }
 
-      // ---- 3B. Daxian Glasses Rabbit Constellation Sparkles ----
+      // ---- 3B. Daxian Rounded-Square Glasses Rabbit Constellation Sparkles ----
       {
-        if (i < 1500) {
-          // Shimmering twin round golden glasses rims
-          const isLeft = i < 750;
-          const ang = ((i % 750) / 750) * Math.PI * 2;
-          const cx = isLeft ? -0.48 : 0.48;
-          const rad = 0.36 + (Math.random() - 0.5) * 0.025;
-          sConstellation.pos[i3] = cx + Math.cos(ang) * rad;
-          sConstellation.pos[i3 + 1] = 0.48 + Math.sin(ang) * rad;
+        if (i < 1600) {
+          // Luminous twin ROUNDED-SQUARE golden glasses rims (matching Daxian's tortoiseshell frames)
+          const isLeft = i < 800;
+          const a = ((i % 800) / 800) * Math.PI * 2;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          const rx = 0.37 + (Math.random() - 0.5) * 0.022;
+          const ry = 0.29 + (Math.random() - 0.5) * 0.022;
+          const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.62) * rx;
+          const sy = Math.sign(sa) * Math.pow(Math.abs(sa), 0.62) * ry;
+          const cx = isLeft ? -0.51 : 0.51;
+          sConstellation.pos[i3] = cx + sx;
+          sConstellation.pos[i3 + 1] = 0.44 + sy;
           sConstellation.pos[i3 + 2] = 0.22;
           sConstellation.col[i3] = 1.0; sConstellation.col[i3 + 1] = 0.84; sConstellation.col[i3 + 2] = 0.34;
-          sConstellation.size[i] = 5.4;
-          sConstellation.role[i] = 0.58;
-        } else if (i < 2200) {
-          // 20 blazing diamond anchor stars
-          const node = DAXIAN_CONSTELLATION_PTS[i % DAXIAN_CONSTELLATION_PTS.length];
-          const r = Math.pow(Math.random(), 2.2) * 0.07;
+          sConstellation.size[i] = i % 16 === 0 ? 9.5 : 5.4;
+          sConstellation.role[i] = i % 16 === 0 ? 0.90 : 0.58;
+        } else if (i < 2350) {
+          // Blazing anchor stars with crisp magnitude hierarchy
+          const nodeIdx = i % DAXIAN_CONSTELLATION_PTS.length;
+          const node = DAXIAN_CONSTELLATION_PTS[nodeIdx];
+          const isHero = HERO_CONSTELLATION_STARS.has(nodeIdx);
+          const r = Math.pow(Math.random(), 2.4) * (isHero ? 0.08 : 0.045);
           const a = Math.random() * Math.PI * 2;
           sConstellation.pos[i3] = node[0] + Math.cos(a) * r;
           sConstellation.pos[i3 + 1] = node[1] + Math.sin(a) * r;
           sConstellation.pos[i3 + 2] = node[2] + 0.05;
-          sConstellation.col[i3] = 1.0; sConstellation.col[i3 + 1] = 0.92; sConstellation.col[i3 + 2] = 0.58;
-          sConstellation.size[i] = i % 3 === 0 ? 11.2 : 6.2;
-          sConstellation.role[i] = i % 3 === 0 ? 0.96 : 0.65;
-        } else if (i < 3600) {
+          sConstellation.col[i3] = 1.0;
+          sConstellation.col[i3 + 1] = isHero ? 0.94 : 0.84;
+          sConstellation.col[i3 + 2] = isHero ? 0.62 : 0.98;
+          sConstellation.size[i] = isHero ? (i % 2 === 0 ? 13.8 : 7.8) : 6.4;
+          sConstellation.role[i] = isHero && i % 2 === 0 ? 0.98 : 0.64;
+        } else if (i < 3700) {
           const edge = DAXIAN_CONSTELLATION_EDGES[i % DAXIAN_CONSTELLATION_EDGES.length];
           const pA = DAXIAN_CONSTELLATION_PTS[edge[0]];
           const pB = DAXIAN_CONSTELLATION_PTS[edge[1]];
           const t = Math.random();
-          sConstellation.pos[i3] = pA[0] + (pB[0] - pA[0]) * t + (Math.random() - 0.5) * 0.03;
-          sConstellation.pos[i3 + 1] = pA[1] + (pB[1] - pA[1]) * t + (Math.random() - 0.5) * 0.03;
+          sConstellation.pos[i3] = pA[0] + (pB[0] - pA[0]) * t + (Math.random() - 0.5) * 0.025;
+          sConstellation.pos[i3 + 1] = pA[1] + (pB[1] - pA[1]) * t + (Math.random() - 0.5) * 0.025;
           sConstellation.pos[i3 + 2] = pA[2] + (pB[2] - pA[2]) * t;
           sConstellation.col[i3] = 0.72; sConstellation.col[i3 + 1] = 0.90; sConstellation.col[i3 + 2] = 1.0;
-          sConstellation.size[i] = 4.0 + Math.random() * 1.8;
+          sConstellation.size[i] = 3.8 + Math.random() * 1.8;
           sConstellation.role[i] = 0.42;
         } else {
-          const ang = ((i - 3600) / (SPARKLE_COUNT - 3600)) * Math.PI * 2;
-          sConstellation.pos[i3] = Math.cos(ang) * 2.48;
-          sConstellation.pos[i3 + 1] = Math.sin(ang) * 2.48 + 0.68;
+          const ang = ((i - 3700) / (SPARKLE_COUNT - 3700)) * Math.PI * 2;
+          sConstellation.pos[i3] = Math.cos(ang) * 2.54;
+          sConstellation.pos[i3 + 1] = Math.sin(ang) * 2.54 + 0.72;
           sConstellation.pos[i3 + 2] = -0.62;
           sConstellation.col[i3] = 0.56; sConstellation.col[i3 + 1] = 0.78; sConstellation.col[i3 + 2] = 1.0;
           sConstellation.size[i] = i % 14 === 0 ? 9.5 : 4.2;
@@ -1372,17 +1434,21 @@ export class MiracleParticles3DEngine {
     this.constellationLineMat = new THREE.LineBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       blending: THREE.AdditiveBlending,
     });
     this.constellationGroup.add(new THREE.LineSegments(this.constellationLineGeo, this.constellationLineMat));
 
     this.glassesGroup = new THREE.Group();
-    const makeLens = (cx: number) => {
+    const makeRoundedSquareLens = (cx: number, cy = 0.44, rx = 0.37, ry = 0.29) => {
       const pts: THREE.Vector3[] = [];
-      for (let k = 0; k < 40; k++) {
-        const a = (k / 40) * Math.PI * 2;
-        pts.push(new THREE.Vector3(cx + Math.cos(a) * 0.36, 0.48 + Math.sin(a) * 0.36, 0.24));
+      for (let k = 0; k < 48; k++) {
+        const a = (k / 48) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.62) * rx;
+        const sy = Math.sign(sa) * Math.pow(Math.abs(sa), 0.62) * ry;
+        pts.push(new THREE.Vector3(cx + sx, cy + sy, 0.24));
       }
       const g = new THREE.BufferGeometry().setFromPoints(pts);
       const m = new THREE.LineBasicMaterial({
@@ -1393,22 +1459,44 @@ export class MiracleParticles3DEngine {
       });
       return new THREE.LineLoop(g, m);
     };
-    this.glassesGroup.add(makeLens(-0.48), makeLens(0.48));
+    const makeFrameBar = (ax: number, ay: number, bx: number, by: number) => {
+      const g = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(ax, ay, 0.24),
+        new THREE.Vector3(bx, by, 0.24),
+      ]);
+      const m = new THREE.LineBasicMaterial({
+        color: 0xffdc6b,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending,
+      });
+      return new THREE.Line(g, m);
+    };
+
+    this.glassesGroup.add(
+      makeRoundedSquareLens(-0.51),
+      makeRoundedSquareLens(0.51),
+      makeFrameBar(-0.14, 0.50, 0.14, 0.50),
+      makeFrameBar(-0.88, 0.50, -1.04, 0.46),
+      makeFrameBar(0.88, 0.50, 1.04, 0.46)
+    );
     this.constellationGroup.add(this.glassesGroup);
 
     this.starRingMesh = new THREE.Group();
-    const ringGeo = new THREE.RingGeometry(0.065, 0.095, 24);
+    const smallRingGeo = new THREE.RingGeometry(0.034, 0.052, 24);
+    const heroRingGeo = new THREE.RingGeometry(0.052, 0.076, 24);
     DAXIAN_CONSTELLATION_PTS.forEach((pt, idx) => {
+      const isHero = HERO_CONSTELLATION_STARS.has(idx);
       const mat = new THREE.MeshBasicMaterial({
         color: 0xffe082,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.78,
+        opacity: isHero ? 0.72 : 0.48,
         blending: THREE.AdditiveBlending,
       });
-      const mesh = new THREE.Mesh(ringGeo, mat);
+      const mesh = new THREE.Mesh(isHero ? heroRingGeo : smallRingGeo, mat);
       mesh.position.set(pt[0], pt[1], pt[2] + 0.04);
-      mesh.userData = { starIdx: idx };
+      mesh.userData = { starIdx: idx, isHero };
       this.starRingMesh!.add(mesh);
     });
     this.constellationGroup.add(this.starRingMesh);
@@ -1426,9 +1514,9 @@ export class MiracleParticles3DEngine {
       const anyLit = this.litStars.has(a) || this.litStars.has(b);
       posAttr.setXYZ(i * 2, pA[0], pA[1], pA[2] + 0.03);
       posAttr.setXYZ(i * 2 + 1, pB[0], pB[1], pB[2] + 0.03);
-      const r = bothLit ? 1.0 : anyLit ? 0.52 : 0.20;
-      const g = bothLit ? 0.86 : anyLit ? 0.72 : 0.34;
-      const bl = bothLit ? 0.38 : anyLit ? 0.92 : 0.62;
+      const r = bothLit ? 1.0 : anyLit ? 0.56 : 0.22;
+      const g = bothLit ? 0.88 : anyLit ? 0.76 : 0.36;
+      const bl = bothLit ? 0.42 : anyLit ? 0.94 : 0.64;
       colAttr.setXYZ(i * 2, r, g, bl);
       colAttr.setXYZ(i * 2 + 1, r, g, bl);
     });
@@ -1440,18 +1528,19 @@ export class MiracleParticles3DEngine {
         const mesh = child as THREE.Mesh;
         const mat = mesh.material as THREE.MeshBasicMaterial;
         const lit = this.litStars.has(idx);
+        const isHero = HERO_CONSTELLATION_STARS.has(idx);
         mat.color.setHex(lit ? 0xffe88c : 0x58c4ff);
-        mat.opacity = lit ? 0.96 : 0.56;
-        mesh.scale.setScalar(lit ? 1.25 : 0.88);
+        mat.opacity = lit ? (isHero ? 0.24 : 0.14) : (isHero ? 0.68 : 0.44);
+        mesh.scale.setScalar(lit ? 0.92 : 0.96);
       });
     }
     if (this.glassesGroup) {
-      const glassesLit = this.litStars.size >= 14;
+      const glassesLit = this.litStars.size >= 10;
       this.glassesGroup.children.forEach((child) => {
-        const line = child as THREE.LineLoop;
+        const line = child as THREE.Line;
         const mat = line.material as THREE.LineBasicMaterial;
-        mat.color.setHex(glassesLit ? 0xffe47a : 0x54a8ff);
-        mat.opacity = glassesLit ? 0.96 : 0.44;
+        mat.color.setHex(glassesLit ? 0xffe47a : 0x58b0ff);
+        mat.opacity = glassesLit ? 0.96 : 0.48;
       });
     }
   }
@@ -1571,13 +1660,37 @@ export class MiracleParticles3DEngine {
   }
 
   public igniteConstellationStar(index: number): void {
-    if (index < 0 || index >= DAXIAN_CONSTELLATION_PTS.length) return;
+    if (this.destroyed || index < 0 || index >= DAXIAN_CONSTELLATION_PTS.length) return;
     if (!this.litStars.has(index)) {
       this.litStars.add(index);
       this.refreshConstellationLines();
       const done = this.litStars.size >= DAXIAN_CONSTELLATION_PTS.length;
       if (done) this.constellationDone = true;
       this.opts.onConstellationProgress?.(this.litStars.size, DAXIAN_CONSTELLATION_PTS.length, done);
+    }
+  }
+
+  public igniteConstellationCascade(originX: number, originY: number): void {
+    if (this.cascadeRunning || this.constellationDone) return;
+    this.cascadeRunning = true;
+    const remaining = DAXIAN_CONSTELLATION_PTS.map((pt, idx) => ({
+      idx,
+      dist: Math.hypot(pt[0] - originX, pt[1] - originY),
+    }))
+      .filter((x) => !this.litStars.has(x.idx))
+      .sort((a, b) => a.dist - b.dist);
+
+    remaining.forEach((item, order) => {
+      window.setTimeout(() => {
+        if (this.destroyed || this.currentStage !== 'constellation') return;
+        this.igniteConstellationStar(item.idx);
+        if (order === remaining.length - 1) {
+          this.cascadeRunning = false;
+        }
+      }, order * 34);
+    });
+    if (remaining.length === 0) {
+      this.cascadeRunning = false;
     }
   }
 
@@ -1598,6 +1711,7 @@ export class MiracleParticles3DEngine {
   public completeConstellationAll(): void {
     for (let i = 0; i < DAXIAN_CONSTELLATION_PTS.length; i++) this.litStars.add(i);
     this.constellationDone = true;
+    this.cascadeRunning = false;
     this.refreshConstellationLines();
     this.opts.onConstellationProgress?.(DAXIAN_CONSTELLATION_PTS.length, DAXIAN_CONSTELLATION_PTS.length, true);
   }
@@ -1672,7 +1786,7 @@ export class MiracleParticles3DEngine {
 
   // ==================== POINTER INTERACTION & RENDER LOOP ====================
 
-  private updatePointer3D(clientX: number, clientY: number): void {
+  private updatePointer3D(clientX: number, clientY: number, triggerCascade = false): void {
     if (!this.renderer || !this.camera || !this.worldGroup) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -1687,10 +1801,13 @@ export class MiracleParticles3DEngine {
       if (this.currentStage === 'constellation') {
         DAXIAN_CONSTELLATION_PTS.forEach((pt, idx) => {
           const dist = Math.hypot(hit.x - pt[0], hit.y - pt[1]);
-          if (dist < 0.62) {
+          if (dist < 1.15) {
             this.igniteConstellationStar(idx);
           }
         });
+        if (triggerCascade) {
+          this.igniteConstellationCascade(hit.x, hit.y);
+        }
       }
     }
   }
@@ -1722,7 +1839,7 @@ export class MiracleParticles3DEngine {
       this.lastPx = e.clientX;
       this.lastPy = e.clientY;
       this.dragTotal = 0;
-      this.updatePointer3D(e.clientX, e.clientY);
+      this.updatePointer3D(e.clientX, e.clientY, false);
       try {
         dom.setPointerCapture(e.pointerId);
       } catch {
@@ -1743,14 +1860,17 @@ export class MiracleParticles3DEngine {
         this.rotVelY = dx * 0.14;
         this.rotX = Math.max(-0.40, Math.min(0.46, this.rotX + dy * 0.0036));
       }
-      this.updatePointer3D(e.clientX, e.clientY);
+      const triggerWave = this.currentStage === 'constellation' && this.dragTotal > 18;
+      this.updatePointer3D(e.clientX, e.clientY, triggerWave);
     });
 
     const endDrag = (e: PointerEvent) => {
       if (!this.dragging || e.pointerId !== this.pointerId) return;
       this.dragging = false;
-      if (this.dragTotal < 12 && this.currentStage === 'constellation') {
-        this.igniteNextConstellationBatch(2);
+      if (this.currentStage === 'constellation' && !this.constellationDone) {
+        if (this.dragTotal < 16) {
+          this.igniteConstellationCascade(this.pointer3D.x, this.pointer3D.y);
+        }
       }
     };
     dom.addEventListener('pointerup', endDrag);
@@ -1773,6 +1893,21 @@ export class MiracleParticles3DEngine {
         this.supernovaAmt = Math.min(1.5, this.supernovaAmt + dt * 0.52);
       } else {
         this.supernovaAmt = Math.max(0, this.supernovaAmt - dt * 1.6);
+      }
+
+      // Opening Gift Box blooms miniature spring Alpine valley out toward full screen!
+      if (this.valleyPortalMesh && this.valleyPortalMat) {
+        if (this.supernovaActive) {
+          this.valleyPortalMesh.visible = true;
+          const bloomT = Math.min(1, this.supernovaAmt / 0.95);
+          const easeBloom = 1 - Math.pow(1 - bloomT, 3);
+          const sc = 0.16 + easeBloom * 0.96;
+          this.valleyPortalMesh.scale.set(sc, sc, 1);
+          this.valleyPortalMat.opacity = Math.min(0.88, easeBloom * 0.88);
+        } else {
+          this.valleyPortalMesh.visible = false;
+          this.valleyPortalMat.opacity = 0;
+        }
       }
 
       if (!this.dragging) {
@@ -1798,7 +1933,6 @@ export class MiracleParticles3DEngine {
         this.treeStarAuraMat.opacity = (0.64 + Math.sin(this.elapsed * 2.8) * 0.14) * auraFade;
       }
 
-      // Smooth 3D front-vs-back parallax depth shading on hanging Pixar ornaments!
       this.ornamentSprites.forEach((item) => {
         const cur = item.group.scale.x;
         const target = item.targetScale * (0.2 + 0.8 * auraFade);
@@ -1807,9 +1941,8 @@ export class MiracleParticles3DEngine {
         item.group.position.y = item.basePos.y + Math.sin(this.elapsed * 2.0 + item.phase) * 0.036;
 
         item.group.getWorldPosition(this.tmpWorldPos);
-        // Front hemisphere (z > 0): bright vivid Pixar color, higher renderOrder; back hemisphere: soft shadowy tuck!
         const frontNorm = Math.max(0, Math.min(1, (this.tmpWorldPos.z + 2.2) / 4.2));
-        const shade = 0.44 + frontNorm * 0.34; // 0.44..0.78 -> rich vivid color safely below bloom threshold!
+        const shade = 0.44 + frontNorm * 0.34;
         item.sprite.material.color.setRGB(shade, shade, shade);
         item.sprite.material.opacity = 0.48 + frontNorm * 0.52;
         item.group.renderOrder = this.tmpWorldPos.z >= 0 ? 4 : 0;
@@ -1896,6 +2029,18 @@ export class MiracleParticles3DEngine {
     this.treeStarAuraMat?.dispose();
     (this.galaxyAuraSprite?.material as THREE.Material | undefined)?.dispose();
     (this.giftAuraSprite?.material as THREE.Material | undefined)?.dispose();
+    if (this.nightBackdropMesh) {
+      this.nightBackdropMesh.geometry.dispose();
+      const m = this.nightBackdropMesh.material as THREE.MeshBasicMaterial;
+      m.map?.dispose();
+      m.dispose();
+    }
+    if (this.valleyPortalMesh) {
+      this.valleyPortalMesh.geometry.dispose();
+      const m = this.valleyPortalMesh.material as THREE.MeshBasicMaterial;
+      m.map?.dispose();
+      m.dispose();
+    }
 
     this.bodyGeo?.dispose();
     this.bodyMat?.dispose();

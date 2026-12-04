@@ -6025,3 +6025,540 @@ body {
   font-weight: 800;
   cursor: pointer;
 }
+
+/* ================= V4.5 REDESIGNED SCENES & ALPINE SANCTUARY ================= */
+
+.v4-act2-shell,
+.v4-act3-shell,
+.v4-act4-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0c0a12;
+}
+
+.v4-scene-photo-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.v4-scene-top-pill {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: max(12px, env(safe-area-inset-top)) 12px 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(14, 11, 18, 0.74);
+  border: 1px solid rgba(255, 224, 150, 0.36);
+  backdrop-filter: blur(8px);
+}
+
+.v4-wind-stage-wrap,
+.v4-canvas-stage-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.v4-canvas-stage-wrap.full {
+  position: absolute;
+  inset: 0;
+}
+
+.v4-wind-canvas,
+.v4-stage-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.v4-cake-canvas-wrap {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+}
+
+.v4-cake-canvas {
+  width: 100%;
+  max-width: 390px;
+  height: 268px;
+  border-radius: 18px;
+  display: block;
+  touch-action: none;
+  border: 1px solid rgba(255, 224, 148, 0.32);
+  background: rgba(18, 10, 8, 0.44);
+  backdrop-filter: blur(4px);
+}
+
+.v4-balcony-talisman-wrap {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v4-balcony-tal-canvas {
+  width: 220px;
+  height: 280px;
+  display: block;
+}
+
+.v4-scene-bottom-dock {
+  position: relative;
+  z-index: 6;
+  padding: 12px 12px max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(180deg, rgba(10, 8, 14, 0) 0%, rgba(10, 8, 14, 0.86) 24%, rgba(10, 8, 14, 0.96) 100%);
+}
+
+.v4-mini-danmaku {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: rgba(255, 244, 224, 0.86);
+  background: rgba(20, 14, 18, 0.62);
+  border-radius: 11px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 226, 172, 0.20);
+}
+
+.v4-mini-danmaku b {
+  color: #ffd97d;
+}
+
+.v4-wind-hud-bottom,
+.v4-outcome-card,
+.v4-cozy-card,
+.v4-sunset-guess-card,
+.v4-sunset-reveal-card {
+  background: rgba(22, 15, 18, 0.88);
+  border: 1px solid rgba(245, 196, 81, 0.42);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.v4-wind-tip,
+.v4-cc-line,
+.v4-sg-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #fff6e6;
+}
+
+.v4-cc-sub,
+.v4-sg-sub,
+.v4-sr-line,
+.v4-outcome-sub {
+  font-size: 12.2px;
+  line-height: 1.5;
+  color: rgba(255, 236, 200, 0.86);
+}
+
+.v4-outcome-badge,
+.v4-sr-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.22);
+  border: 1px solid rgba(245, 196, 81, 0.65);
+  color: #ffe399;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.v4-outcome-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #ffffff;
+}
+
+.v4-wind-quick-row,
+.v4-cc-actions,
+.v4-sr-actions,
+.v4-sunset-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v4-cc-actions > button,
+.v4-sr-actions > button {
+  flex: 1;
+  min-width: 120px;
+  font-size: 12.5px;
+  padding: 9px 10px;
+}
+
+.v4-mini-pill {
+  flex: 1;
+  min-width: 86px;
+  font-size: 11.5px;
+  padding: 7px 8px;
+  border-radius: 10px;
+}
+
+.v4-sunset-btn {
+  flex: 1;
+  min-width: 96px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 224, 150, 0.45);
+  background: rgba(36, 24, 30, 0.85);
+  color: #fff4df;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v4-cb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: rgba(255, 242, 212, 0.06);
+  border-radius: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 224, 150, 0.22);
+}
+
+.v4-cb-line {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #ffecc8;
+}
+
+.v4-london-cameo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.v4-london-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.v4-london-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 14, 24, 0.2) 0%, rgba(10, 14, 24, 0.88) 76%);
+}
+
+.v4-london-dialog {
+  position: relative;
+  z-index: 4;
+  margin: 0 12px max(22px, env(safe-area-inset-bottom));
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(18, 16, 26, 0.90);
+  border: 1px solid rgba(245, 196, 81, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v4-london-tag {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 178, 72, 0.22);
+  color: #ffd97d;
+}
+
+.v4-london-line {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff6e6;
+  line-height: 1.45;
+}
+
+.v4-london-tan {
+  font-size: 12.5px;
+  color: rgba(255, 232, 190, 0.9);
+  line-height: 1.45;
+}
+
+/* Act 7 Quiet Sign-Off & Minimalist 1-Screen Alpine Sanctuary */
+.a7-signoff-quiet,
+.a7-sanctuary {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.a7-signoff-scrim,
+.a7-sanctuary-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 12, 22, 0.14) 0%,
+    rgba(8, 12, 22, 0.45) 45%,
+    rgba(8, 11, 20, 0.92) 82%,
+    rgba(8, 10, 18, 0.98) 100%
+  );
+}
+
+.a7-signoff-card {
+  position: relative;
+  z-index: 4;
+  margin: 0 14px max(24px, env(safe-area-inset-bottom));
+  padding: 18px 16px;
+  border-radius: 20px;
+  background: rgba(16, 15, 24, 0.86);
+  border: 1px solid rgba(255, 222, 148, 0.36);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.a7-signoff-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 224, 150, 0.16);
+  color: #ffe39b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.a7-signoff-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.a7-closing-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.a7-cd-line {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #fff2dc;
+}
+
+.a7-cd-line b {
+  color: #ffd97d;
+}
+
+.a7-highlights-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.a7-hl-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(255, 228, 178, 0.72);
+}
+
+.a7-hl-item {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #fffaf0;
+}
+
+.a7-signoff-btn {
+  width: 100%;
+  padding: 12px;
+  font-size: 14.5px;
+}
+
+.a7-sanctuary-body {
+  position: relative;
+  z-index: 4;
+  padding: 20px 18px max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.a7-sanctuary-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.a7-sanctuary-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffe198;
+}
+
+.a7-sanctuary-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.a7-sanctuary-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: rgba(255, 245, 224, 0.86);
+}
+
+.a7-sanctuary-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.a7-primary-btn {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 14.5px;
+}
+
+.a7-glass-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 232, 185, 0.38);
+  background: rgba(24, 22, 34, 0.72);
+  backdrop-filter: blur(10px);
+  color: #fff6e4;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.a7-secondary-row {
+  display: flex;
+  gap: 8px;
+}
+
+.a7-subtle-btn {
+  flex: 1;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 14, 22, 0.56);
+  color: rgba(255, 242, 220, 0.82);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.a7-sanctuary-foot {
+  text-align: center;
+  font-size: 11.2px;
+  color: rgba(255, 240, 212, 0.62);
+}
+
+.a7-poster-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: rgba(6, 8, 16, 0.84);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.a7-poster-modal.hidden {
+  display: none;
+}
+
+.a7-poster-card {
+  width: 100%;
+  max-width: 360px;
+  background: rgba(20, 16, 22, 0.96);
+  border: 1px solid rgba(255, 222, 148, 0.44);
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.a7-pm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffe599;
+}
+
+.a7-poster-preview {
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.a7-pm-actions {
+  display: flex;
+}
+
+.a7-dl-btn {
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+

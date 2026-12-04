@@ -58,7 +58,7 @@ export class V4Act5ParticlesOverlay {
   private palette: MiraclePaletteId = 'classic';
   private bloomLevel = 0.58;
   private constellationLit = 0;
-  private constellationTotal = 20;
+  private constellationTotal = 25;
   private hungIds = new Set<string>();
   private photoSaved = false;
   private talismanDissolved = false;
@@ -110,7 +110,7 @@ export class V4Act5ParticlesOverlay {
         this.constellationTotal = total;
         if (done) {
           this.cb.onSound?.('christmas');
-          this.cb.onMoment?.('在雪山星空连亮戴眼镜的大仙兔星座');
+          this.cb.onMoment?.('在阿尔卑斯雪山夜空点亮戴方框眼镜的大仙兔星座');
         } else {
           this.cb.onSound?.('glint');
         }
@@ -119,13 +119,12 @@ export class V4Act5ParticlesOverlay {
     });
 
     if (this.opts.labMode) {
-      // Pre-hang 5 iconic keepsakes in Particle Lab so it looks glorious immediately
       ALL_ORNAMENTS.slice(0, 5).forEach((o, i) => {
         this.hungIds.add(o.id);
         this.engine?.hangOrnament(o, i);
       });
     } else {
-      // Smooth dramatic opening: hold player's glowing 3D talisman for 1.05s then dissolve into Galaxy!
+      // Hold player's glowing 3D talisman over moonlit Alps briefly, then dissolve into Milky Way!
       this.cb.onSound?.('magic');
       this.dissolveTimer = window.setTimeout(() => {
         this.talismanDissolved = true;
@@ -156,15 +155,15 @@ export class V4Act5ParticlesOverlay {
     const stageTitle =
       this.stage === 'galaxy'
         ? this.talismanDissolved
-          ? '1 / 4 · 粒子银河'
-          : '1 / 4 · 亲笔符分解中'
+          ? '1 / 4 · 借来星河'
+          : '1 / 4 · 亲笔符起势'
         : this.stage === 'constellation'
         ? '2 / 4 · 大仙星座'
         : this.stage === 'tree'
-        ? '3 / 4 · 粒子圣诞树'
+        ? '3 / 4 · 雪山粒子树'
         : this.stage === 'gift'
-        ? '4 / 4 · 圣诞礼物'
-        : '4 / 4 · 漫天星光';
+        ? '4 / 4 · 发光礼盒'
+        : '4 / 4 · 花谷初现';
 
     let bottomBody = '';
     if (this.stage === 'galaxy') {
@@ -172,8 +171,8 @@ export class V4Act5ParticlesOverlay {
         <div class="a5-whisper">
           ${
             this.talismanDissolved
-              ? '亲笔符已化作星尘银河。用手指划过屏幕，牵引星流漩涡。'
-              : '你的亲笔符正在星空中亮起，即将分解成漫天星尘…'
+              ? '还记得开播前那卦吗？既然还没到花开的季节，本仙先把星河借过来。划过夜空可以牵引星流。'
+              : '阳台门推开的一刻，那张亲笔符在雪山月色下散成了满天星尘…'
           }
         </div>
         <button type="button" class="btn-gold a5-cta" id="a5NextConstellationBtn">
@@ -186,51 +185,37 @@ export class V4Act5ParticlesOverlay {
         <div class="a5-whisper">
           ${
             done
-              ? '戴眼镜的大仙兔星座亮满整片夜空了！'
-              : `划过或点亮夜空中的星点（已点亮 ${this.constellationLit}/${this.constellationTotal}），连出大仙轮廓。`
+              ? '戴着方框眼镜的大仙兔星座亮满阿尔卑斯夜空了！'
+              : `在夜空轻轻划过一笔，一并点亮大仙兔的耳朵、方框眼镜与笑脸（${this.constellationLit}/${this.constellationTotal}）。`
           }
         </div>
         <div class="a5-btn-row">
           ${
             !done
-              ? `<button type="button" class="btn-ghost a5-sub-btn" id="a5AutoConnectBtn">✨ 一键连亮星点</button>`
+              ? `<button type="button" class="btn-ghost a5-sub-btn" id="a5AutoConnectBtn">✨ 一键全亮</button>`
               : ''
           }
           <button type="button" class="btn-gold a5-cta" id="a5NextTreeBtn" ${done ? '' : 'disabled'}>
-            ${done ? '🎄 星河聚合 · 升起粒子圣诞树' : `✨ 再点亮 ${this.constellationTotal - this.constellationLit} 颗星`}
+            ${done ? '🎄 星河聚合 · 升起雪山圣诞树' : `✨ 轻划夜空点亮星座 (${this.constellationLit}/${this.constellationTotal})`}
           </button>
         </div>
       `;
     } else if (this.stage === 'tree') {
-      const ornButtons = ALL_ORNAMENTS.map((o) => {
-        const hung = this.hungIds.has(o.id);
-        return `
-          <button type="button" class="a5-orn-chip${hung ? ' hung' : ''}" data-orn-id="${o.id}" ${
-            hung ? 'disabled' : ''
-          }>
-            <img src="${o.url}" alt="${o.label}" />
-            <span>${o.label}${hung ? '✓' : ''}</span>
-          </button>
-        `;
-      }).join('');
-
       bottomBody = `
         <div class="a5-whisper">
-          左右拖动 360° 旋转圣诞树，滑动可拨动粒子；点下方把今晚攒下的纪念物亲手挂上树（不限时欣赏）：
+          雪山脚下升起一整棵星光圣诞树——左右拖动可 360° 欣赏，指尖划过可拨动光尘，想看多久都行。
         </div>
-        <div class="a5-orn-strip">${ornButtons}</div>
         <div class="a5-btn-row">
-          <button type="button" class="btn-ghost a5-sub-btn" id="a5HangAllBtn">✨ 挂满纪念(${this.hungIds.size}/${ALL_ORNAMENTS.length})</button>
-          <button type="button" class="btn-ghost a5-sub-btn" id="a5SnapTreeBtn">${this.photoSaved ? '📸 已留影' : '📸 拍下圣诞树'}</button>
+          <button type="button" class="btn-ghost a5-sub-btn" id="a5SnapTreeBtn">${this.photoSaved ? '📸 已存留影' : '📸 拍张留影'}</button>
+          <button type="button" class="btn-gold a5-cta" id="a5NextGiftBtn">
+            🎁 欣赏够了 · 收拢成圣诞礼盒
+          </button>
         </div>
-        <button type="button" class="btn-gold a5-cta" id="a5NextGiftBtn">
-          🎁 欣赏够了 · 收拢成发光圣诞礼盒
-        </button>
       `;
     } else if (this.stage === 'gift') {
       bottomBody = `
         <div class="a5-whisper">
-          满树星光与所有纪念物收拢成了这只发光礼盒。亲手拆开它吧。
+          整片星光顺着木屋檐角收拢成一只红金发光礼盒——礼盒里面似乎正透出山谷花开的暖光。
         </div>
         <button type="button" class="btn-gold a5-cta a5-pulse-cta" id="a5OpenGiftBtn">
           🎁 亲手拆开圣诞礼物
@@ -239,13 +224,21 @@ export class V4Act5ParticlesOverlay {
     } else {
       bottomBody = `
         <div class="a5-whisper">
-          漫天星光从礼盒里倾泻出来，整片阿尔卑斯雪夜安静了下来…
+          星光从礼盒里涌出，一座提前苏醒的小小春日阿尔卑斯花谷正在眼前展开…
         </div>
         <button type="button" class="btn-gold a5-cta" id="a5EnterAct6Btn" ${this.supernovaReadyForAct6 ? '' : 'disabled'}>
-          ${this.supernovaReadyForAct6 ? '🌙 走进静谧的雪夜与花海' : '✨ 星光正在绽放…'}
+          ${this.supernovaReadyForAct6 ? '🌸 走进礼盒里的雪山花谷' : '✨ 花谷正在展开…'}
         </button>
       `;
     }
+
+    const replayExitBtn = this.opts.onExitLab
+      ? `<button type="button" class="btn-ghost a5-lab-exit" id="a5ReplayExitBtn">返回留念</button>`
+      : `
+        <div class="a5-step-dots">
+          ${[1, 2, 3, 4].map((n) => `<i class="${n <= stageIdx ? 'on' : ''}"></i>`).join('')}
+        </div>
+      `;
 
     this.hudSlot.innerHTML = `
       <header class="a5-top-bar">
@@ -253,9 +246,7 @@ export class V4Act5ParticlesOverlay {
           <span class="a5-dot"></span>
           <span>第五幕 · ${stageTitle}</span>
         </div>
-        <div class="a5-step-dots">
-          ${[1, 2, 3, 4].map((n) => `<i class="${n <= stageIdx ? 'on' : ''}"></i>`).join('')}
-        </div>
+        ${replayExitBtn}
       </header>
 
       <div class="a5-bottom-panel">
@@ -267,6 +258,10 @@ export class V4Act5ParticlesOverlay {
   }
 
   private bindStoryHudEvents(): void {
+    this.hudSlot.querySelector('#a5ReplayExitBtn')?.addEventListener('click', () => {
+      this.opts.onExitLab?.();
+    });
+
     this.hudSlot.querySelector('#a5NextConstellationBtn')?.addEventListener('click', () => {
       clearTimeout(this.dissolveTimer);
       this.talismanDissolved = true;
@@ -285,39 +280,15 @@ export class V4Act5ParticlesOverlay {
       this.cb.onSound?.('christmas');
       this.engine?.transitionTo('tree', 0.48);
       this.engine?.triggerBurstSpin();
-      // Auto-hang 3 core story keepsakes right away so tree sparkles with memories immediately!
-      ['red_piggy', 'snowglobe', 'talisman'].forEach((id, idx) => {
+      // Gently embed 3 real story keepsakes right among the pine boughs
+      ['red_piggy', 'talisman', 'cabin'].forEach((id, idx) => {
         const spec = ALL_ORNAMENTS.find((o) => o.id === id);
         if (spec && !this.hungIds.has(id)) {
           this.hungIds.add(id);
-          this.engine?.hangOrnament(spec, idx);
+          this.engine?.hangOrnament(spec, idx * 2);
         }
       });
-      this.cb.onMoment?.('阿尔卑斯雪夜升起 3D 粒子圣诞树并亲手悬挂本局纪念挂件');
-      this.renderHud();
-    });
-
-    this.hudSlot.querySelectorAll('[data-orn-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = (btn as HTMLElement).dataset.ornId || '';
-        const spec = ALL_ORNAMENTS.find((o) => o.id === id);
-        if (!spec || this.hungIds.has(id)) return;
-        this.hungIds.add(id);
-        this.cb.onSound?.('glint');
-        this.engine?.hangOrnament(spec, this.hungIds.size - 1);
-        this.renderHud();
-      });
-    });
-
-    this.hudSlot.querySelector('#a5HangAllBtn')?.addEventListener('click', () => {
-      this.cb.onSound?.('christmas');
-      ALL_ORNAMENTS.forEach((spec) => {
-        if (!this.hungIds.has(spec.id)) {
-          this.hungIds.add(spec.id);
-          this.engine?.hangOrnament(spec, this.hungIds.size - 1);
-        }
-      });
-      this.engine?.triggerBurstSpin();
+      this.cb.onMoment?.('阿尔卑斯雪夜升起 3D 粒子圣诞树');
       this.renderHud();
     });
 
@@ -327,13 +298,12 @@ export class V4Act5ParticlesOverlay {
         this.photoSaved = true;
         this.cb.onSound?.('stamp');
         this.cb.onTreePhotoSaved?.(dataUrl);
-        this.cb.onMoment?.('拍下专属 3D 粒子圣诞树纪念照');
+        this.cb.onMoment?.('拍下雪山 3D 粒子圣诞树留影');
         this.renderHud();
       }
     });
 
     this.hudSlot.querySelector('#a5NextGiftBtn')?.addEventListener('click', () => {
-      // Save a snapshot automatically if user forgot, so Act 7 Archive always has their tree!
       if (!this.photoSaved) {
         const snap = this.engine?.captureSnapshotDataUrl() || '';
         if (snap) this.cb.onTreePhotoSaved?.(snap);
@@ -350,12 +320,12 @@ export class V4Act5ParticlesOverlay {
       this.cb.onSound?.('rocket');
       this.cb.onSound?.('christmas');
       this.engine?.transitionTo('supernova', 0.48);
-      this.cb.onMoment?.('亲手拆开粒子圣诞礼盒，释放漫天星光');
+      this.cb.onMoment?.('亲手拆开圣诞礼盒，在雪夜提前唤出春暖花开');
       this.renderHud();
       this.supernovaTimer = window.setTimeout(() => {
         this.supernovaReadyForAct6 = true;
         this.renderHud();
-      }, 1700);
+      }, 1550);
     });
 
     this.hudSlot.querySelector('#a5EnterAct6Btn')?.addEventListener('click', () => {
@@ -364,7 +334,7 @@ export class V4Act5ParticlesOverlay {
     });
   }
 
-  // ==================== ACT 7 FREE PARTICLE LAB MODE ====================
+  // ==================== OPTIONAL PARTICLE LAB MODE ====================
 
   private renderLabHud(): void {
     const forms: Array<{ id: MiracleStageId; label: string }> = [
@@ -372,7 +342,7 @@ export class V4Act5ParticlesOverlay {
       { id: 'constellation', label: '✨ 大仙星座' },
       { id: 'tree', label: '🎄 圣诞树' },
       { id: 'gift', label: '🎁 发光礼盒' },
-      { id: 'supernova', label: '🌠 星光爆发' },
+      { id: 'supernova', label: '🌠 花谷绽放' },
     ];
     const palettes: Array<{ id: MiraclePaletteId; label: string }> = [
       { id: 'classic', label: '金绿经典' },
@@ -385,9 +355,9 @@ export class V4Act5ParticlesOverlay {
       <header class="a5-top-bar">
         <div class="a5-stage-pill">
           <span class="a5-dot"></span>
-          <span>✨ 永久世界 · 3D 粒子实验室</span>
+          <span>✨ 圣诞夜 · 3D 粒子实验室</span>
         </div>
-        <button type="button" class="btn-ghost a5-lab-exit" id="a5LabExitBtn">返回世界</button>
+        <button type="button" class="btn-ghost a5-lab-exit" id="a5LabExitBtn">返回留念</button>
       </header>
 
       <div class="a5-bottom-panel a5-lab-panel">

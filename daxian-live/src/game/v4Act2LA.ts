@@ -1,8 +1,8 @@
 import { ASSETS } from './assets';
-import { Panorama25DEngine, PanoHotspot } from '../engine/panorama25d';
 import {
   BroadcastChronicle,
   LaPostcardData,
+  LaTalismanOutcome,
   SunsetKind,
   TanState,
   V4StoryProgress,
@@ -19,96 +19,114 @@ export interface V4Act2Callbacks {
 
 const SUNSET_META: Record<
   SunsetKind,
-  { name: string; badge: string; cloudHint: string; skyTop: string; skyMid: string; skyLow: string; tint: string }
+  { name: string; badge: string; imgUrl: string; excuse: string }
 > = {
   peach: {
     name: '粉橙蜜桃霞',
     badge: '🍑 粉橙蜜桃',
-    cloudHint: '海平线云朵边缘泛着一点淡淡的橘粉色，看着像暖调晚霞。',
-    skyTop: '#3e2247',
-    skyMid: '#e87a7a',
-    skyLow: '#ffb87c',
-    tint: 'rgba(255, 140, 120, 0.28)',
+    imgUrl: ASSETS.world.laSunsets.peach,
+    excuse: '太平洋水汽太重，把原本想看的色号染偏了一点。',
   },
   gold: {
-    name: '鎏金晚霞',
+    name: '鎏金落日',
     badge: '✨ 鎏金落日',
-    cloudHint: '西边云缝里漏出几道挺亮的斜射金光，海面亮得有点晃眼。',
-    skyTop: '#2a223b',
-    skyMid: '#d98829',
-    skyLow: '#ffe07d',
-    tint: 'rgba(255, 195, 72, 0.28)',
+    imgUrl: ASSETS.world.laSunsets.gold,
+    excuse: '刚才太阳卡云缝里，一下把海面全照成金色了。',
   },
   violet: {
     name: '紫粉星霞',
     badge: '🌌 紫粉星霞',
-    cloudHint: '天顶已经开始透出偏深的蓝紫色，高空云层拉得很薄。',
-    skyTop: '#1b163d',
-    skyMid: '#7e3f8f',
-    skyLow: '#f08db8',
-    tint: 'rgba(155, 92, 220, 0.30)',
+    imgUrl: ASSETS.world.laSunsets.violet,
+    excuse: '太平洋晚风吹太快，十分钟内直接切进夜色。',
   },
 };
 
-const REVERSE_DECOYS = [
-  { icon: '🎧', name: '摸鱼猪' },
-  { icon: '🍠', name: '干饭猪' },
-  { icon: '🌙', name: '熬夜猪' },
-  { icon: '📸', name: '自拍猪' },
-  { icon: '🌭', name: '热狗摊纸盒' },
-];
+type Act2Phase = 'wind_rescue' | 'sunset' | 'london_cameo';
 
-type Act2Mode = 'explore' | 'reverse_piggy' | 'ferris' | 'london_cameo';
+interface WindTrailPoint {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+}
+
+interface ConfettiDot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  size: number;
+  life: number;
+}
 
 /**
- * V4.0 Act 2: 洛杉矶 · 不靠谱的 GTA 导游 (3～4 分钟)
- * - 沙滩摔落落地 + 2.5D 海滨栈道自由探索（沙滩海鸥、商铺敲窗、路人搭话、谭道友瞎带路热狗死胡同）
- * - 猪猪失踪侦探（真实蹄印 + 红气球干扰项 + 目击证词 → 找回小红猪）
- * - 反向猜猪（大仙藏猪、自主决定真/假/不提示、谭道友猜错可顺手收俗钱）
- * - 落日预测 + 摩天轮升空运镜 + 自由取景明信片生成
- * - 再次传送 → 伦敦 5 秒偏航彩蛋（「等一下，是瑞士，不是英国。」）
+ * V4.5 Act 2: 洛杉矶海滨 · 乘风救符 & 晚霞迷路彩蛋
+ *
+ * Replaces static checklist hotspots & reverse-piggy chores with direct physics play:
+ * 1. 风咒救符 (wind_rescue): Talisman tumbles in sea breeze chased by Red Piggy.
+ *    Swipe anywhere to blow wind ribbons and steer toward Daxian (caught_clean),
+ *    Hotdog stand (hotdog_sauce — paints persistent sauce stain!), or Balloons (balloon_chaos).
+ * 2. 晚霞闲猜 + 可选拍立得 (sunset): Guess sunset tint, watch reveal, optional quick photo.
+ * 3. 伦敦 5 秒迷路彩蛋 (london_cameo): "等一下，是瑞士，不是英国。" -> Act 3.
  */
 export class V4Act2LAOverlay {
   private root: HTMLElement;
-  private panoHost!: HTMLElement;
-  private modalSlot!: HTMLElement;
-  private statusStrip!: HTMLElement;
-  private danmakuBox!: HTMLElement;
-  private pano: Panorama25DEngine | null = null;
+  private stageHost!: HTMLElement;
 
   private progress: V4StoryProgress;
   private tan: TanState;
   private chronicle: BroadcastChronicle;
   private cb: V4Act2Callbacks;
-  private mode: Act2Mode = 'explore';
+  private phase: Act2Phase = 'wind_rescue';
 
-  // Reverse Piggy state
-  private rpHiddenIdx = -1;
-  private rpOpened: number[] = [];
-  private rpTurn = 0;
-  private rpCanCharge = false;
-  private rpChargedCount = 0;
-  private rpStatus = '';
-  private rpDone = false;
+  private rafId = 0;
+  private lastTime = 0;
+  private destroyed = false;
 
-  // Ferris & Postcard state
-  private ferrisStep: 'predict' | 'riding' | 'photo' = 'predict';
-  private ferrisHintShown = false;
-  private ferrisElevation = 0; // 0..1
-  private ferrisExcusePicked = '';
-  private photoPanX = 0; // -1..1
-  private photoPanY = 0; // -1..1
-  private photoZoom = 1.12;
-  private photoStickerMode: 'duo' | 'clean' = 'duo';
-  private ferrisRaf = 0;
+  // Wind rescue canvas physics state
+  private wCanvas: HTMLCanvasElement | null = null;
+  private wCtx: CanvasRenderingContext2D | null = null;
+  private wWidth = 390;
+  private wHeight = 520;
+  private dpr = 2;
 
-  // London cameo state
+  private imgBg = new Image();
+  private imgPiggy = new Image();
+  private imgDaxian = new Image();
+  private imgBalloon = new Image();
+  private imgTalisman = new Image();
+  private hasCustomTalisman = false;
+
+  private talX = 0.52;
+  private talY = 0.34;
+  private talVx = 0.14;
+  private talVy = -0.05;
+  private talAngle = 0;
+  private talAngVel = 1.6;
+  private talSpinAge = 0;
+  private piggyX = 0.72;
+  private piggyY = 0.56;
+  private pigBounce = 0;
+  private rescueElapsed = 0;
+  private rescueResolved = false;
+  private rescueOutcome: LaTalismanOutcome | null = null;
+  private windTrails: WindTrailPoint[] = [];
+  private confetti: ConfettiDot[] = [];
+  private swiping = false;
+  private lastSwipeX = 0;
+  private lastSwipeY = 0;
+
+  // Sunset state
+  private sunsetActual: SunsetKind = 'gold';
+  private sunsetGuess: SunsetKind | null = null;
+  private sunsetRevealed = false;
+  private postcardSaved = false;
+
+  // London cameo
   private londonTimer = 0;
   private londonReady = false;
-  private danmakuLines: Array<{ sender: string; text: string }> = [
-    { sender: '两点还不睡', text: '户外信号接上了！这真是洛杉矶海边啊' },
-    { sender: '爱吃香菜的雪人', text: '大仙刚才是不是脸着地了哈哈' },
-  ];
 
   constructor(
     container: HTMLElement,
@@ -122,938 +140,742 @@ export class V4Act2LAOverlay {
     this.chronicle = chronicle;
     this.cb = cb;
 
-    // Pre-lock real sunset once per playthrough
-    if (!this.progress.laSunsetActual) {
-      const options: SunsetKind[] = ['peach', 'gold', 'violet'];
-      this.progress.laSunsetActual = options[Math.floor(Math.random() * options.length)];
-      this.cb.onProgressChange({ laSunsetActual: this.progress.laSunsetActual });
+    if (progress.laLondonCameoDone) {
+      this.phase = 'london_cameo';
+      this.londonReady = true;
+    } else if (progress.laTalismanOutcome) {
+      this.rescueOutcome = progress.laTalismanOutcome;
+      this.phase = progress.laFerrisDone ? 'london_cameo' : 'sunset';
+    } else {
+      this.phase = 'wind_rescue';
     }
+
+    const kinds: SunsetKind[] = ['peach', 'gold', 'violet'];
+    this.sunsetActual =
+      progress.laSunsetActual || kinds[Math.floor(Math.random() * kinds.length)];
+    this.sunsetGuess = progress.laSunsetGuess || null;
+    this.sunsetRevealed = Boolean(progress.laSunsetGuess && progress.laFerrisDone);
+    this.postcardSaved = Boolean(this.chronicle.laPostcard);
 
     this.root = document.createElement('div');
     this.root.className = 'v4-overlay v4-scene-overlay';
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
     container.appendChild(this.root);
 
-    this.mountShell();
-    this.initPanorama();
+    this.root.innerHTML = `<div class="v4-act2-shell" id="act2StageHost"></div>`;
+    this.stageHost = this.root.querySelector('#act2StageHost')!;
 
-    if (this.progress.laFerrisDone && !this.progress.laLondonCameoDone) {
-      this.openLondonCameo();
-    } else if (!this.progress.laLanded) {
-      this.progress.laLanded = true;
-      this.cb.onProgressChange({ laLanded: true });
-      this.pano?.triggerCrashLand('sand');
-      this.cb.onSound?.('boing');
-      this.pano?.speakDaxian('咳……落地稍微偏了一点，沙子挺软。', 3.4);
-      window.setTimeout(() => {
-        this.pano?.speakTan('落地还行。导游服务正式开始，先到处逛逛吧。', 4.0);
-      }, 950);
+    this.preloadAssets();
+    this.renderCurrentPhase();
+  }
+
+  private preloadAssets(): void {
+    this.imgBg.src = ASSETS.world.laBoardwalkPano;
+    this.imgPiggy.src = './assets/prop_piggy_red.png';
+    this.imgDaxian.src = ASSETS.daxian.traveler;
+    this.imgBalloon.src = ASSETS.world.laProps.balloon;
+    const latestUrl =
+      this.chronicle.drawnTalismans[this.chronicle.drawnTalismans.length - 1]?.dataUrl;
+    if (latestUrl) {
+      this.hasCustomTalisman = true;
+      this.imgTalisman.src = latestUrl;
     }
   }
 
-  private mountShell(): void {
-    this.root.innerHTML = `
-      <header class="v4-top-bar">
-        <div class="v4-loc-pill">
-          <span class="live-dot" style="position:static;width:8px;height:8px;border:none"></span>
-          <span>🌴 第二幕 · 洛杉矶海滨</span>
-        </div>
-        <div class="v4-top-metrics">
-          <span class="v4-coin-pill" id="act2CoinPill">💰 俗钱 ${this.chronicle.vulgarCoins ?? 0}</span>
-        </div>
-      </header>
+  private renderCurrentPhase(): void {
+    cancelAnimationFrame(this.rafId);
+    window.clearTimeout(this.londonTimer);
 
-      <div class="v4-pano-wrap" id="act2PanoHost"></div>
-
-      <div class="v4-bottom-hud">
-        <div class="v4-outdoor-danmaku" id="act2Danmaku"></div>
-        <div class="v4-status-card" id="act2StatusStrip"></div>
-      </div>
-
-      <div class="v4-submodal hidden" id="act2ModalSlot"></div>
-    `;
-
-    this.panoHost = this.root.querySelector('#act2PanoHost')!;
-    this.modalSlot = this.root.querySelector('#act2ModalSlot')!;
-    this.statusStrip = this.root.querySelector('#act2StatusStrip')!;
-    this.danmakuBox = this.root.querySelector('#act2Danmaku')!;
-    this.renderDanmaku();
-    this.renderStatusStrip();
-  }
-
-  private pushDanmaku(sender: string, text: string): void {
-    this.danmakuLines.push({ sender, text });
-    if (this.danmakuLines.length > 2) this.danmakuLines.shift();
-    this.renderDanmaku();
-  }
-
-  private renderDanmaku(): void {
-    this.danmakuBox.innerHTML = this.danmakuLines
-      .map((d) => `<div class="v4-dm-row"><b>${this.escapeHtml(d.sender)}：</b>${this.escapeHtml(d.text)}</div>`)
-      .join('');
-  }
-
-  private refreshCoinsUI(): void {
-    const el = this.root.querySelector('#act2CoinPill');
-    if (el) el.textContent = `💰 俗钱 ${this.chronicle.vulgarCoins ?? 0}`;
-  }
-
-  private buildHotspots(): PanoHotspot[] {
-    const explored = new Set(this.progress.laExploredSpots);
-    const clues = new Set(this.progress.laCluesFound);
-    const pigFound = this.progress.laPiggyFound;
-    const rpDone = this.progress.laReversePiggyDone;
-    const ferrisDone = this.progress.laFerrisDone;
-
-    return [
-      {
-        id: 'beach_sand',
-        worldX: 0.13,
-        markerY: 0.24,
-        icon: '🕊️',
-        label: '沙滩与海鸥',
-        done: explored.has('beach_sand'),
-      },
-      {
-        id: 'clue_prints',
-        worldX: 0.24,
-        markerY: 0.35,
-        icon: '🐾',
-        label: '沙滩蹄印',
-        done: clues.has('prints'),
-        highlight: !pigFound && !clues.has('prints'),
-      },
-      {
-        id: 'tan_detour',
-        worldX: 0.37,
-        markerY: 0.22,
-        icon: '🌭',
-        label: '谭导“隐藏景点”',
-        done: explored.has('tan_detour'),
-        highlight: !explored.has('tan_detour'),
-      },
-      {
-        id: 'clue_balloon',
-        worldX: 0.49,
-        markerY: 0.34,
-        icon: '🎈',
-        label: '红色气球',
-        done: clues.has('balloon'),
-      },
-      {
-        id: 'shop_window',
-        worldX: 0.61,
-        markerY: 0.23,
-        icon: '🏪',
-        label: '海滨商铺',
-        done: clues.has('shop'),
-        highlight: !pigFound && !clues.has('shop'),
-      },
-      {
-        id: 'surfer_npc',
-        worldX: 0.72,
-        markerY: 0.35,
-        icon: '🏄',
-        label: '冲浪路人',
-        done: explored.has('surfer_npc'),
-      },
-      {
-        id: 'piggy_crate',
-        worldX: 0.81,
-        markerY: 0.24,
-        icon: pigFound ? '🐷' : '📦',
-        label: pigFound ? (rpDone ? '小红猪(已归队)' : '反向猜猪') : '码头木箱',
-        done: rpDone,
-        highlight: (clues.size >= 1 && !pigFound) || (pigFound && !rpDone),
-      },
-      {
-        id: 'ferris_wheel',
-        worldX: 0.91,
-        markerY: 0.34,
-        icon: '🎡',
-        label: ferrisDone ? '再看晚霞' : '海滨摩天轮',
-        done: ferrisDone,
-        highlight: rpDone && !ferrisDone,
-      },
-    ];
-  }
-
-  private initPanorama(): void {
-    this.pano = new Panorama25DEngine(this.panoHost, {
-      bgUrl: ASSETS.world.laBoardwalkPano || ASSETS.world.laFallback,
-      fallbackBgUrl: ASSETS.world.laFallback,
-      worldWidthRatio: 2.35,
-      floorY: 0.85,
-      theme: 'beach',
-      initialX: this.progress.laDaxianX || 0.22,
-      piggyFollower: this.progress.laPiggyFound,
-    });
-    this.pano.setHotspots(this.buildHotspots());
-
-    this.pano.onPositionChange = (wx) => {
-      this.progress.laDaxianX = wx;
-      this.cb.onProgressChange({ laDaxianX: wx });
-    };
-
-    this.pano.onGroundTap = (wx) => {
-      if (wx < 0.28 && Math.random() < 0.45) {
-        this.pano?.spawnSeagullsBurst(wx);
-      }
-    };
-
-    this.pano.onHotspotArrive = (spot) => {
-      this.handleHotspotInteract(spot.id);
-    };
-  }
-
-  private markExplored(id: string): void {
-    if (!this.progress.laExploredSpots.includes(id)) {
-      this.progress.laExploredSpots.push(id);
-      this.cb.onProgressChange({ laExploredSpots: [...this.progress.laExploredSpots] });
-    }
-  }
-
-  private markClue(id: string): void {
-    if (!this.progress.laCluesFound.includes(id)) {
-      this.progress.laCluesFound.push(id);
-      this.cb.onProgressChange({ laCluesFound: [...this.progress.laCluesFound] });
-    }
-  }
-
-  private handleHotspotInteract(id: string): void {
-    if (id === 'beach_sand') {
-      this.markExplored('beach_sand');
-      this.cb.onSound?.('boing');
-      this.pano?.spawnSeagullsBurst(0.15);
-      this.pano?.speakDaxian('这海鸥飞得比我传送还快。', 2.8);
-      window.setTimeout(() => this.pano?.speakTan('别光追海鸥，小红猪刚才落地一溜烟跑没影了。', 3.4), 700);
-      this.pushDanmaku('前排吃瓜', '海鸥：这兔子谁啊吓我一跳');
-    } else if (id === 'tan_detour') {
-      this.markExplored('tan_detour');
-      this.cb.onSound?.('boing');
-      this.pano?.speakDaxian('谭道友，你带我逛了半天，前面是条死胡同加个热狗摊啊？', 3.4);
-      window.setTimeout(() => {
-        this.pano?.speakTan('这是当地特色路线。', 3.4);
-        this.pushDanmaku('周一不想上班', '导游嘴挺硬啊，死胡同叫特色路线');
-      }, 850);
-      this.cb.onMoment('洛杉矶被谭导带进热狗摊死胡同');
-    } else if (id === 'clue_prints') {
-      this.markClue('prints');
-      this.cb.onSound?.('glint');
-      this.pano?.spawnSparkleBurst(0.24, 0.72);
-      this.pano?.speakDaxian('沙滩上有串圆滚滚的小蹄印，往右边商铺去了。', 3.4);
-      window.setTimeout(() => this.pano?.speakTan('确实像小红猪的脚印，顺着栈道往右找找。', 3.0), 750);
-    } else if (id === 'clue_balloon') {
-      this.markClue('balloon');
-      this.cb.onSound?.('boing');
-      this.pano?.spawnSparkleBurst(0.49, 0.42, 10);
-      this.pano?.speakDaxian('远远看着红通通的，走近一看就是个红气球……', 3.0);
-      window.setTimeout(() => this.pano?.speakTan('虚惊一场，气球飘走了，猪不在这。', 2.8), 700);
-    } else if (id === 'shop_window') {
-      this.markClue('shop');
-      this.cb.onSound?.('stamp');
-      this.pano?.spawnSparkleBurst(0.61, 0.54);
-      this.pano?.speakDaxian('敲了下玻璃——老板说有只戴墨镜的粉猪往码头木箱跑了！', 3.6);
-      window.setTimeout(() => this.pano?.speakTan('目击证词对上了，往右去码头木箱看看。', 3.2), 800);
-      this.pushDanmaku('草莓味晚风', '戴墨镜的粉猪，全海滩辨识度最高');
-    } else if (id === 'surfer_npc') {
-      this.markExplored('surfer_npc');
-      this.cb.onSound?.('glint');
-      this.pano?.speakDaxian('冲浪小哥说看见一只粉猪叼着贴纸往东边木箱钻了。', 3.2);
-      this.markClue('surfer');
-    } else if (id === 'piggy_crate') {
-      if (!this.progress.laPiggyFound) {
-        const realClues = this.progress.laCluesFound.filter((c) => c !== 'balloon').length;
-        if (realClues === 0) {
-          this.cb.onSound?.('boing');
-          this.pano?.speakDaxian('这木箱晃了一下……先去沙滩蹄印或海滨商铺打听两条线索确认一下。', 3.4);
-          this.pano?.setHotspots(this.buildHotspots());
-          this.renderStatusStrip();
-          return;
-        }
-        this.progress.laPiggyFound = true;
-        this.cb.onProgressChange({ laPiggyFound: true });
-        this.pano?.setPiggyFollower(true);
-        this.cb.onSound?.('pig_win');
-        this.pano?.spawnSparkleBurst(0.81, 0.68, 22);
-        this.pano?.speakDaxian('抓到了！小红猪果然缩在纪念品木箱里！', 3.0);
-        this.cb.onMoment('在洛杉矶码头木箱里找回失踪小红猪');
-        this.pushDanmaku('熬夜冠军小王', '真找着了！这回没避开哈哈');
-        window.setTimeout(() => {
-          this.openReversePiggyModal();
-        }, 900);
-      } else if (!this.progress.laReversePiggyDone) {
-        this.openReversePiggyModal();
-      } else {
-        this.pano?.speakDaxian('小红猪老实跟着呢，去右边摩天轮看落日吧。', 2.8);
-      }
-    } else if (id === 'ferris_wheel') {
-      if (!this.progress.laReversePiggyDone) {
-        this.cb.onSound?.('boing');
-        this.pano?.speakTan('先去把小红猪找回来、跟我玩完反向猜猪，咱们再上摩天轮。', 3.4);
-      } else {
-        this.openFerrisModal();
-      }
-    }
-
-    this.pano?.setHotspots(this.buildHotspots());
-    this.renderStatusStrip();
-  }
-
-  private renderStatusStrip(): void {
-    const clues = this.progress.laCluesFound.filter((c) => c !== 'balloon').length;
-    let goalText = '';
-    let ctaHtml = '';
-
-    if (!this.progress.laPiggyFound) {
-      goalText =
-        clues === 0
-          ? '左右滑动海滨栈道，点地面漫步：先查蹄印或商铺，找失踪的小红猪。'
-          : `已查到 ${clues} 条目击线索！往右走去「码头木箱」揪出小红猪。`;
-      if (clues >= 1) {
-        ctaHtml = `<button type="button" class="btn-gold v4-mini-cta" id="act2QuickGoCrate">去码头木箱</button>`;
-      }
-    } else if (!this.progress.laReversePiggyDone) {
-      goalText = '小红猪归队了！趁热跟谭道友来一局「反向猜猪」。';
-      ctaHtml = `<button type="button" class="btn-gold v4-mini-cta" id="act2QuickReverse">🐷 反向猜猪</button>`;
-    } else if (!this.progress.laFerrisDone) {
-      goalText = '往最右边走，坐海滨摩天轮预测晚霞、拍旅行明信片。';
-      ctaHtml = `<button type="button" class="btn-gold v4-mini-cta" id="act2QuickFerris">🎡 坐摩天轮</button>`;
+    if (this.phase === 'wind_rescue') {
+      this.renderWindRescue();
+    } else if (this.phase === 'sunset') {
+      this.renderSunsetView();
     } else {
-      goalText = '明信片已收进档案，准备用符再次传送前往瑞士。';
-      ctaHtml = `<button type="button" class="btn-gold v4-mini-cta" id="act2QuickTeleport">✨ 传送去瑞士</button>`;
+      this.renderLondonCameo();
     }
-
-    this.statusStrip.innerHTML = `
-      <div class="v4-st-text">${this.escapeHtml(goalText)}</div>
-      ${ctaHtml}
-    `;
-
-    this.statusStrip.querySelector('#act2QuickGoCrate')?.addEventListener('click', () => {
-      this.pano?.walkTo(0.81, 'piggy_crate');
-    });
-    this.statusStrip.querySelector('#act2QuickReverse')?.addEventListener('click', () => {
-      this.openReversePiggyModal();
-    });
-    this.statusStrip.querySelector('#act2QuickFerris')?.addEventListener('click', () => {
-      this.openFerrisModal();
-    });
-    this.statusStrip.querySelector('#act2QuickTeleport')?.addEventListener('click', () => {
-      this.openLondonCameo();
-    });
   }
 
-  // ==================== 反向猜猪（大仙藏猪、自主给真/假/不提示、猜错收俗钱） ====================
+  // =========================================================================
+  // 1. WIND-SPELL RESCUE CANVAS
+  // =========================================================================
 
-  private openReversePiggyModal(): void {
-    this.mode = 'reverse_piggy';
-    this.rpHiddenIdx = -1;
-    this.rpOpened = [];
-    this.rpTurn = 0;
-    this.rpCanCharge = false;
-    this.rpChargedCount = 0;
-    this.rpDone = false;
-    this.rpStatus = '攻守互换！点选 1 个盲盒，亲手把小红猪藏进去，让谭道友来猜。';
-    this.modalSlot.classList.remove('hidden');
-    this.renderReversePiggy();
-  }
+  private renderWindRescue(): void {
+    const outcome = this.rescueOutcome;
+    const outcomeCopy: Record<LaTalismanOutcome, { badge: string; title: string; line: string }> = {
+      caught_clean: {
+        badge: '✨ 稳稳接住',
+        title: '灵符完好落回大仙手里',
+        line: '谭道友：「还真被你扇回来了，这风咒操控得有点丝滑啊。」',
+      },
+      hotdog_sauce: {
+        badge: '🌭 热狗限定款',
+        title: '灵符一头扎进热狗酱碟，角上沾了番茄酱和黄芥末！',
+        line: '谭道友一本正经：「行，这叫洛杉矶热狗联名限定符，也算隐藏景点了。」',
+      },
+      balloon_chaos: {
+        badge: '🎈 气球大乱斗',
+        title: '灵符钻进气球串里炸出漫天彩纸，小红猪追着气球跑偏了！',
+        line: '大仙擦汗：「好歹把符抢回来了，还白捡一截红绳。」',
+      },
+    };
 
-  private renderReversePiggy(): void {
-    const boxesHtml = [0, 1, 2, 3, 4, 5]
-      .map((idx) => {
-        const opened = this.rpOpened.includes(idx);
-        const isTarget = idx === this.rpHiddenIdx;
-        if (opened && isTarget) {
-          return `<div class="v4-rp-box hit"><img src="./assets/prop_piggy_red.png" alt="小红猪" /><span>${idx + 1}号·抓到了</span></div>`;
-        }
-        if (opened) {
-          const dec = REVERSE_DECOYS[this.rpOpened.indexOf(idx) % REVERSE_DECOYS.length];
-          return `<div class="v4-rp-box miss"><span class="v4-rp-emo">${dec.icon}</span><span>${dec.name}</span></div>`;
-        }
-        if (isTarget) {
-          return `<div class="v4-rp-box hidden-set"><span>🤫</span><span>${idx + 1}号(已藏猪)</span></div>`;
-        }
-        return `<button type="button" class="v4-rp-box closed" data-rp-hide="${idx}" ${
-          this.rpHiddenIdx >= 0 ? 'disabled' : ''
-        }><span>🎁</span><span>${idx + 1}号盒</span></button>`;
-      })
-      .join('');
-
-    let controlsHtml = '';
-    if (this.rpDone) {
-      controlsHtml = `<button type="button" class="btn-gold v4-main-cta" id="rpFinishBtn">🎡 收摊 · 去海滨摩天轮</button>`;
-    } else if (this.rpCanCharge) {
-      controlsHtml = `
-        <div class="v4-rp-charge-row">
-          <button type="button" class="btn-gold" id="rpChargeBtn">💰 顺手收 100 俗钱</button>
-          <button type="button" class="btn-ghost" id="rpSpareBtn">算了，继续看他猜</button>
+    const noteHtml = outcome
+      ? `
+        <div class="v4-outcome-card">
+          <div class="v4-outcome-badge">${outcomeCopy[outcome].badge}</div>
+          <div class="v4-outcome-title">${outcomeCopy[outcome].title}</div>
+          <div class="v4-outcome-sub">${outcomeCopy[outcome].line}</div>
+          <button type="button" class="btn-gold v4-main-cta" id="act2ToSunsetBtn">🌇 前往海边看晚霞</button>
+        </div>
+      `
+      : `
+        <div class="v4-wind-hud-bottom">
+          <div class="v4-wind-tip">✨ <b>划屏吹风</b>把半空乱飞的亲笔符吹到大仙身边——当心右侧热狗摊和气球堆！</div>
+          <div class="v4-wind-quick-row">
+            <button type="button" class="btn-ghost v4-mini-pill" id="act2BlowDaxianBtn">🌬️ 吹向大仙</button>
+            <button type="button" class="btn-ghost v4-mini-pill" id="act2BlowHotdogBtn">🌭 掠过热狗摊</button>
+            <button type="button" class="btn-ghost v4-mini-pill" id="act2BlowBalloonBtn">🎈 撞进气球</button>
+          </div>
         </div>
       `;
-    } else if (this.rpHiddenIdx >= 0) {
-      controlsHtml = `
-        <div class="v4-rp-hint-label">第 ${this.rpTurn + 1} 轮 · 要不要给谭道友一点提示？</div>
-        <div class="v4-rp-hint-row">
-          <button type="button" class="btn-ghost" data-rp-hint="none">🤫 沉默看戏</button>
-          <button type="button" class="btn-ghost" data-rp-hint="fake">😏 给假提示</button>
-          <button type="button" class="btn-gold" data-rp-hint="real">✨ 给点真提示</button>
-        </div>
-      `;
-    }
 
-    this.modalSlot.innerHTML = `
-      <div class="v4-modal-card">
-        <div class="v4-pill-head">
-          <span class="v4-act-badge">🐷 反向猜猪 · 攻守互换</span>
-          <span class="v4-step-tag">俗钱 ${this.chronicle.vulgarCoins ?? 0}</span>
+    this.stageHost.innerHTML = `
+      <div class="v4-scene-top-pill">
+        <span class="v4-act-badge">第二幕 · 洛杉矶海滨</span>
+        <span class="v4-step-tag">海风救符</span>
+      </div>
+      <div class="v4-wind-stage-wrap">
+        <canvas class="v4-wind-canvas" id="act2WindCanvas"></canvas>
+      </div>
+      <div class="v4-scene-bottom-dock">
+        <div class="v4-mini-danmaku" id="act2Danmaku">
+          <div><b>两点还不睡：</b>大仙刚落地，符被加州海风吹走了哈哈</div>
+          <div><b>爱吃香菜的雪人：</b>小红猪怎么也跟着追上去了！</div>
         </div>
-        <div class="v4-modal-speech">${this.escapeHtml(this.rpStatus)}</div>
-        <div class="v4-rp-grid">${boxesHtml}</div>
-        ${controlsHtml}
+        ${noteHtml}
       </div>
     `;
 
-    this.modalSlot.querySelectorAll('[data-rp-hide]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number((btn as HTMLElement).dataset.rpHide);
-        this.rpHiddenIdx = idx;
-        this.cb.onSound?.('stamp');
-        this.rpStatus = `小红猪藏进 ${idx + 1} 号盒了。谭道友摩拳擦掌走过来了——你要给提示吗？`;
-        this.renderReversePiggy();
-      });
-    });
-
-    this.modalSlot.querySelectorAll('[data-rp-hint]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const hintType = (btn as HTMLElement).dataset.rpHint as 'none' | 'fake' | 'real';
-        this.runTanReverseGuess(hintType);
-      });
-    });
-
-    this.modalSlot.querySelector('#rpChargeBtn')?.addEventListener('click', () => {
-      this.cb.onSound?.('coin');
-      this.rpChargedCount++;
-      this.rpCanCharge = false;
-      this.cb.onAddCoins(100, '反向猜猪向谭道友收取俗钱');
-      this.refreshCoinsUI();
-      this.rpStatus =
-        this.rpChargedCount === 1
-          ? '谭道友：猜错还要收 100 俗钱？行，给你，待会去瑞士别花光了。'
-          : '谭道友：又收 100？你这牌子真灵活啊。';
-      this.renderReversePiggy();
-    });
-
-    this.modalSlot.querySelector('#rpSpareBtn')?.addEventListener('click', () => {
-      this.rpCanCharge = false;
-      this.rpStatus = '谭道友：谢大仙不收之恩，下一盒我肯定中。';
-      this.renderReversePiggy();
-    });
-
-    this.modalSlot.querySelector('#rpFinishBtn')?.addEventListener('click', () => {
-      this.progress.laReversePiggyDone = true;
-      this.cb.onProgressChange({ laReversePiggyDone: true });
-      this.modalSlot.classList.add('hidden');
-      this.mode = 'explore';
-      this.pano?.setHotspots(this.buildHotspots());
-      this.renderStatusStrip();
-      this.pano?.speakTan('行，这局我认栽。太阳快落海了，去那边摩天轮吧。', 3.4);
-      this.pano?.walkTo(0.91, null);
-    });
-  }
-
-  private runTanReverseGuess(hintType: 'none' | 'fake' | 'real'): void {
-    const remaining = [0, 1, 2, 3, 4, 5].filter((i) => !this.rpOpened.includes(i));
-    const decoysLeft = remaining.filter((i) => i !== this.rpHiddenIdx);
-
-    let chosenIdx = this.rpHiddenIdx;
-    if (hintType === 'real') {
-      // Real hint: high chance Tan finds it now (or narrows dramatically)
-      chosenIdx = Math.random() < 0.72 || decoysLeft.length === 0
-        ? this.rpHiddenIdx
-        : decoysLeft[Math.floor(Math.random() * decoysLeft.length)];
-    } else if (hintType === 'fake') {
-      // Fake hint: Tan confidently falls for a decoy!
-      chosenIdx =
-        decoysLeft.length > 0
-          ? decoysLeft[Math.floor(Math.random() * decoysLeft.length)]
-          : this.rpHiddenIdx;
-    } else {
-      // No hint: Tan misses first 2 tries naturally, may hit on turn 3
-      chosenIdx =
-        this.rpTurn < 2 && decoysLeft.length > 0
-          ? decoysLeft[Math.floor(Math.random() * decoysLeft.length)]
-          : Math.random() < 0.55 || decoysLeft.length === 0
-          ? this.rpHiddenIdx
-          : decoysLeft[0];
-    }
-
-    this.rpOpened.push(chosenIdx);
-    this.rpTurn++;
-
-    if (chosenIdx === this.rpHiddenIdx) {
-      this.cb.onSound?.('pig_win');
-      this.rpDone = true;
-      this.rpCanCharge = false;
-      this.rpStatus =
-        hintType === 'real'
-          ? `谭道友翻开 ${chosenIdx + 1} 号盒：小红猪！难得大仙给了句真提示。`
-          : `谭道友第 ${this.rpTurn} 盒终于翻出小红猪：行吧，今天总算体会到你上次的感觉了。`;
-      this.cb.onMoment(`洛杉矶反向猜猪让谭道友猜了 ${this.rpTurn} 轮`);
-    } else {
-      this.cb.onSound?.('pig_miss');
-      if (this.rpTurn >= 3) {
-        // Keep pacing crisp: after 3 misses, auto-reveal where piggy hid & wrap up hilariously!
-        this.rpOpened.push(this.rpHiddenIdx);
-        this.rpDone = true;
-        this.cb.onAddCoins(100, '反向猜猪三连空自动入账俗钱');
-        this.refreshCoinsUI();
-        this.rpStatus =
-          hintType === 'fake'
-            ? `谭道友连空三盒！“好啊，大仙你刚才是故意指反方向的吧？行，100 俗钱双手奉上。”`
-            : `谭道友三连空，小红猪从 ${this.rpHiddenIdx + 1} 号盒探出头来！“我认输，100 俗钱给你。”`;
-        this.cb.onMoment('洛杉矶反向猜猪把谭道友坑到三连空');
-      } else {
-        this.rpCanCharge = true;
-        this.rpStatus =
-          hintType === 'fake'
-            ? `谭道友听信假提示翻开 ${chosenIdx + 1} 号盒——空的！“不是，大仙你坑我啊？”`
-            : `谭道友翻开 ${chosenIdx + 1} 号盒——又避开了小红猪！要不要顺手收点俗钱？`;
+    this.wCanvas = this.stageHost.querySelector('#act2WindCanvas');
+    if (this.wCanvas) {
+      const ctx = this.wCanvas.getContext('2d');
+      if (ctx) {
+        this.wCtx = ctx;
+        this.sizeWindCanvas();
+        if (!outcome) {
+          this.bindWindCanvasEvents(this.wCanvas);
+          this.lastTime = performance.now();
+          this.loopWindPhysics();
+        } else {
+          this.drawWindFrame(0.016);
+        }
       }
     }
 
-    this.renderReversePiggy();
+    this.stageHost.querySelector('#act2BlowDaxianBtn')?.addEventListener('click', () => {
+      if (this.rescueResolved) return;
+      this.cb.onSound?.('glint');
+      this.pushImpulseTo(0.20, 0.56, 0.9);
+    });
+    this.stageHost.querySelector('#act2BlowHotdogBtn')?.addEventListener('click', () => {
+      if (this.rescueResolved) return;
+      this.cb.onSound?.('boing');
+      this.pushImpulseTo(0.76, 0.72, 0.9);
+    });
+    this.stageHost.querySelector('#act2BlowBalloonBtn')?.addEventListener('click', () => {
+      if (this.rescueResolved) return;
+      this.cb.onSound?.('glint');
+      this.pushImpulseTo(0.80, 0.24, 0.9);
+    });
+    this.stageHost.querySelector('#act2ToSunsetBtn')?.addEventListener('click', () => {
+      this.phase = 'sunset';
+      this.renderCurrentPhase();
+    });
   }
 
-  // ==================== 落日预测 + 摩天轮升空 + 自由构图拍照明信片 ====================
-
-  private openFerrisModal(): void {
-    this.mode = 'ferris';
-    this.ferrisStep = this.progress.laSunsetGuess ? 'photo' : 'predict';
-    this.ferrisHintShown = false;
-    this.ferrisElevation = this.ferrisStep === 'photo' ? 1 : 0;
-    this.ferrisExcusePicked = '';
-    this.modalSlot.classList.remove('hidden');
-    this.renderFerrisUI();
+  private sizeWindCanvas(): void {
+    if (!this.wCanvas) return;
+    const rect = this.wCanvas.getBoundingClientRect();
+    this.wWidth = Math.max(300, Math.round(rect.width || 390));
+    this.wHeight = Math.max(260, Math.round(rect.height || 440));
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.wCanvas.width = Math.round(this.wWidth * this.dpr);
+    this.wCanvas.height = Math.round(this.wHeight * this.dpr);
   }
 
-  private renderFerrisUI(): void {
-    const actual = this.progress.laSunsetActual || 'peach';
-    const meta = SUNSET_META[actual];
+  private bindWindCanvasEvents(canvas: HTMLCanvasElement): void {
+    const getRel = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - r.left) / Math.max(1, r.width),
+        y: (e.clientY - r.top) / Math.max(1, r.height),
+      };
+    };
 
-    if (this.ferrisStep === 'predict') {
-      this.modalSlot.innerHTML = `
-        <div class="v4-modal-card">
-          <div class="v4-pill-head">
-            <span class="v4-act-badge">🎡 海滨摩天轮 · 落日预测</span>
-            <span class="v4-step-tag">登轮前锁定</span>
-          </div>
-          <div class="v4-modal-speech">
-            <b>谭道友：</b>趁摩天轮还没升上去，大仙先猜一下今晚洛杉矶会是什么颜色的晚霞？猜错不许赖账。
-          </div>
-          ${
-            this.ferrisHintShown
-              ? `<div class="v4-cloud-hint">☁️ 观察海面云层：${this.escapeHtml(meta.cloudHint)}</div>`
-              : `<button type="button" class="btn-ghost v4-sub-cta" id="ferrisCloudBtn">🔭 抬头观察一下云层</button>`
-          }
-          <div class="v4-sunset-grid">
-            <button type="button" class="v4-sunset-btn peach" data-sun="peach">🍑 粉橙蜜桃霞</button>
-            <button type="button" class="v4-sunset-btn gold" data-sun="gold">✨ 鎏金晚霞</button>
-            <button type="button" class="v4-sunset-btn violet" data-sun="violet">🌌 紫粉星霞</button>
-          </div>
-        </div>
-      `;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (this.rescueResolved) return;
+      this.swiping = true;
+      const p = getRel(e);
+      this.lastSwipeX = p.x;
+      this.lastSwipeY = p.y;
+      canvas.setPointerCapture(e.pointerId);
+    });
 
-      this.modalSlot.querySelector('#ferrisCloudBtn')?.addEventListener('click', () => {
-        this.ferrisHintShown = true;
-        this.cb.onSound?.('glint');
-        this.renderFerrisUI();
-      });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!this.swiping || this.rescueResolved) return;
+      const p = getRel(e);
+      const dx = p.x - this.lastSwipeX;
+      const dy = p.y - this.lastSwipeY;
+      this.lastSwipeX = p.x;
+      this.lastSwipeY = p.y;
 
-      this.modalSlot.querySelectorAll('[data-sun]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const guess = (btn as HTMLElement).dataset.sun as SunsetKind;
-          this.progress.laSunsetGuess = guess;
-          this.cb.onProgressChange({ laSunsetGuess: guess });
-          this.ferrisStep = 'riding';
-          this.startFerrisAscent();
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.002) {
+        this.windTrails.push({
+          x: p.x,
+          y: p.y,
+          vx: dx * 2.2,
+          vy: dy * 2.2,
+          life: 1,
         });
+        if (this.windTrails.length > 48) this.windTrails.shift();
+
+        // Direct wind force pushes talisman along swipe direction (weighted by proximity or global breeze)
+        const dToTal = Math.hypot(p.x - this.talX, p.y - this.talY);
+        const coupling = dToTal < 0.34 ? 1.55 : 0.72;
+        this.talVx = Math.max(-0.95, Math.min(0.95, this.talVx + dx * 4.4 * coupling));
+        this.talVy = Math.max(-0.95, Math.min(0.95, this.talVy + dy * 4.4 * coupling));
+        this.talAngVel += (dx - dy) * 3.5;
+      }
+    });
+
+    const endSwipe = () => {
+      this.swiping = false;
+    };
+    canvas.addEventListener('pointerup', endSwipe);
+    canvas.addEventListener('pointercancel', endSwipe);
+  }
+
+  private pushImpulseTo(nx: number, ny: number, speed: number): void {
+    const dx = nx - this.talX;
+    const dy = ny - this.talY;
+    const len = Math.max(0.01, Math.hypot(dx, dy));
+    this.talVx = (dx / len) * speed;
+    this.talVy = (dy / len) * speed;
+    for (let i = 0; i < 8; i++) {
+      this.windTrails.push({
+        x: this.talX + (dx * i) / 9,
+        y: this.talY + (dy * i) / 9,
+        vx: (dx / len) * 0.4,
+        vy: (dy / len) * 0.4,
+        life: 1,
       });
+    }
+  }
+
+  private loopWindPhysics = (now = performance.now()): void => {
+    if (this.destroyed || this.phase !== 'wind_rescue') return;
+    const dt = Math.min(0.045, Math.max(0.008, (now - this.lastTime) / 1000));
+    this.lastTime = now;
+
+    if (!this.rescueResolved) {
+      this.stepWindPhysics(dt);
+    } else {
+      this.stepConfetti(dt);
+    }
+
+    this.drawWindFrame(dt);
+    if (!this.rescueResolved || this.confetti.length > 0) {
+      this.rafId = requestAnimationFrame(this.loopWindPhysics);
+    }
+  };
+
+  private stepWindPhysics(dt: number): void {
+    this.rescueElapsed += dt;
+    this.talSpinAge += dt;
+
+    // Gentle ocean breeze rightward + playful turbulence
+    this.talVx += (Math.sin(this.talSpinAge * 1.9) * 0.08 + 0.025) * dt;
+    this.talVy += Math.cos(this.talSpinAge * 2.4) * 0.09 * dt;
+    this.talVx *= Math.pow(0.84, dt * 6);
+    this.talVy *= Math.pow(0.84, dt * 6);
+
+    this.talX += this.talVx * dt;
+    this.talY += this.talVy * dt;
+    this.talAngle += this.talAngVel * dt;
+    this.talAngVel *= Math.pow(0.86, dt * 6);
+
+    // Keep inside playable pier bounds
+    if (this.talX < 0.09) {
+      this.talX = 0.09;
+      this.talVx = Math.abs(this.talVx) * 0.7;
+    } else if (this.talX > 0.91) {
+      this.talX = 0.91;
+      this.talVx = -Math.abs(this.talVx) * 0.7;
+    }
+    if (this.talY < 0.14) {
+      this.talY = 0.14;
+      this.talVy = Math.abs(this.talVy) * 0.7;
+    } else if (this.talY > 0.84) {
+      this.talY = 0.84;
+      this.talVy = -Math.abs(this.talVy) * 0.7;
+    }
+
+    // Red Piggy playfully chases the fluttering talisman across the boardwalk
+    const pDx = this.talX - this.piggyX;
+    const pDy = this.talY - this.piggyY;
+    this.piggyX += pDx * dt * 0.65;
+    this.piggyY += pDy * dt * 0.65;
+    this.pigBounce = Math.abs(Math.sin(this.talSpinAge * 7.2)) * 9;
+
+    // Fade wind trails
+    for (let i = this.windTrails.length - 1; i >= 0; i--) {
+      this.windTrails[i].life -= dt * 1.7;
+      if (this.windTrails[i].life <= 0) this.windTrails.splice(i, 1);
+    }
+
+    // Zone collision checks!
+    // Left Daxian Catch Zone: (0.20, 0.58)
+    if (Math.hypot(this.talX - 0.20, this.talY - 0.58) < 0.13) {
+      this.resolveWindRescue('caught_clean');
+      return;
+    }
+    // Lower-right Hotdog Stand Sauce Zone: (0.76, 0.72)
+    if (Math.hypot(this.talX - 0.76, this.talY - 0.72) < 0.125) {
+      this.resolveWindRescue('hotdog_sauce');
+      return;
+    }
+    // Upper-right Balloon Cluster Zone: (0.80, 0.24)
+    if (Math.hypot(this.talX - 0.80, this.talY - 0.24) < 0.125) {
+      this.resolveWindRescue('balloon_chaos');
       return;
     }
 
-    if (this.ferrisStep === 'riding') {
-      const guess = this.progress.laSunsetGuess || 'peach';
-      const hit = guess === actual;
-      this.modalSlot.innerHTML = `
-        <div class="v4-modal-card v4-ferris-card">
-          <div class="v4-pill-head">
-            <span class="v4-act-badge">🎡 摩天轮升空中</span>
-            <span class="v4-step-tag" id="ferrisAltTag">高度 4m</span>
-          </div>
-          <div class="v4-ferris-view-wrap">
-            <canvas width="340" height="250" class="v4-ferris-canvas" id="ferrisCanvas"></canvas>
-          </div>
-          <div class="v4-modal-speech" id="ferrisRideText">座舱慢慢升起来了，海面开始亮了……</div>
-          <div class="v4-ferris-after hidden" id="ferrisAfterBox">
-            ${
-              !hit && !this.ferrisExcusePicked
-                ? `
-              <div class="v4-rp-hint-label">居然是【${meta.name}】！选一句现场圆场：</div>
-              <div class="v4-rp-hint-row">
-                <button type="button" class="btn-ghost" data-excuse="刚才云层临时飘偏了。">云飘偏了</button>
-                <button type="button" class="btn-ghost" data-excuse="我算的是三分钟后的颜色。">延迟三分钟</button>
-              </div>
-            `
-                : ''
-            }
-            <button type="button" class="btn-gold v4-main-cta" id="toPostcardCamBtn">📸 高点自由构图 · 拍旅行明信片</button>
-          </div>
-        </div>
-      `;
-
-      this.modalSlot.querySelectorAll('[data-excuse]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          this.ferrisExcusePicked = (btn as HTMLElement).dataset.excuse || '';
-          const txt = this.modalSlot.querySelector('#ferrisRideText');
-          if (txt) {
-            txt.innerHTML = `<b>大仙：</b>${this.escapeHtml(this.ferrisExcusePicked)}<br/><b>谭道友：</b>行，你这解释挺熟练。`;
-          }
-          (btn.parentElement as HTMLElement)?.remove();
-        });
-      });
-
-      this.modalSlot.querySelector('#toPostcardCamBtn')?.addEventListener('click', () => {
-        cancelAnimationFrame(this.ferrisRaf);
-        this.ferrisStep = 'photo';
-        this.renderFerrisUI();
-      });
-      return;
+    // Graceful ~8.5s wind settle if player lingers: settles toward nearest target or Daxian
+    if (this.rescueElapsed >= 8.6) {
+      const distD = Math.hypot(this.talX - 0.20, this.talY - 0.58);
+      const distH = Math.hypot(this.talX - 0.76, this.talY - 0.72);
+      const distB = Math.hypot(this.talX - 0.80, this.talY - 0.24);
+      if (distH < distD && distH < distB) this.resolveWindRescue('hotdog_sauce');
+      else if (distB < distD && distB < distH) this.resolveWindRescue('balloon_chaos');
+      else this.resolveWindRescue('caught_clean');
     }
-
-    // Step 3: Free-Framing Postcard Camera
-    this.modalSlot.innerHTML = `
-      <div class="v4-modal-card v4-ferris-card">
-        <div class="v4-pill-head">
-          <span class="v4-act-badge">📸 自由构图 · 洛杉矶明信片</span>
-          <span class="v4-step-tag">拖动画面调构图</span>
-        </div>
-        <div class="v4-postcard-frame" id="laPhotoFrame">
-          <canvas width="360" height="240" class="v4-ferris-canvas" id="laPhotoCanvas"></canvas>
-          <div class="v4-viewfinder-corners"></div>
-        </div>
-        <div class="v4-cam-controls">
-          <label class="v4-zoom-label">
-            <span>焦距</span>
-            <input type="range" min="100" max="155" value="${Math.round(this.photoZoom * 100)}" id="laZoomRange" />
-          </label>
-          <button type="button" class="btn-ghost v4-mini-cta" id="laToggleStickerBtn">
-            ${this.photoStickerMode === 'duo' ? '🐰 合影前景：开' : '🌅 纯风景：开'}
-          </button>
-        </div>
-        <button type="button" class="btn-gold v4-main-cta" id="laSnapPostcardBtn">📸 咔嚓 · 生成旅行明信片</button>
-      </div>
-    `;
-
-    this.initPostcardCamera();
   }
 
-  private startFerrisAscent(): void {
-    this.renderFerrisUI();
-    const canvas = this.modalSlot.querySelector('#ferrisCanvas') as HTMLCanvasElement | null;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+  private resolveWindRescue(outcome: LaTalismanOutcome): void {
+    if (this.rescueResolved) return;
+    this.rescueResolved = true;
+    this.rescueOutcome = outcome;
+
+    this.progress.laLanded = true;
+    this.progress.laTalismanOutcome = outcome;
+    this.chronicle.laTalismanOutcome = outcome;
+    this.cb.onProgressChange({ laLanded: true, laTalismanOutcome: outcome });
+
+    if (outcome === 'caught_clean') {
+      this.cb.onSound?.('glint');
+      this.cb.onMoment('洛杉矶海滨乘风稳稳接回亲笔符');
+    } else if (outcome === 'hotdog_sauce') {
+      this.cb.onSound?.('boing');
+      this.cb.onMoment('洛杉矶热狗摊：亲笔符角上沾了番茄酱与黄芥末');
+      this.chronicle.journeySouvenirs.push({
+        stopId: 'la',
+        item: '热狗酱角亲笔符',
+        note: '海滨热狗摊隐藏联名纪念，谭道友称其为「洛杉矶隐藏景点」。',
+      });
+    } else {
+      this.cb.onSound?.('christmas');
+      this.cb.onMoment('洛杉矶气球大乱斗：小红猪追着气球跑偏');
+      for (let i = 0; i < 28; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 80 + Math.random() * 140;
+        this.confetti.push({
+          x: this.wWidth * this.talX,
+          y: this.wHeight * this.talY,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 40,
+          color: ['#ff5c6c', '#ffd166', '#6ce5e8', '#ffffff'][i % 4],
+          size: 4 + Math.random() * 4,
+          life: 1.4,
+        });
+      }
+    }
+
+    this.renderWindRescue();
+  }
+
+  private stepConfetti(dt: number): void {
+    for (let i = this.confetti.length - 1; i >= 0; i--) {
+      const c = this.confetti[i];
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.vy += 190 * dt;
+      c.life -= dt;
+      if (c.life <= 0) this.confetti.splice(i, 1);
+    }
+  }
+
+  private drawWindFrame(_dt: number): void {
+    const ctx = this.wCtx;
     if (!ctx) return;
+    const w = this.wWidth;
+    const h = this.wHeight;
 
-    const actual = this.progress.laSunsetActual || 'peach';
-    const guess = this.progress.laSunsetGuess || 'peach';
-    const hit = guess === actual;
-    const meta = SUNSET_META[actual];
-
-    const bgImg = new Image();
-    bgImg.src = ASSETS.world.laSunsets[actual] || ASSETS.world.laFallback;
-
-    const start = performance.now();
-    const duration = 2600;
-    let revealed = false;
-
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const ease = 1 - Math.pow(1 - t, 2.6);
-      this.ferrisElevation = ease;
-
-      const altTag = this.modalSlot.querySelector('#ferrisAltTag');
-      if (altTag) altTag.textContent = `高度 ${Math.round(4 + ease * 44)}m`;
-
-      this.drawSunsetScene(ctx, canvas.width, canvas.height, bgImg, meta, ease, 0, 0, 1 + ease * 0.14, false);
-
-      if (t >= 1 && !revealed) {
-        revealed = true;
-        this.cb.onSound?.(hit ? 'christmas' : 'boing');
-        const txt = this.modalSlot.querySelector('#ferrisRideText');
-        if (txt) {
-          txt.innerHTML = hit
-            ? `<b>✨ 猜中了！【${meta.name}】</b><br/><b>谭道友：</b>牛啊大仙，这都能猜中？`
-            : `<b>🌅 实际是【${meta.name}】</b>（你猜了 ${SUNSET_META[guess].name}）<br/><b>谭道友：</b>哈哈，好像跟刚才预测的色号不太一样啊。`;
-        }
-        this.modalSlot.querySelector('#ferrisAfterBox')?.classList.remove('hidden');
-        this.cb.onMoment(hit ? `摩天轮精准猜中洛杉矶${meta.name}` : `摩天轮猜错落日但强行圆场`);
-      }
-
-      this.ferrisRaf = requestAnimationFrame(tick);
-    };
-    this.ferrisRaf = requestAnimationFrame(tick);
-  }
-
-  private drawSunsetScene(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    bgImg: HTMLImageElement,
-    meta: (typeof SUNSET_META)[SunsetKind],
-    elevation: number,
-    panX: number,
-    panY: number,
-    zoom: number,
-    withStamps: boolean,
-    daxImg?: HTMLImageElement,
-    pigImg?: HTMLImageElement
-  ): void {
+    ctx.save();
+    ctx.scale(this.dpr, this.dpr);
     ctx.clearRect(0, 0, w, h);
 
-    // Rich sunset sky backdrop (fallback while image decodes)
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, meta.skyTop);
-    grad.addColorStop(0.55, meta.skyMid);
-    grad.addColorStop(1, meta.skyLow);
-    ctx.fillStyle = grad;
+    // 1. Cover boardwalk background
+    if (this.imgBg.complete && this.imgBg.naturalWidth > 0) {
+      const scale = Math.max(w / this.imgBg.naturalWidth, h / this.imgBg.naturalHeight);
+      const dw = this.imgBg.naturalWidth * scale;
+      const dh = this.imgBg.naturalHeight * scale;
+      ctx.drawImage(this.imgBg, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#3a6898');
+      g.addColorStop(1, '#d79e6b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // Soft coastal vignette for legibility
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.18)';
     ctx.fillRect(0, 0, w, h);
 
-    // Pixel-aligned LA sunset artwork rising smoothly with Ferris wheel altitude!
-    if (bgImg.complete && bgImg.naturalWidth > 0) {
-      const baseScale = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight) * zoom;
-      const dw = bgImg.naturalWidth * baseScale;
-      const dh = bgImg.naturalHeight * baseScale;
-      const maxPanX = Math.max(0, (dw - w) * 0.48);
-      const maxPanY = Math.max(0, (dh - h) * 0.48);
-      const dx = (w - dw) * 0.5 + panX * maxPanX;
-      // Show ocean/pier on ascent, lifting toward the radiant sunset horizon at apex
-      const elevShift = (elevation - 0.5) * Math.min(72, maxPanY);
-      const dy = (h - dh) * 0.44 + elevShift + panY * maxPanY;
-      ctx.drawImage(bgImg, dx, dy, dw, dh);
+    // 2. Landmark Zone 1: Daxian Traveler (Left)
+    const dx = w * 0.20;
+    const dy = h * 0.58;
+    ctx.save();
+    const dGlow = ctx.createRadialGradient(dx, dy, 8, dx, dy, 54);
+    dGlow.addColorStop(0, 'rgba(120, 235, 255, 0.34)');
+    dGlow.addColorStop(1, 'rgba(120, 235, 255, 0)');
+    ctx.fillStyle = dGlow;
+    ctx.beginPath();
+    ctx.arc(dx, dy, 54, 0, Math.PI * 2);
+    ctx.fill();
+    if (this.imgDaxian.complete && this.imgDaxian.naturalWidth > 0) {
+      ctx.drawImage(this.imgDaxian, dx - 44, dy - 56, 88, 108);
     }
+    this.drawZoneTag(ctx, dx, dy + 54, '🐰 吹到大仙这', 'rgba(30, 88, 108, 0.86)');
+    ctx.restore();
 
-    // Subtle cabin rim
-    ctx.strokeStyle = 'rgba(28, 16, 12, 0.42)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, w - 4, h - 4);
-
-    if (withStamps) {
-      if (this.photoStickerMode === 'duo') {
-        if (daxImg && daxImg.complete && daxImg.naturalWidth > 0) {
-          const dh = h * 0.44;
-          const dw = (daxImg.naturalWidth / daxImg.naturalHeight) * dh;
-          ctx.drawImage(daxImg, 14, h - dh + 6, dw, dh);
-        }
-        if (pigImg && pigImg.complete && pigImg.naturalWidth > 0) {
-          ctx.drawImage(pigImg, w - 68, h - 64, 54, 54);
-        }
-      }
-      // Subtle postcard stamp corner (measured dynamically so it never clips)
-      ctx.save();
-      const stampText = `LOS ANGELES · ${meta.name}`;
-      ctx.font = '700 10.5px "PingFang SC", sans-serif';
-      const stampW = Math.ceil(ctx.measureText(stampText).width) + 20;
-      const stampX = Math.max(14, w - stampW - 14);
-      ctx.fillStyle = 'rgba(22, 12, 9, 0.72)';
+    // 3. Landmark Zone 2: Balloon Bundle (Upper Right)
+    const bx = w * 0.80;
+    const by = h * 0.24;
+    ctx.save();
+    const bFloat = Math.sin(this.talSpinAge * 2.5) * 5;
+    if (this.imgBalloon.complete && this.imgBalloon.naturalWidth > 0) {
+      ctx.drawImage(this.imgBalloon, bx - 38, by - 46 + bFloat, 76, 88);
+    } else {
+      ctx.fillStyle = '#e63946';
       ctx.beginPath();
-      ctx.roundRect(stampX, 14, stampW, 24, 12);
+      ctx.arc(bx, by + bFloat, 24, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ffe599';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(stampText, stampX + stampW * 0.5, 26);
-      ctx.restore();
     }
+    this.drawZoneTag(ctx, bx - 8, by + 48, '🎈 气球堆', 'rgba(130, 34, 48, 0.85)');
+    ctx.restore();
+
+    // 4. Landmark Zone 3: Hotdog & Sauce Stand (Lower Right)
+    const hx = w * 0.76;
+    const hy = h * 0.72;
+    ctx.save();
+    const hGlow = ctx.createRadialGradient(hx, hy, 6, hx, hy, 48);
+    hGlow.addColorStop(0, 'rgba(255, 165, 65, 0.32)');
+    hGlow.addColorStop(1, 'rgba(255, 165, 65, 0)');
+    ctx.fillStyle = hGlow;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 48, 0, Math.PI * 2);
+    ctx.fill();
+    // Stylized coastal hotdog cart icon + sauce bottles
+    ctx.fillStyle = '#fff3d8';
+    ctx.strokeStyle = '#733519';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(hx - 34, hy - 26, 68, 44, 10);
+    ctx.fill();
+    ctx.stroke();
+    // Red & white striped awning
+    ctx.fillStyle = '#d93c3c';
+    ctx.beginPath();
+    ctx.roundRect(hx - 38, hy - 36, 76, 15, 6);
+    ctx.fill();
+    // Ketchup & mustard bottles
+    ctx.fillStyle = '#e62e2e';
+    ctx.fillRect(hx - 14, hy - 14, 10, 20);
+    ctx.fillStyle = '#f2be22';
+    ctx.fillRect(hx + 4, hy - 14, 10, 20);
+    this.drawZoneTag(ctx, hx, hy + 34, '🌭 热狗酱摊', 'rgba(136, 52, 18, 0.88)');
+    ctx.restore();
+
+    // 5. Red Piggy chasing
+    const px = w * this.piggyX;
+    const py = h * this.piggyY - this.pigBounce;
+    ctx.save();
+    if (this.imgPiggy.complete && this.imgPiggy.naturalWidth > 0) {
+      ctx.drawImage(this.imgPiggy, px - 30, py - 30, 60, 60);
+    }
+    ctx.restore();
+
+    // 6. Glowing Wind Trails drawn by player
+    if (this.windTrails.length > 1) {
+      for (let i = 1; i < this.windTrails.length; i++) {
+        const a = this.windTrails[i - 1];
+        const b = this.windTrails[i];
+        ctx.strokeStyle = `rgba(148, 240, 255, ${Math.max(0, b.life * 0.78)})`;
+        ctx.lineWidth = 5 * b.life + 1.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(a.x * w, a.y * h);
+        ctx.lineTo(b.x * w, b.y * h);
+        ctx.stroke();
+      }
+    }
+
+    // 7. Airborne Drawn Talisman (with hotdog ketchup+mustard corner stain if resolved 'hotdog_sauce'!)
+    const tx = w * this.talX;
+    const settleLiftY = this.rescueResolved && this.rescueOutcome === 'hotdog_sauce' ? -24 : 0;
+    const ty = h * this.talY + settleLiftY;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(this.talAngle);
+    ctx.shadowColor = 'rgba(255, 214, 110, 0.75)';
+    ctx.shadowBlur = 14;
+    const tw = 46;
+    const th = 72;
+    if (this.hasCustomTalisman && this.imgTalisman.complete && this.imgTalisman.naturalWidth > 0) {
+      ctx.drawImage(this.imgTalisman, -tw * 0.5, -th * 0.5, tw, th);
+    } else {
+      ctx.fillStyle = '#f8d264';
+      ctx.strokeStyle = '#9c5414';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-tw * 0.5, -th * 0.5, tw, th, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(-10, -18, 20, 4);
+      ctx.fillRect(-3, -24, 6, 36);
+    }
+    ctx.shadowBlur = 0;
+
+    if (this.rescueOutcome === 'hotdog_sauce') {
+      // Comic ketchup + yellow mustard sauce splash at corner
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.9)';
+      ctx.beginPath();
+      ctx.ellipse(tw * 0.24, th * 0.26, 11, 8, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+      ctx.beginPath();
+      ctx.ellipse(tw * 0.14, th * 0.34, 7, 5, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 8. Balloon Confetti
+    for (const c of this.confetti) {
+      ctx.fillStyle = c.color;
+      ctx.globalAlpha = Math.max(0, Math.min(1, c.life));
+      ctx.fillRect(c.x, c.y, c.size, c.size * 0.7);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
   }
 
-  private initPostcardCamera(): void {
-    const canvas = this.modalSlot.querySelector('#laPhotoCanvas') as HTMLCanvasElement | null;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+  private drawZoneTag(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, bg: string): void {
+    ctx.font = '700 11px "Noto Sans SC", sans-serif';
+    const pw = ctx.measureText(label).width + 16;
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(x - pw * 0.5, y - 11, pw, 22, 11);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 240, 205, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#fffaf0';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y);
+  }
 
-    const actual = this.progress.laSunsetActual || 'peach';
-    const meta = SUNSET_META[actual];
+  // =========================================================================
+  // 2. CASUAL SUNSET GUESS & OPTIONAL POLAROID
+  // =========================================================================
 
-    const bgImg = new Image();
-    bgImg.src = ASSETS.world.laSunsets[actual] || ASSETS.world.laFallback;
-    const daxImg = new Image();
-    daxImg.src = ASSETS.daxian.traveler;
-    const pigImg = new Image();
-    pigImg.src = './assets/prop_piggy_red.png';
+  private renderSunsetView(): void {
+    const meta = SUNSET_META[this.sunsetActual];
+    const hit = this.sunsetGuess === this.sunsetActual;
 
-    const redraw = () => {
-      this.drawSunsetScene(
-        ctx,
-        canvas.width,
-        canvas.height,
-        bgImg,
-        meta,
-        1,
-        this.photoPanX,
-        this.photoPanY,
-        this.photoZoom,
-        true,
-        daxImg,
-        pigImg
-      );
-    };
-
-    bgImg.onload = redraw;
-    daxImg.onload = redraw;
-    pigImg.onload = redraw;
-    redraw();
-
-    // Pointer drag framing inside viewfinder
-    let dragging = false;
-    let lx = 0;
-    let ly = 0;
-    canvas.addEventListener('pointerdown', (e) => {
-      dragging = true;
-      lx = e.clientX;
-      ly = e.clientY;
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      this.photoPanX = Math.max(-1, Math.min(1, this.photoPanX + (e.clientX - lx) / 110));
-      this.photoPanY = Math.max(-1, Math.min(1, this.photoPanY + (e.clientY - ly) / 90));
-      lx = e.clientX;
-      ly = e.clientY;
-      redraw();
-    });
-    const endDrag = () => (dragging = false);
-    canvas.addEventListener('pointerup', endDrag);
-    canvas.addEventListener('pointercancel', endDrag);
-
-    const zoomRange = this.modalSlot.querySelector('#laZoomRange') as HTMLInputElement | null;
-    zoomRange?.addEventListener('input', () => {
-      this.photoZoom = Number(zoomRange.value) / 100;
-      redraw();
-    });
-
-    const toggleBtn = this.modalSlot.querySelector('#laToggleStickerBtn');
-    toggleBtn?.addEventListener('click', () => {
-      this.photoStickerMode = this.photoStickerMode === 'duo' ? 'clean' : 'duo';
-      if (toggleBtn) {
-        toggleBtn.textContent = this.photoStickerMode === 'duo' ? '🐰 合影前景：开' : '🌅 纯风景：开';
-      }
-      redraw();
-    });
-
-    this.modalSlot.querySelector('#laSnapPostcardBtn')?.addEventListener('click', () => {
-      redraw();
-      this.cb.onSound?.('stamp');
-      let dataUrl = '';
-      try {
-        dataUrl = canvas.toDataURL('image/jpeg', 0.86);
-      } catch {
-        dataUrl = ASSETS.world.laFallback;
-      }
-
-      const guess = this.progress.laSunsetGuess || actual;
-      const postcard: LaPostcardData = {
-        dataUrl,
-        sunsetActual: actual,
-        sunsetGuessed: guess,
-        hit: guess === actual,
-        caption: `圣莫尼卡摩天轮 · ${meta.name}`,
-        createdAt: Date.now(),
-      };
-      this.cb.onPostcardSaved(postcard);
-      this.progress.laFerrisDone = true;
-      this.cb.onProgressChange({ laFerrisDone: true });
-      this.cb.onMoment(`在洛杉矶摩天轮亲手拍下「${meta.name}」旅行明信片`);
-
-      // Brief postcard preview & launch teleport to Switzerland (triggering London cameo!)
-      this.modalSlot.innerHTML = `
-        <div class="v4-modal-card">
-          <div class="v4-pill-head">
-            <span class="v4-act-badge">📮 洛杉矶明信片已入档</span>
-            <span class="v4-step-tag">将带去阿尔卑斯木屋</span>
+    let bodyHtml = '';
+    if (!this.sunsetRevealed) {
+      bodyHtml = `
+        <div class="v4-sunset-guess-card">
+          <div class="v4-sg-title">🌇 顺便看一眼太平洋落日</div>
+          <div class="v4-sg-sub">大仙临走前顺嘴算一卦：今晚洛杉矶的海边晚霞会是哪种颜色？</div>
+          <div class="v4-sunset-chips">
+            <button type="button" class="v4-sunset-btn peach" data-sunset-pick="peach">🍑 粉橙蜜桃霞</button>
+            <button type="button" class="v4-sunset-btn gold" data-sunset-pick="gold">✨ 鎏金落日</button>
+            <button type="button" class="v4-sunset-btn violet" data-sunset-pick="violet">🌌 紫粉星霞</button>
           </div>
-          <img src="${dataUrl}" alt="洛杉矶明信片" class="v4-postcard-result-img" />
-          <div class="v4-modal-speech">
-            <b>谭道友：</b>构图还挺像那么回事。下一站瑞士看雪，准备再念一遍符？
-          </div>
-          <button type="button" class="btn-gold v4-main-cta" id="laWarpNextBtn">✨ 再次施法 · 前往瑞士</button>
         </div>
       `;
-      this.modalSlot.querySelector('#laWarpNextBtn')?.addEventListener('click', () => {
-        this.openLondonCameo();
+    } else {
+      bodyHtml = `
+        <div class="v4-sunset-reveal-card">
+          <div class="v4-sr-badge">${hit ? '🎯 这都蒙对了' : '😂 天公偏要换色'} · ${meta.name}</div>
+          <div class="v4-sr-line">
+            ${
+              hit
+                ? `谭道友：「真让你随口说中是${meta.name}，太平洋给你留面子啊。」`
+                : `大仙理直气壮：「${meta.excuse}」`
+            }
+          </div>
+          <div class="v4-sr-actions">
+            <button type="button" class="btn-ghost" id="act2PhotoBtn">${
+              this.postcardSaved ? '✅ 已存入纪念相册' : '📸 拍一张海边留念'
+            }</button>
+            <button type="button" class="btn-gold" id="act2ToSwissWarpBtn">🌀 下一站 · 飞向瑞士雪山</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const bgUrl = this.sunsetRevealed ? meta.imgUrl : ASSETS.world.laBoardwalkPano;
+    this.stageHost.innerHTML = `
+      <div class="v4-scene-photo-stage" style="background-image:url('${bgUrl}')">
+        <div class="v4-scene-top-pill">
+          <span class="v4-act-badge">第二幕 · 加州落日</span>
+          <span class="v4-step-tag">${this.sunsetRevealed ? meta.badge : '直觉一猜'}</span>
+        </div>
+        <div class="v4-scene-bottom-dock">${bodyHtml}</div>
+      </div>
+    `;
+
+    this.stageHost.querySelectorAll('[data-sunset-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pick = (btn as HTMLElement).dataset.sunsetPick as SunsetKind;
+        this.sunsetGuess = pick;
+        this.sunsetRevealed = true;
+        this.progress.laSunsetActual = this.sunsetActual;
+        this.progress.laSunsetGuess = pick;
+        this.progress.laFerrisDone = true;
+        this.cb.onProgressChange({
+          laSunsetActual: this.sunsetActual,
+          laSunsetGuess: pick,
+          laFerrisDone: true,
+        });
+        this.cb.onSound?.(pick === this.sunsetActual ? 'christmas' : 'magic');
+        this.cb.onMoment(`在洛杉矶海边猜了${SUNSET_META[pick].name}`);
+        this.renderSunsetView();
       });
+    });
+
+    this.stageHost.querySelector('#act2PhotoBtn')?.addEventListener('click', () => {
+      if (this.postcardSaved) return;
+      this.saveQuickPostcard();
+    });
+
+    this.stageHost.querySelector('#act2ToSwissWarpBtn')?.addEventListener('click', () => {
+      this.cb.onSound?.('magic');
+      this.phase = 'london_cameo';
+      this.londonReady = false;
+      this.renderCurrentPhase();
     });
   }
 
-  // ==================== 再次传送乌龙：伦敦 5 秒偏航彩蛋 ====================
+  private saveQuickPostcard(): void {
+    const c = document.createElement('canvas');
+    c.width = 720;
+    c.height = 540;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
 
-  private openLondonCameo(): void {
-    this.mode = 'london_cameo';
-    this.londonReady = false;
-    this.cb.onSound?.('magic');
-    this.modalSlot.classList.remove('hidden');
+    const bg = new Image();
+    bg.crossOrigin = 'anonymous';
+    bg.onload = () => {
+      ctx.fillStyle = '#fffaf0';
+      ctx.fillRect(0, 0, 720, 540);
+      ctx.drawImage(bg, 26, 26, 668, 414);
+      ctx.fillStyle = '#33221c';
+      ctx.font = '700 22px "Noto Sans SC", sans-serif';
+      ctx.fillText(`LOS ANGELES · ${SUNSET_META[this.sunsetActual].name}`, 36, 488);
+      ctx.font = '500 16px "Noto Sans SC", sans-serif';
+      ctx.fillStyle = '#6c5348';
+      ctx.fillText(
+        this.rescueOutcome === 'hotdog_sauce'
+          ? '顺手在热狗摊给符盖了酱料印章 · 笑死了大仙 2026'
+          : '加州海风吹不走的亲笔符 · 笑死了大仙 2026',
+        36,
+        518
+      );
+      const dataUrl = c.toDataURL('image/jpeg', 0.9);
+      this.postcardSaved = true;
+      const guessed = this.sunsetGuess || this.sunsetActual;
+      this.cb.onPostcardSaved({
+        dataUrl,
+        sunsetActual: this.sunsetActual,
+        sunsetGuessed: guessed,
+        hit: guessed === this.sunsetActual,
+        caption: `洛杉矶 · ${SUNSET_META[this.sunsetActual].name}`,
+        createdAt: Date.now(),
+      });
+      this.cb.onSound?.('stamp');
+      this.renderSunsetView();
+    };
+    bg.src = SUNSET_META[this.sunsetActual].imgUrl;
+  }
 
-    this.modalSlot.innerHTML = `
-      <div class="v4-london-stage">
-        <img src="${ASSETS.world.londonFallback}" alt="雪夜伦敦街头" class="v4-london-bg" />
-        <div class="v4-london-scrim"></div>
-        <div class="v4-london-content">
-          <div class="v4-loc-pill">🇬🇧 传送坐标偏航彩蛋 · 伦敦街头</div>
-          <div class="v4-london-dialogue">
-            <div class="v4-line host"><b>大仙：</b>诶，这钟楼看着怎么不像雪山……</div>
-            <div class="v4-line tan"><b>谭道友：</b>等一下，是瑞士，不是英国。</div>
+  // =========================================================================
+  // 3. 5-SECOND LONDON WRONG-TURN CAMEO
+  // =========================================================================
+
+  private renderLondonCameo(): void {
+    this.stageHost.innerHTML = `
+      <div class="v4-london-cameo">
+        <img src="${ASSETS.world.londonFallback}" alt="伦敦泰晤士河迷路" class="v4-london-bg" />
+        <div class="v4-london-vignette"></div>
+        <div class="v4-london-dialog">
+          <div class="v4-london-tag">⚠️ 航线轻微偏移</div>
+          <div class="v4-london-line">大仙眯眼看了看表盘：「等等……这钟楼怎么看着像大本钟，雾还这么大？」</div>
+          <div class="v4-london-tan" id="londonTanJoke">
+            ${
+              this.londonReady
+                ? '谭道友摸了摸鼻梁：「咳，手滑输错一个经度。是瑞士，不是英国！重切！」'
+                : '正在校准目的地经纬度…'
+            }
           </div>
-          <div class="v4-live-danmaku-mini">
-            <div><b>两点还不睡：</b>导航又偏了哈哈</div>
-            <div><b>爱吃香菜的雪人：</b>顺路来伦敦打个卡？</div>
-          </div>
-          <button type="button" class="btn-gold v4-main-cta" id="londonFixWarpBtn" disabled>
-            ⏳ 正在重新校准瑞士坐标…
+          <button type="button" class="btn-gold v4-main-cta" id="act2RewarpSwissBtn" ${
+            this.londonReady ? '' : 'disabled'
+          }>
+            ${this.londonReady ? '🏔️ 改道直飞瑞士雪山' : '🧭 导航纠正中…'}
           </button>
         </div>
       </div>
     `;
 
-    clearTimeout(this.londonTimer);
-    this.londonTimer = window.setTimeout(() => {
-      this.londonReady = true;
-      const btn = this.modalSlot.querySelector('#londonFixWarpBtn') as HTMLButtonElement | null;
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = '✨ 纠正坐标 · 飞去瑞士小镇';
-      }
-    }, 2200);
+    if (!this.londonReady) {
+      this.londonTimer = window.setTimeout(() => {
+        if (this.destroyed || this.phase !== 'london_cameo') return;
+        this.londonReady = true;
+        this.progress.laLondonCameoDone = true;
+        this.cb.onProgressChange({ laLondonCameoDone: true });
+        this.cb.onSound?.('boing');
+        this.cb.onMoment('传送迷路降落伦敦 5 秒彩蛋');
+        this.renderLondonCameo();
+      }, 1500);
+    }
 
-    this.modalSlot.querySelector('#londonFixWarpBtn')?.addEventListener('click', () => {
-      if (!this.londonReady) return;
+    this.stageHost.querySelector('#act2RewarpSwissBtn')?.addEventListener('click', () => {
       this.cb.onSound?.('magic');
-      this.progress.laLondonCameoDone = true;
-      this.cb.onProgressChange({ laLondonCameoDone: true });
-      this.cb.onMoment('传送偏航误入雪夜伦敦 5 秒后当场纠正');
       this.cb.onComplete();
     });
   }
 
-  private escapeHtml(str: string): string {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
   public destroy(): void {
-    cancelAnimationFrame(this.ferrisRaf);
-    clearTimeout(this.londonTimer);
-    this.pano?.destroy();
+    this.destroyed = true;
+    cancelAnimationFrame(this.rafId);
+    window.clearTimeout(this.londonTimer);
     this.root.remove();
   }
 }

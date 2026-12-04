@@ -228,12 +228,18 @@ export class V4StoryDirector {
     }
 
     if (act === 'act6_bloom') {
-      this.activeOverlay = new V4Act6BloomOverlay(this.container, {
-        onSound: (sfx) => this.host.onSound(sfx),
-        onBloomPhotoSaved: (url) => this.host.onBloomPhotoSaved(url),
-        onMoment: (m) => this.host.onMoment(m),
-        onComplete: () => this.advanceTo('act7_signoff'),
-      });
+      this.activeOverlay = new V4Act6BloomOverlay(
+        this.container,
+        {
+          onSound: (sfx) => this.host.onSound(sfx),
+          onBloomPhotoSaved: (url) => this.host.onBloomPhotoSaved(url),
+          onMoment: (m) => this.host.onMoment(m),
+          onComplete: () => this.advanceTo('act7_signoff'),
+        },
+        {
+          alreadyThawing: true,
+        }
+      );
       return;
     }
 

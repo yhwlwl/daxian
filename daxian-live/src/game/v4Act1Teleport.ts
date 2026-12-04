@@ -16,15 +16,27 @@ export interface V4Act1Callbacks {
 }
 
 const SELF_DIVINATION_OUTCOMES = [
-  { rank: '上上签', title: '今晚宜出门', line: '签上说别等明年了，今晚风向刚好，适合直接飞。' },
-  { rank: '大吉签', title: '宜看海看雪', line: '卦象挺清楚：先吹海风，再看雪山，顺路发点小财。' },
-  { rank: '顺风签', title: '说走就走', line: '签文就四个字：别窝屋里，现在就能出发。' },
+  {
+    rank: '上上签',
+    title: '今晚宜出门',
+    line: '签上说别等了，今晚风向刚好。顺便也挺想看看花开季节的阿尔卑斯——虽然冬天哪来的花？',
+  },
+  {
+    rank: '大吉签',
+    title: '宜看海看雪',
+    line: '卦象写着先吹洛杉矶海风，再去雪山走一遭。顺便也挺想看看花开季节的阿尔卑斯。',
+  },
+  {
+    rank: '顺风签',
+    title: '说走就走',
+    line: '别窝屋里了，今晚正好出门！顺便也挺想看看花开季节的阿尔卑斯。',
+  },
 ];
 
 /**
- * V4.0 Act 1: 直播间压轴环节 (约 1 分钟)
- * 1. 大仙自算（摇签预测何时出去旅游）
- * 2. 谭道友连麦 + 本局真实行规搞笑回顾 + 触发「咱们飞过去吧」
+ * V4.5 Act 1: 直播间压轴环节
+ * 1. 大仙自算（播下「想去花开季节的阿尔卑斯」叙事伏笔）
+ * 2. 谭道友连麦 + 轻量行规回顾 + 触发「咱们飞过去吧」
  * 3. 亮出此前亲笔画的符施法 + 直播间空间扭曲漩涡转场
  */
 export class V4Act1Overlay {
@@ -74,12 +86,22 @@ export class V4Act1Overlay {
         daxianReply: '当然全球生效，出了国门也归本仙管。',
       };
     }
-    const punishTotal =
-      this.tan.muteCount + this.tan.demoteCount + this.tan.kickCount + this.tan.talismanSealCount;
-    if (punishTotal > 0) {
+    if (this.chronicle.tanRuleOutcome === 'muted') {
       return {
-        tanLine: `今晚在直播间被你收拾了 ${punishTotal} 回，出去旅游总能让我喘口气吧？`,
+        tanLine: '行行行，刚才话多被你禁言那下算我的。这趟出门换我带你去个热闹地儿？',
         daxianReply: '看你带路靠不靠谱。',
+      };
+    }
+    if (this.chronicle.tanRuleOutcome === 'reminded') {
+      return {
+        tanLine: '刚才差点喊串了称呼，多亏你提醒一句。签名摇完了？走吧，直接飞！',
+        daxianReply: '行规记牢就行，第一站看你安排。',
+      };
+    }
+    if (this.chronicle.tanRuleOutcome === 'forgiven') {
+      return {
+        tanLine: '刚才没跟我计较多大气，那这趟圣诞出门向导费算我请你的。',
+        daxianReply: '算你识相，那第一站听你安排。',
       };
     }
     if (this.stats.ruleEnforced) {
@@ -89,8 +111,8 @@ export class V4Act1Overlay {
       };
     }
     return {
-      tanLine: '今晚难得没把我禁言，出门逛逛算我请你。',
-      daxianReply: '算你识相，那第一站听你安排。',
+      tanLine: '签摇完了？说好了——今晚别宅屋里了，第一站我带你去暖和点的地方。',
+      daxianReply: '行，正好出去透口气。',
     };
   }
 
@@ -122,7 +144,7 @@ export class V4Act1Overlay {
             ${
               rolled
                 ? this.escapeHtml(rolled)
-                : '帮别人算了一整晚，临下播前我也给自己摇一卦——看看什么时候能出去旅游。'
+                : '帮别人算了一整晚，临下播我也给自己摇一卦——看看啥时候能出去旅游，顺便也挺想看看花开季节的阿尔卑斯。'
             }
           </div>
         </div>

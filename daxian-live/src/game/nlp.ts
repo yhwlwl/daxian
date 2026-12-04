@@ -68,6 +68,7 @@ export interface ParsedUtterance {
     facingLabel?: string;
     color?: FishColorCanon;
     colorLabel?: string;
+    freeColorText?: string;
     outfitHint?: string;
     activity?: TanActivityCanon;
     activityLabel?: string;
@@ -76,6 +77,7 @@ export interface ParsedUtterance {
     freeItemText?: string;
     culprit?: BickerCulpritCanon;
     culpritLabel?: string;
+    freeGuessText?: string;
     destination?: string;
     destinationScene?: 'alps_finale' | 'la_sunset' | 'london_lights';
   };
@@ -321,23 +323,24 @@ export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
   const guesses: ParsedUtterance['guesses'] = {};
   const negatedGuesses: ParsedUtterance['negatedGuesses'] = {};
 
-  // 4a. Posture synonyms
-  const postureRules: Array<{ canon: FishPostureCanon; regex: RegExp }> = [
+  // 4a. Posture synonyms (specific first, plus generic sitting/lying/standing so "坐着" NEVER drops!)
+  const postureRules: Array<{ canon: FishPostureCanon; regex: RegExp; customLabel?: string }> = [
     { canon: 'lounging', regex: /(?:窝在床上|床上躺|躺着|半躺|赖床|靠床|靠抱枕|窝床|被窝里|躺床上|斜躺)/ },
-    { canon: 'crossleg', regex: /(?:盘腿|盘着|盘坐|盘膝|窝沙发|窝在沙发|沙发上|瘫在|盘在|缩在沙发)/ },
     { canon: 'crossed_knee', regex: /(?:二郎腿|翘腿|跷腿|翘着腿|抖脚|抖腿|交叠|架着腿)/ },
-    { canon: 'leaning', regex: /(?:趴着|趴桌|趴在|伏案|托腮|撑着下巴|坐在桌子旁|坐桌旁|书桌前|书桌旁|桌前坐|趴书桌)/ },
-    { canon: 'standing', regex: /(?:站着|站起来|站窗边|立着|插兜站|罚站|站立)/ },
+    { canon: 'leaning', regex: /(?:趴着|趴桌|趴在|伏案|托腮|撑着下巴|坐在桌子旁|坐桌旁|桌前坐|趴书桌|趴桌前)/ },
+    { canon: 'crossleg', regex: /(?:盘腿|盘着|盘坐|盘膝|窝沙发|窝在沙发|缩在沙发)/ },
+    { canon: 'standing', regex: /(?:站着|站起来|站窗边|立着|插兜站|罚站|站立|^站$)/ },
+    { canon: 'crossleg', regex: /(?:坐着|坐在|坐那|桌前|书桌前|椅子上|沙发上|窝着|^坐$)/, customLabel: '坐着' },
   ];
   for (const r of postureRules) {
     const res = matchWithNegation(raw, r.regex);
     if (res.matched) {
       if (res.negated) {
         negatedGuesses.posture = r.canon;
-        negatedGuesses.label = POSTURE_LABELS[r.canon];
+        negatedGuesses.label = r.customLabel || POSTURE_LABELS[r.canon];
       } else if (!guesses.posture) {
         guesses.posture = r.canon;
-        guesses.postureLabel = POSTURE_LABELS[r.canon];
+        guesses.postureLabel = r.customLabel || POSTURE_LABELS[r.canon];
       }
     }
   }
@@ -365,12 +368,12 @@ export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
     }
   }
 
-  // 4c. Color & Outfit synonyms
+  // 4c. Color & Outfit synonyms (including casual colors + unscripted colors like 黄色/黑色/紫色)
   const colorRules: Array<{ canon: FishColorCanon; regex: RegExp }> = [
-    { canon: 'red', regex: /(?:大红|圣诞红|酒红|红色|红毛衣|穿红|赤色|深红|绯红|喜庆红)/ },
-    { canon: 'green', regex: /(?:荧光绿|绿色|绿睡衣|穿绿|青色|草绿|亮绿|翠绿)/ },
-    { canon: 'white', regex: /(?:奶白|米白|白色|白卫衣|穿白|浅色|淡色|素色|奶油色|浅灰|浅白|浅粉|浅黄|白睡衣)/ },
-    { canon: 'blue', regex: /(?:深蓝|藏蓝|蓝色|蓝外套|穿蓝|牛仔蓝|藏青|海军蓝|深色外套|深色系)/ },
+    { canon: 'red', regex: /(?:大红|圣诞红|酒红|红色|红毛衣|穿红|赤色|深红|绯红|喜庆红|红的)/ },
+    { canon: 'green', regex: /(?:荧光绿|绿色|绿睡衣|穿绿|青色|草绿|亮绿|翠绿|绿的)/ },
+    { canon: 'white', regex: /(?:奶白|米白|白色|白卫衣|穿白|浅色|淡色|素色|奶油色|浅灰|浅白|白睡衣|白的)/ },
+    { canon: 'blue', regex: /(?:深蓝|藏蓝|蓝色|蓝外套|穿蓝|牛仔蓝|藏青|海军蓝|深色外套|深色系|蓝的|深色)/ },
   ];
   for (const r of colorRules) {
     const res = matchWithNegation(raw, r.regex);
@@ -381,6 +384,22 @@ export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
       } else if (!guesses.color) {
         guesses.color = r.canon;
         guesses.colorLabel = COLOR_LABELS[r.canon];
+      }
+    }
+  }
+  if (!guesses.color && !isQuestion) {
+    const shortBareColor = raw.match(/^(?:我猜|先猜|那|改猜|换成|是|穿)?(红|绿|白|蓝)(?:吧|哦|啊|吗)?$/);
+    if (shortBareColor) {
+      const cMap: Record<string, FishColorCanon> = { 红: 'red', 绿: 'green', 白: 'white', 蓝: 'blue' };
+      const canon = cMap[shortBareColor[1]];
+      if (canon) {
+        guesses.color = canon;
+        guesses.colorLabel = COLOR_LABELS[canon];
+      }
+    } else {
+      const unscriptedCol = raw.match(/(黄色|粉红色|粉色|黑色|紫色|灰色|棕色|咖色|橙色|橘色|米色|驼色)/);
+      if (unscriptedCol && !isPatternNegated(raw, /(黄色|粉红色|粉色|黑色|紫色|灰色|棕色|咖色|橙色|橘色|米色|驼色)/)) {
+        guesses.freeColorText = unscriptedCol[1];
       }
     }
   }
@@ -409,7 +428,7 @@ export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
     }
   }
 
-  // 4e. Skeptic hidden object synonyms + FREE UNSCRIPTED ITEM GUESSES (fixes "果茶"!)
+  // 4e. Skeptic hidden object synonyms + FREE UNSCRIPTED ITEM GUESSES
   const itemRules: Array<{ canon: SkepticItemCanon; regex: RegExp }> = [
     { canon: 'coffee_potato', regex: /(?:咖啡|美式|拿铁|冰美式|红薯|地瓜)/ },
     { canon: 'mulled_wine', regex: /(?:热红酒|红酒|葡萄酒|肉桂|热酒|果酒)/ },
@@ -441,6 +460,7 @@ export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
       !guesses.posture &&
       !guesses.facing &&
       !guesses.color &&
+      !guesses.freeColorText &&
       !guesses.activity
     ) {
       const cleaned = cleanFreeItemCandidate(explicitItemMatch[1]);
@@ -490,6 +510,26 @@ export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
     guesses.destinationScene = 'alps_finale';
   }
 
+  // Fallback short declarative free-guess capture so user's words are never silently thrown away!
+  if (
+    !isQuestion &&
+    !isRevealIntent &&
+    !tanCommand &&
+    !guesses.posture &&
+    !guesses.facing &&
+    !guesses.color &&
+    !guesses.freeColorText &&
+    !guesses.activity &&
+    !guesses.item &&
+    !guesses.freeItemText &&
+    !guesses.culprit &&
+    !guesses.destination &&
+    /^(?:我猜|猜|先猜|盲猜|估计|大概|肯定|一定|应该|我觉得|那|穿)/.test(raw) &&
+    raw.length <= 16
+  ) {
+    guesses.freeGuessText = raw.replace(/^(?:我猜是?|先猜是?|盲猜是?|猜是?|大概是?|肯定是?|一定是?|应该是?|我觉得是?|那是?)/, '').trim() || raw;
+  }
+
   // 5. Global Intents & Weather Prediction
   const rainStop = /(?:雨停|停雨|雨会停|雨马上停|不下了|转雪|下雪|天晴|放晴)/.test(raw);
   const rainChaos = /(?:越下越大|暴雨|打雷|下猪雨|冰雹|电闪雷鸣)/.test(raw);
@@ -518,10 +558,12 @@ export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
     guesses.posture ||
       guesses.facing ||
       guesses.color ||
+      guesses.freeColorText ||
       guesses.activity ||
       guesses.item ||
       guesses.freeItemText ||
       guesses.culprit ||
+      guesses.freeGuessText ||
       guesses.destination
   );
   const hasAnyNegatedGuess = Boolean(

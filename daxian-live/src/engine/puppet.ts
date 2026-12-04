@@ -912,20 +912,20 @@ export class LiveStudioRenderer {
     this.treeTiltVel += treeAcc * dt;
     this.treeTiltAngle += this.treeTiltVel * dt;
 
-    // Flying comic laugh tears when laughing!
-    if (this.mood === 'laugh' && Math.random() < dt * 10) {
+    // Subtle golden joyful glints when laughing (never opaque flat blue tear blobs!)
+    if (this.mood === 'laugh' && Math.random() < dt * 7) {
       const side = Math.random() < 0.5 ? -1 : 1;
       this.particles.push({
-        x: 388 + side * 95,
-        y: 515,
-        vx: side * (95 + Math.random() * 80),
-        vy: -55 - Math.random() * 60,
-        size: 7 + Math.random() * 4,
-        alpha: 0.95,
+        x: 388 + side * (135 + Math.random() * 28),
+        y: 445 + (Math.random() - 0.5) * 35,
+        vx: side * (45 + Math.random() * 45),
+        vy: -42 - Math.random() * 35,
+        size: 3.4 + Math.random() * 2.2,
+        alpha: 0.72,
         life: 0,
-        maxLife: 0.75,
-        color: '#7ce8ff',
-        kind: 'tear',
+        maxLife: 0.65,
+        color: '#ffe9a8',
+        kind: 'sparkle',
         rot: 0,
         vrot: 0,
       });
@@ -1644,8 +1644,6 @@ export class LiveStudioRenderer {
       ctx.rotate(this.hatBounce * 0.008 - headTilt * 0.25);
       ctx.translate(-456, -392);
       ctx.drawImage(this.images.hat, 0, 0);
-      // Cute subtle 2026 Christmas holly pin tucked on the corner of his Taoist hat!
-      this.renderHatHolly(ctx);
       ctx.restore();
     }
 
@@ -1670,21 +1668,50 @@ export class LiveStudioRenderer {
       ctx.clip();
 
       if (this.mood === 'laugh') {
-        // Fill eyelid fur over eyeball & draw joyful squeezed laughing crescent!
-        ctx.fillStyle = '#ede2d8';
-        ctx.fillRect(eye.cx - eye.rx - 5, eye.cy - eye.ry - 5, eye.rx * 2 + 10, eye.ry * 2 + 10);
-        ctx.strokeStyle = '#3a2318';
-        ctx.lineWidth = 10;
+        // 3D spherical plush gradient eyelid closing upward + warm cheek blush + gentle curved smile crease!
+        const furG = ctx.createRadialGradient(eye.cx - 8, eye.cy - 20, 6, eye.cx, eye.cy + 14, eye.rx * 1.18);
+        furG.addColorStop(0, '#f7efe7');
+        furG.addColorStop(0.62, '#e6d7ca');
+        furG.addColorStop(1, '#bda290');
+        ctx.fillStyle = furG;
+        ctx.fillRect(eye.cx - eye.rx - 4, eye.cy - eye.ry - 4, eye.rx * 2 + 8, eye.ry * 2 + 8);
+
+        // Soft warm lower cheek puff pushing upward
+        const blushG = ctx.createRadialGradient(eye.cx, eye.cy + eye.ry * 0.52, 4, eye.cx, eye.cy + eye.ry * 0.52, eye.rx * 0.85);
+        blushG.addColorStop(0, 'rgba(232, 162, 144, 0.30)');
+        blushG.addColorStop(1, 'rgba(232, 162, 144, 0)');
+        ctx.fillStyle = blushG;
+        ctx.fillRect(eye.cx - eye.rx - 4, eye.cy - 10, eye.rx * 2 + 8, eye.ry + 16);
+
+        // Soft cast shadow under joyful arc + tapered plush eye crease
+        ctx.strokeStyle = 'rgba(58, 34, 24, 0.22)';
+        ctx.lineWidth = 8.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(eye.cx, eye.cy + 14, 34, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.moveTo(eye.cx - 33, eye.cy + 8);
+        ctx.quadraticCurveTo(eye.cx, eye.cy - 16, eye.cx + 33, eye.cy + 8);
         ctx.stroke();
+
+        ctx.strokeStyle = '#533527';
+        ctx.lineWidth = 4.6;
+        ctx.beginPath();
+        ctx.moveTo(eye.cx - 34, eye.cy + 6);
+        ctx.quadraticCurveTo(eye.cx, eye.cy - 18, eye.cx + 34, eye.cy + 6);
+        ctx.stroke();
+
         ctx.restore();
         return;
       }
 
-      // Compute authentic slightly wall-eyed crazy rabbit iris position + live tracking!
-      const crazyBiasX = isLeft ? -16 : 18; // Iconic Daxian asymmetrical stare!
+      // Subtle curved ambient sclera depth shadow inside upper glasses socket
+      const scleraTopG = ctx.createLinearGradient(0, eye.cy - eye.ry, 0, eye.cy - eye.ry + 28);
+      scleraTopG.addColorStop(0, 'rgba(52, 32, 22, 0.20)');
+      scleraTopG.addColorStop(1, 'rgba(52, 32, 22, 0)');
+      ctx.fillStyle = scleraTopG;
+      ctx.fillRect(eye.cx - eye.rx - 4, eye.cy - eye.ry - 4, eye.rx * 2 + 8, 34);
+
+      // Compute authentic slightly wall-eyed rabbit iris position + live tracking!
+      const crazyBiasX = isLeft ? -16 : 18;
       const jitterX = isShock ? (Math.random() - 0.5) * 14 : 0;
       const jitterY = isShock ? (Math.random() - 0.5) * 14 : 0;
       const maxOffset = isShock ? 24 : 31;
@@ -1692,7 +1719,6 @@ export class LiveStudioRenderer {
       const iy = eye.cy - 4 + this.lookY * (maxOffset * 0.8) + jitterY;
 
       if (this.mood === 'dizzy') {
-        // Spinning dizzy spiral eyes!
         ctx.save();
         ctx.translate(eye.cx, eye.cy);
         ctx.rotate(this.elapsed * (isLeft ? 9 : -9));
@@ -1708,32 +1734,11 @@ export class LiveStudioRenderer {
         }
         ctx.stroke();
         ctx.restore();
-      } else if (this.mood === 'greedy') {
-        // Sparkling golden coin eyes (俗钱模式)!
-        ctx.save();
-        ctx.translate(ix, iy);
-        ctx.rotate(this.elapsed * 3.5);
-        const cg = ctx.createRadialGradient(0, 0, 4, 0, 0, 31);
-        cg.addColorStop(0, '#fff7b0');
-        cg.addColorStop(0.55, '#f5b82e');
-        cg.addColorStop(1, '#a6630a');
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.arc(0, 0, 30, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#6b3a00';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        // Square coin hole in center!
-        ctx.fillStyle = '#472500';
-        ctx.fillRect(-7, -7, 14, 14);
-        ctx.restore();
       } else {
-        // Signature 3D-shaded cyan-blue Daxian iris matching the character sheet!
+        // Always keep Daxian's iconic 3D cyan-teal glossy iris (including greedy mood!)
         const irisR = isShock ? 23 : 27;
         const pupilR = isShock ? 9 : 13;
 
-        // Outer iris dark cyan ring
         const ig = ctx.createRadialGradient(ix - 5, iy - 5, 3, ix, iy, irisR);
         ig.addColorStop(0, '#62d7eb');
         ig.addColorStop(0.58, '#289bb0');
@@ -1743,6 +1748,15 @@ export class LiveStudioRenderer {
         ctx.beginPath();
         ctx.arc(ix, iy, irisR, 0, Math.PI * 2);
         ctx.fill();
+
+        // Subtle warm golden inner ring reflection only when scheming/greedy
+        if (this.mood === 'greedy') {
+          ctx.strokeStyle = 'rgba(255, 214, 110, 0.34)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(ix, iy, irisR - 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
 
         // Deep glossy pupil
         ctx.fillStyle = '#091114';
@@ -1761,52 +1775,97 @@ export class LiveStudioRenderer {
         ctx.fill();
       }
 
-      // Eyelids (natural blinking + scheming squint for divine + half-lid cool smug!)
+      // Soft 3D contoured plush-fur eyelids (curved Bézier lid paths + cast eyeball shadows!)
       let topLid = blinkAmt;
-      let botLid = blinkAmt * 0.25;
+      let botLid = blinkAmt * 0.22;
       if (this.mood === 'divine') {
-        topLid = Math.max(topLid, 0.42);
-        botLid = Math.max(botLid, 0.34);
+        topLid = Math.max(topLid, 0.34);
+        botLid = Math.max(botLid, 0.24);
       } else if (this.mood === 'smug') {
-        topLid = Math.max(topLid, isLeft ? 0.36 : 0.48); // Cheeky asymmetrical eyebrow squint!
+        topLid = Math.max(topLid, isLeft ? 0.30 : 0.42);
       }
 
       if (topLid > 0.01) {
-        const lidY = eye.cy - eye.ry + topLid * (eye.ry * 1.9);
-        const lg = ctx.createLinearGradient(0, eye.cy - eye.ry, 0, lidY);
-        lg.addColorStop(0, '#efe5dc');
-        lg.addColorStop(0.85, '#dfd1c5');
-        lg.addColorStop(1, '#9e8474');
-        ctx.fillStyle = lg;
-        ctx.fillRect(eye.cx - eye.rx - 4, eye.cy - eye.ry - 4, eye.rx * 2 + 8, lidY - (eye.cy - eye.ry - 4));
-        ctx.strokeStyle = '#5c4033';
-        ctx.lineWidth = 4;
+        const lidY = eye.cy - eye.ry + topLid * (eye.ry * 1.88);
+        const sag = 11 * Math.sin(Math.min(1, topLid) * Math.PI);
+
+        // Cast soft shadow onto eyeball dome right under the upper eyelid margin
+        const castG = ctx.createLinearGradient(0, lidY - 2, 0, lidY + 15);
+        castG.addColorStop(0, 'rgba(42, 24, 16, 0.28)');
+        castG.addColorStop(1, 'rgba(42, 24, 16, 0)');
+        ctx.fillStyle = castG;
         ctx.beginPath();
-        ctx.moveTo(eye.cx - eye.rx, lidY);
-        ctx.quadraticCurveTo(eye.cx, lidY + 8, eye.cx + eye.rx, lidY);
-        ctx.stroke();
-      }
-      if (botLid > 0.01) {
-        const lidY = eye.cy + eye.ry - botLid * (eye.ry * 1.45);
-        ctx.fillStyle = '#e5d8cd';
-        ctx.fillRect(eye.cx - eye.rx - 4, lidY, eye.rx * 2 + 8, eye.cy + eye.ry - lidY + 6);
-        ctx.strokeStyle = '#755748';
-        ctx.lineWidth = 3;
+        ctx.moveTo(eye.cx - eye.rx - 4, lidY - 3);
+        ctx.quadraticCurveTo(eye.cx, lidY + sag, eye.cx + eye.rx + 4, lidY - 3);
+        ctx.lineTo(eye.cx + eye.rx + 4, lidY + 16);
+        ctx.quadraticCurveTo(eye.cx, lidY + sag + 16, eye.cx - eye.rx - 4, lidY + 16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Spherical plush-fur upper lid volume
+        const lidGrad = ctx.createRadialGradient(eye.cx - 8, eye.cy - eye.ry + 6, 6, eye.cx, lidY + sag, eye.rx * 1.15);
+        lidGrad.addColorStop(0, '#f5ebe1');
+        lidGrad.addColorStop(0.68, '#e2d2c4');
+        lidGrad.addColorStop(1, '#b79c8b');
+        ctx.fillStyle = lidGrad;
         ctx.beginPath();
-        ctx.moveTo(eye.cx - eye.rx, lidY);
-        ctx.quadraticCurveTo(eye.cx, lidY - 6, eye.cx + eye.rx, lidY);
+        ctx.moveTo(eye.cx - eye.rx - 4, eye.cy - eye.ry - 4);
+        ctx.lineTo(eye.cx + eye.rx + 4, eye.cy - eye.ry - 4);
+        ctx.lineTo(eye.cx + eye.rx + 4, lidY - 3);
+        ctx.quadraticCurveTo(eye.cx, lidY + sag, eye.cx - eye.rx - 4, lidY - 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // Refined soft upper lid crease (no heavy boxy comic bars)
+        ctx.strokeStyle = 'rgba(84, 52, 38, 0.72)';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(eye.cx - eye.rx, lidY - 2);
+        ctx.quadraticCurveTo(eye.cx, lidY + sag, eye.cx + eye.rx, lidY - 2);
         ctx.stroke();
       }
 
-      // Dramatic diagonal anime lens glare sweep when pushing glasses!
-      if (this.glassesGlint > 0.01) {
-        const sweepX = eye.cx - eye.rx * 1.6 + (1 - this.glassesGlint) * (eye.rx * 3.2);
+      if (botLid > 0.01) {
+        const lidY = eye.cy + eye.ry - botLid * (eye.ry * 1.42);
+        const rise = 8 * Math.sin(Math.min(1, botLid) * Math.PI);
+        const botGrad = ctx.createLinearGradient(0, lidY - rise, 0, eye.cy + eye.ry + 4);
+        botGrad.addColorStop(0, '#eaded3');
+        botGrad.addColorStop(1, '#cbb5a5');
+        ctx.fillStyle = botGrad;
+        ctx.beginPath();
+        ctx.moveTo(eye.cx - eye.rx - 4, lidY + 2);
+        ctx.quadraticCurveTo(eye.cx, lidY - rise, eye.cx + eye.rx + 4, lidY + 2);
+        ctx.lineTo(eye.cx + eye.rx + 4, eye.cy + eye.ry + 6);
+        ctx.lineTo(eye.cx - eye.rx - 4, eye.cy + eye.ry + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(104, 72, 56, 0.56)';
+        ctx.lineWidth = 2.1;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(eye.cx - eye.rx, lidY + 2);
+        ctx.quadraticCurveTo(eye.cx, lidY - rise, eye.cx + eye.rx, lidY + 2);
+        ctx.stroke();
+      }
+
+      // Dramatic diagonal anime lens glare sweep (pushed glasses or greedy mood shimmer!)
+      const activeGlint =
+        this.glassesGlint > 0.01
+          ? this.glassesGlint
+          : this.mood === 'greedy'
+          ? 0.45 + 0.2 * Math.sin(this.elapsed * 3.4)
+          : 0;
+      if (activeGlint > 0.01) {
+        const sweepPhase = this.glassesGlint > 0.01 ? 1 - this.glassesGlint : (this.elapsed * 0.42) % 1;
+        const sweepX = eye.cx - eye.rx * 1.55 + sweepPhase * (eye.rx * 3.1);
         ctx.save();
         ctx.translate(sweepX, eye.cy);
         ctx.rotate(0.45);
-        ctx.fillStyle = `rgba(255, 255, 255, ${this.glassesGlint * 0.72})`;
-        ctx.fillRect(-14, -eye.ry * 1.5, 28, eye.ry * 3);
-        ctx.fillRect(20, -eye.ry * 1.5, 8, eye.ry * 3);
+        ctx.fillStyle = `rgba(255, 255, 255, ${activeGlint * 0.58})`;
+        ctx.fillRect(-13, -eye.ry * 1.5, 24, eye.ry * 3);
+        ctx.fillRect(17, -eye.ry * 1.5, 7, eye.ry * 3);
         ctx.restore();
       }
 
@@ -1815,6 +1874,35 @@ export class LiveStudioRenderer {
 
     drawSingleEye(leftEye, this.blinkL, true);
     drawSingleEye(rightEye, this.blinkR, false);
+
+    // Subtle floating gold coins OUTSIDE the tortoiseshell frames during greedy mood (never inside eyes!)
+    if (this.mood === 'greedy') {
+      const coins = [
+        { x: 166, y: 406, r: 13, phase: 0 },
+        { x: 742, y: 416, r: 12, phase: 1.9 },
+        { x: 760, y: 492, r: 9.5, phase: 3.4 },
+      ];
+      for (const coin of coins) {
+        const cy = coin.y + Math.sin(this.elapsed * 3.6 + coin.phase) * 7;
+        ctx.save();
+        ctx.translate(coin.x, cy);
+        ctx.rotate(Math.sin(this.elapsed * 2.2 + coin.phase) * 0.16);
+        const cg = ctx.createRadialGradient(-3, -3, 1, 0, 0, coin.r);
+        cg.addColorStop(0, '#fff7c2');
+        cg.addColorStop(0.55, '#f2ba36');
+        cg.addColorStop(1, '#9d5e0d');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, 0, coin.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 244, 180, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(92, 48, 4, 0.85)';
+        ctx.fillRect(-coin.r * 0.25, -coin.r * 0.25, coin.r * 0.5, coin.r * 0.5);
+        ctx.restore();
+      }
+    }
   }
 
   private renderLiveMouth(ctx: CanvasRenderingContext2D, isSpeaking: boolean): void {
@@ -1847,30 +1935,6 @@ export class LiveStudioRenderer {
       ctx.drawImage(this.images.tongue, 0, 0);
       ctx.restore();
     }
-  }
-
-  private renderHatHolly(ctx: CanvasRenderingContext2D): void {
-    ctx.save();
-    ctx.translate(546, 266);
-    ctx.rotate(0.28);
-    // Two tiny dark green holly leaves
-    ctx.fillStyle = '#2a8f46';
-    ctx.beginPath();
-    ctx.ellipse(-12, 0, 14, 7, -0.4, 0, Math.PI * 2);
-    ctx.ellipse(12, 2, 14, 7, 0.4, 0, Math.PI * 2);
-    ctx.fill();
-    // Three bright red berries
-    ctx.fillStyle = '#e63946';
-    ctx.beginPath();
-    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-    ctx.arc(-5, 6, 4.8, 0, Math.PI * 2);
-    ctx.arc(6, 6, 4.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    ctx.beginPath();
-    ctx.arc(-1.5, -1.5, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
   }
 
   private renderAltarProps(ctx: CanvasRenderingContext2D): void {

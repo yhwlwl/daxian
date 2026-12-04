@@ -599,6 +599,12 @@ export class BroadcastSimulation {
 
   public setV4Progress(progress: V4StoryProgress): void {
     this.v4Progress = structuredClone(progress);
+    if (progress.laTalismanOutcome) {
+      this.chronicle.laTalismanOutcome = progress.laTalismanOutcome;
+    }
+    if (progress.cabinCakeOutcome) {
+      this.chronicle.cabinCakeOutcome = progress.cabinCakeOutcome;
+    }
     this.saveSnapshot();
   }
 
@@ -977,7 +983,9 @@ export class BroadcastSimulation {
     } else if (f.act4TanExposed) {
       nextPhase = 'act5_piggy_chaos';
     } else if (f.act3SkepticDone) {
-      nextPhase = 'act4_tan_expose';
+      // Skip repetitive tan_blind_test quiz: jump straight to Daily Piggy!
+      f.act4TanExposed = true;
+      nextPhase = 'act5_piggy_chaos';
     } else if (f.act2FirstCallDone) {
       nextPhase = 'act3_challenge';
     } else if (f.act1ShookStick || this.activeCaller?.id === 'fish') {
@@ -1010,7 +1018,7 @@ export class BroadcastSimulation {
         this.setPersistentGuide({
           id: 'guide-fish-step1',
           from: '提示',
-          text: '可直接打字提问或猜答案，觉得稳了点右上角「揭晓」。',
+          text: '直接打字瞎猜颜色或点下方猜法，随时可点「直接揭晓」。',
           persistent: false,
         });
       } else {
@@ -1041,8 +1049,8 @@ export class BroadcastSimulation {
       this.setPersistentGuide({
         id: 'guide-act2-fish',
         from: '谭道友',
-        text: '来活了，小鱼干开着磨砂镜头想考考你，接不接？',
-        escalatedText: '点右侧「接麦」开启第一场连麦盲猜。',
+        text: '第一位是小鱼干，开着磨砂镜头想让你盲猜一嘴，接不接？',
+        escalatedText: '点右侧「接小鱼干」开启第一场连麦。',
         actionLabel: '🎙️ 接小鱼干',
         persistent: true,
         onAction: () => this.acceptCaller('fish'),
@@ -1055,9 +1063,9 @@ export class BroadcastSimulation {
       this.setPersistentGuide({
         id: 'guide-act3-skeptic',
         from: '谭道友',
-        text: '物理系阿哲举着保温杯来踢馆，只给问 3 句，接不接？',
-        escalatedText: '点「接麦」跟阿哲过两招，猜中送火箭。',
-        actionLabel: '🎙️ 接麦踢馆',
+        text: '物理系阿哲举着保温杯来了，让你直接盲猜里面装了啥，猜中刷火箭。',
+        escalatedText: '点「接麦」跟阿哲过两招，瞎猜一轮。',
+        actionLabel: '🎙️ 接阿哲连麦',
         persistent: true,
         onAction: () => this.acceptCaller('skeptic'),
       });
@@ -1065,43 +1073,23 @@ export class BroadcastSimulation {
     }
 
     if (p === 'act4_tan_expose') {
-      if (!this.completedCallers.has('tan_blind_test')) {
-        this.ensureCallerQueued('tan_blind_test', announce);
-        if (announce && !this.tan.isMuted()) {
-          const roast =
-            this.tan.state.memory.daxianMisses > 0
-              ? '光猜路人不算数，大仙敢不敢接我的麦试试？'
-              : '刚才手气不错啊，换我上麦考你一回？';
-          this.tan.say(roast);
-        }
-        this.setPersistentGuide({
-          id: 'guide-act4-tan',
-          from: '谭道友',
-          text: '光给路人算不算数，换我上麦让你猜一回？',
-          escalatedText: '点「接谭道友」正面盲猜交锋。',
-          actionLabel: '🎙️ 接谭道友',
-          persistent: true,
-          onAction: () => this.acceptCaller('tan_blind_test'),
-        });
-      } else {
-        f.act4TanExposed = true;
-        this.evaluatePhaseProgression();
-        this.syncDirectorGuide(announce);
-      }
+      f.act4TanExposed = true;
+      this.evaluatePhaseProgression();
+      this.syncDirectorGuide(announce);
       return;
     }
 
     if (p === 'act5_piggy_chaos') {
       const hasPaused = !!this.pausedPiggy;
       if (announce && !hasPaused && !this.tan.isMuted()) {
-        this.tan.say('对了，六个盲盒我都锁好了，来把每日猜猪？看看今天能不能躲过小红猪。');
+        this.tan.say('对了，六个盲盒我都摆好了，来把每日猜猪？看看今天能不能躲过小红猪。');
       }
       this.setPersistentGuide({
         id: 'guide-act5-piggy',
         from: '谭道友',
         text: hasPaused
           ? '刚才那局猜猪进度留着呢，接着翻？'
-          : '六个盲盒准备好了，来把《每日猜猪》？',
+          : '六个盲盒摆好了，来把《每日猜猪》？',
         escalatedText: '点桌角发光的小红猪或右侧按钮开盒。',
         actionLabel: hasPaused ? '🐷 继续猜猪' : '🐷 每日猜猪',
         propHint: 'piggy',
@@ -1117,9 +1105,9 @@ export class BroadcastSimulation {
         this.setPersistentGuide({
           id: 'guide-act6-bicker',
           from: '谭道友',
-          text: '小王和室友在评论区吵起来了，橘子丢了找你断案。',
-          escalatedText: '点「接麦断案」帮小王查出偷橘真凶。',
-          actionLabel: '🍊 接麦断案',
+          text: '熬夜冠军小王在评论区喊冤，说最后一颗橘子没了，让你帮他猜是谁吃的。',
+          escalatedText: '点「接麦听一嘴」看看宿舍橘子案。',
+          actionLabel: '🍊 接麦听一嘴',
           persistent: true,
           onAction: () => this.acceptCaller('bicker'),
         });
@@ -1133,13 +1121,12 @@ export class BroadcastSimulation {
             this.syncDirectorGuide(announce);
             return;
           }
-          const kind = this.chronicle.rulesCreated.length > 0 ? 'rule_loophole' : 'split_daoyou';
-          this.tan.triggerMischief(kind);
+          this.tan.triggerMischief('split_daoyou');
         }
         this.setPersistentGuide({
           id: 'guide-act6-rules',
-          from: '行规风波',
-          text: '谭道友又开始钻空子了，点上方直接治他，或者立条新行规。',
+          from: '行规提醒',
+          text: '谭道友又拆字喊错称呼了，点上面提醒他一句、禁言或算了饶他一回。',
           persistent: true,
         });
         return;
@@ -1149,12 +1136,18 @@ export class BroadcastSimulation {
     if (p === 'act7_talisman_snow') {
       if (!f.act7TalismanDone) {
         if (announce && !this.tan.isMuted()) {
-          this.tan.say('行，我认罚。不过大家老说你写符字帅，今晚顺手画一张？');
+          const followLine =
+            this.chronicle.tanRuleOutcome === 'forgiven'
+              ? '谢大仙通融，刚才确实手滑了。对了，大伙老说你画符好看，今晚顺手画一张？'
+              : this.chronicle.tanRuleOutcome === 'reminded'
+              ? '好好好，记住了。对了，大伙老说你画符好看，今晚顺手画一张？'
+              : '刚缓过神来——对了，大伙老说你画符好看，今晚顺手画一张？';
+          this.tan.say(followLine);
         }
         this.setPersistentGuide({
           id: 'guide-act7-brush',
           from: '谭道友',
-          text: '点桌上的毛笔亲手画张符吧，后面真能派上用场。',
+          text: '点桌上的毛笔亲手画张符吧，待会真能派上用场。',
           escalatedText: '点桌上发光的「写符」画一张灵符。',
           actionLabel: '🖌️ 亲自写符',
           propHint: 'brush',
@@ -1408,17 +1401,19 @@ export class BroadcastSimulation {
       state = {
         id,
         name: req.name,
-        tag: '隔屏盲猜',
+        tag: '盲猜穿啥',
         mood: 'curious',
         blurred: true,
-        sealedSecretLabel: '🔒 姿势/朝向/衣服已锁',
+        sealedSecretLabel: '🔒 磨砂镜头',
         secretRevealed: false,
         speakingUntil: Date.now() + 3000,
-        lastLine: '大仙晚上好，我开了磨砂镜头。你猜猜我现在啥姿势、朝哪边、穿什么颜色？',
+        lastLine: '大仙晚上好，我开了磨砂镜头。你先随便猜一嘴，我现在穿什么颜色的衣服？',
         turns: 0,
         probesUsed: 0,
         resolved: false,
         workingGuess: {},
+        guessHistory: [],
+        singleQuestionAsked: true,
         eliminated: [],
         discoveredClues: [],
         askedTopics: [],
@@ -1445,6 +1440,7 @@ export class BroadcastSimulation {
         probesUsed: 0,
         resolved: false,
         workingGuess: {},
+        guessHistory: [],
         eliminated: [],
         discoveredClues: [],
         askedTopics: [],
@@ -1479,18 +1475,19 @@ export class BroadcastSimulation {
       state = {
         id,
         name: req.name,
-        tag: '限3问·暗盒',
+        tag: '猜杯中物',
         mood: 'smug',
         blurred: false,
-        sealedSecretLabel: '🔒 保温杯暗盒',
+        sealedSecretLabel: '🔒 不锈钢保温杯',
         secretRevealed: false,
         speakingUntil: Date.now() + 3200,
-        lastLine: '大仙好，我这保温杯里装了样东西，不一定能吃喝。最多问 3 句，猜中我刷火箭。',
+        lastLine: '大仙好，我这保温杯里随便塞了样东西。不用问线索了，大仙直接盲猜里面是啥？',
         turns: 0,
         probesUsed: 0,
-        maxProbeTurns: 3,
         resolved: false,
         workingGuess: {},
+        guessHistory: [],
+        singleQuestionAsked: true,
         eliminated: [],
         discoveredClues: [],
         askedTopics: [],
@@ -1501,27 +1498,27 @@ export class BroadcastSimulation {
       state = {
         id,
         name: req.name,
-        tag: '橘子失踪案',
+        tag: '宿舍橘子案',
         mood: 'curious',
         blurred: false,
-        sealedSecretLabel: '🔒 嫌疑人：室友/自己/野猫',
+        sealedSecretLabel: '🔒 室友 / 自己 / 野猫',
         secretRevealed: false,
         speakingUntil: Date.now() + 3200,
-        lastLine: '大仙帮我评评理，我留着过节的最后一颗大橘子没了，室友在评论区死不承认。',
+        lastLine: '大仙帮我猜一猜，我留着过节的最后一颗大橘子没了，到底是室友偷吃、我自己忘了，还是窗台猫叼走了？',
         turns: 0,
         probesUsed: 0,
         resolved: false,
         workingGuess: {},
+        guessHistory: [],
+        singleQuestionAsked: true,
         eliminated: [],
         discoveredClues: [],
         askedTopics: [],
         bickerSecret: secret,
       };
-      this.schedule(1400, () => {
+      this.schedule(1300, () => {
         if (this.activeCaller?.id === 'bicker') {
           this.pushViewerChat(15, secret.roommateDefense);
-          this.recordClue(this.activeCaller, '室友辩解', secret.roommateDefense);
-          this.cb.onActiveCallerChange({ ...this.activeCaller });
         }
       });
     } else if (id === 'worker') {
@@ -2031,9 +2028,9 @@ export class BroadcastSimulation {
     ) {
       this.flags.feeStormFired = true;
       this.recordPropChainEvent('fee_storm');
-      this.schedule(1200, () => {
-        if (!this.activeCaller && !this.tan.state.activeViolation) {
-          this.tan.triggerMischief('fee_heckle');
+      this.schedule(1100, () => {
+        if (!this.activeCaller && !this.tan.isMuted()) {
+          this.tan.say('牌子翻这么勤啊大仙，这两个洗干净的元宝你收不收？');
         }
       });
     }
@@ -2083,9 +2080,10 @@ export class BroadcastSimulation {
       }
     } else if (!this.flags.talismanDoubtFired && this.stats.phase !== 'act10_finale') {
       this.flags.talismanDoubtFired = true;
-      this.schedule(1400, () => {
-        if (!this.activeCaller && !this.tan.state.activeViolation) {
-          this.tan.triggerMischief('talisman_doubt');
+      this.schedule(1200, () => {
+        if (!this.activeCaller && !this.tan.isMuted()) {
+          // Ordinary banter — NOT a rule violation popup!
+          this.tan.say('这符笔锋挺狂啊，看着有点像我家门禁密码。先收着，说不定待会出门真用得上。');
         }
       });
     }
@@ -2247,7 +2245,47 @@ export class BroadcastSimulation {
 
   public punishTan(action: TanPunishmentType, customRuleText?: string): void {
     this.lastPlayerActivity = Date.now();
+    if (action === 'forgive') this.chronicle.tanRuleOutcome = 'forgiven';
+    else if (action === 'mute') this.chronicle.tanRuleOutcome = 'muted';
     this.tan.applyPunishment(action, customRuleText);
+  }
+
+  public handleTanRuleResponse(choice: 'reminded' | 'muted' | 'forgiven'): void {
+    this.lastPlayerActivity = Date.now();
+    this.chronicle.tanRuleOutcome = choice;
+    if (choice === 'muted') {
+      this.tan.applyPunishment('mute');
+      this.evaluatePhaseProgression();
+      this.saveSnapshot();
+      this.scheduleBridge(1800, () => {
+        if (!this.activeCaller) this.syncDirectorGuide(true);
+      });
+      return;
+    }
+
+    // Lightweight remind or forgive — clear violation gently without forced gift/penalty counters!
+    this.tan.state.activeViolation = null;
+    if (choice === 'reminded') {
+      if (!this.chronicle.rulesCreated.includes('只能大仙叫别人道友')) {
+        this.chronicle.rulesCreated.push('只能大仙叫别人道友');
+      }
+      this.flags.act6RuleStormDone = true;
+      this.cb.onSound('wood');
+      this.cb.onDaxianReact('smug', '下不为例啊，只能本仙叫别人道友。', 3.0);
+      this.tan.say('收到收到，行规记住了，绝不再拆字喊错。');
+    } else {
+      this.tan.state.forgiveCount++;
+      this.flags.act6RuleStormDone = true;
+      this.cb.onSound('magic');
+      this.cb.onDaxianReact('laugh', '算了，圣诞夜先饶你这回。', 2.8);
+      this.tan.say('多谢大仙高抬贵手，下不为例。');
+    }
+    this.cb.onTanStateChange(structuredClone(this.tan.state));
+    this.evaluatePhaseProgression();
+    this.saveSnapshot();
+    this.scheduleBridge(1400, () => {
+      if (!this.activeCaller) this.syncDirectorGuide(true);
+    });
   }
 
   public handlePlayerMessage(rawText: string): void {
@@ -2544,63 +2582,20 @@ export class BroadcastSimulation {
 
   public hasAnyWorkingGuess(c: ActiveCallerState): boolean {
     const g = c.workingGuess;
-    if (c.id === 'fish') return Boolean(g.posture || g.facing || g.color);
+    if (c.id === 'fish') return Boolean(g.color || g.freeColorText || g.posture || g.facing || g.freeGuessText);
     if (c.id === 'tan_blind_test') return Boolean(g.posture || g.facing || g.activity);
-    if (c.id === 'skeptic') return Boolean(g.item || g.freeItemText || g.itemLabel);
-    if (c.id === 'bicker') return Boolean(g.culprit);
+    if (c.id === 'skeptic') return Boolean(g.item || g.freeItemText || g.itemLabel || g.freeGuessText);
+    if (c.id === 'bicker') return Boolean(g.culprit || g.freeGuessText);
     return true;
   }
 
   private buildEmptyRevealPrompt(c: ActiveCallerState): EmptyRevealPromptData {
-    if (c.id === 'fish') {
-      return {
-        callerId: c.id,
-        callerName: c.name,
-        tanQuip: '大仙，你一个字还没猜呢，就想看答案了？',
-        hint: '随便猜一项也行，姿势、朝向或者衣服颜色。',
-        blindOptions: [
-          { label: '蒙：盘腿窝沙发、穿大红毛衣', say: '我猜你盘腿窝沙发，穿大红毛衣。' },
-          { label: '蒙：躺床上、穿浅色睡衣', say: '我猜你躺床上，穿奶白色睡衣。' },
-          { label: '蒙：趴桌前、面朝正前方', say: '我猜你趴在桌前，面朝正前方。' },
-        ],
-      };
-    }
-    if (c.id === 'tan_blind_test') {
-      return {
-        callerId: c.id,
-        callerName: c.name,
-        tanQuip: '一个字还没猜呢，这就想让我关磨砂？',
-        hint: '好歹随便蒙一个姿势、朝向或者手里在干嘛。',
-        blindOptions: [
-          { label: '蒙：跷二郎腿、吃烤红薯', say: '我猜你跷着二郎腿，在吃烤红薯。' },
-          { label: '蒙：盘腿坐椅子、手里转笔', say: '我猜你盘腿坐椅子，手里在转笔。' },
-          { label: '蒙：站窗边朝北、偷偷截图', say: '我猜你站着朝北，在偷偷截图。' },
-        ],
-      };
-    }
-    if (c.id === 'skeptic') {
-      return {
-        callerId: c.id,
-        callerName: c.name,
-        tanQuip: '盒子里啥还没猜呢，阿哲可不让白看。',
-        hint: '随便打字猜一样东西，或者猜空的也行。',
-        blindOptions: [
-          { label: '蒙：热红酒', say: '我猜里面是热红酒。' },
-          { label: '蒙：橘猫手办', say: '我猜里面是橘猫手办。' },
-          { label: '蒙：空的', say: '我猜里面是空的。' },
-        ],
-      };
-    }
     return {
       callerId: c.id,
       callerName: c.name,
-      tanQuip: '还没点名谁偷吃的呢，这就准备结案了？',
-      hint: '挑一个嫌疑人定案，或者再问两条线索。',
-      blindOptions: [
-        { label: '断：室友偷吃的', say: '我断定是室友偷吃的。' },
-        { label: '断：小王自己半夜吃的', say: '我断定是你自己半夜吃的。' },
-        { label: '断：窗台路过的猫叼走的', say: '我断定是窗台路过的猫叼走的。' },
-      ],
+      tanQuip: '这就准备看答案了？',
+      hint: '随时可直接揭晓。',
+      blindOptions: [],
     };
   }
 
@@ -2608,17 +2603,7 @@ export class BroadcastSimulation {
     if (!this.activeCaller) return;
     const c = this.activeCaller;
 
-    // NEVER let an empty guess silently settle & fabricate a fake miss!
-    if (
-      !c.resolved &&
-      (c.id === 'fish' || c.id === 'tan_blind_test' || c.id === 'skeptic' || c.id === 'bicker') &&
-      !this.hasAnyWorkingGuess(c)
-    ) {
-      this.cb.onSound('boing');
-      this.cb.onEmptyRevealPrompt(this.buildEmptyRevealPrompt(c));
-      return;
-    }
-
+    // Reveal directly whenever player decides! (Never blocks on empty guess!)
     if (c.id === 'fish') this.revealFishCaller();
     else if (c.id === 'tan_blind_test') this.revealTanBlindCaller();
     else if (c.id === 'skeptic') this.revealSkepticCaller();
@@ -2899,20 +2884,16 @@ export class BroadcastSimulation {
     const s = c.fishSecret!;
     if (c.resolved) {
       if (parsed.globalIntents.askSurrender) {
-        this.callerSpeak('服了服了，大仙今晚挺准的。', 'laughing');
+        this.callerSpeak('服了服了，大仙今晚直觉还挺准。', 'laughing');
       } else {
-        this.callerSpeak('今天挺好玩的，想再来一局随时喊我，不然我先下麦啦。', 'laughing');
+        this.callerSpeak('刚挺好玩的，点「挂麦下一位」就能接下一个了。', 'laughing');
       }
       return;
     }
 
     if (parsed.intent === 'final_confirm') {
       this.recordFishGuesses(c, parsed);
-      if (!this.hasAnyWorkingGuess(c)) {
-        this.triggerCallerReveal();
-        return;
-      }
-      this.schedule(550, () => this.revealFishCaller());
+      this.schedule(420, () => this.revealFishCaller());
       return;
     }
 
@@ -2920,177 +2901,140 @@ export class BroadcastSimulation {
       const lbl = parsed.negatedGuesses.label;
       if (!c.eliminated.includes(lbl)) c.eliminated.push(lbl);
       this.cb.onActiveCallerChange({ ...c });
-      this.schedule(550, () =>
-        this.callerSpeak(`行，把「${lbl}」先划掉。`, 'curious')
+      this.schedule(450, () =>
+        this.callerSpeak(`行，把「${lbl}」划掉，大仙随便再蒙一个～`, 'curious')
       );
       return;
     }
 
-    // Multi-layer INDIRECT clues (natural human answers, no repetitive manual suffixes!)
-    if (parsed.intent === 'probe_question') {
-      const depth = (c.bucketDepth = c.bucketDepth || {});
-      const answers: string[] = [];
+    // Always capture any free/canonical guess BEFORE question fallback (fixes "坐着吗"/"是白色？")
+    const updated = this.recordFishGuesses(c, parsed);
+    if (updated.length > 0) {
+      this.cb.onActiveCallerChange({ ...c });
+      this.syncDirectorGuide(false);
+      const hist = c.guessHistory || [];
 
-      if (parsed.probes.furniture || parsed.probes.posture || parsed.probes.legMotion || parsed.probes.sound) {
-        const d = depth.posture || 0;
-        depth.posture = d + 1;
-        const layers: Record<typeof s.postureCanon, string[]> = {
-          lounging: [
-            '挺放松的，身下软乎乎的，周围有点布料摩擦声。',
-            '背后靠着挺软的东西，重心很低，脚完全没沾地。',
-          ],
-          crossleg: [
-            '窝在软座里看直播呢，脚缩在一块没沾地。',
-            '没躺平，上身还直着，两条腿盘在一块。',
-          ],
-          crossed_knee: [
-            '坐着呢，不过没老实坐正，有一条腿搭得挺高。',
-            '悬空那只脚还跟着节奏在微微晃呢。',
-          ],
-          leaning: [
-            '离屏幕挺近的，手肘下面垫着硬平面。',
-            '上身微微往前倾着，下巴差不多撑在手边。',
-          ],
-          standing: [
-            '听不到床垫或沙发响，我重心还挺高的。',
-            '双脚踩在地板上呢，整个人立得挺直。',
-          ],
-        };
-        const list = layers[s.postureCanon];
-        const pClue = list[Math.min(d, list.length - 1)];
-        answers.push(pClue);
-        this.recordClue(c, d === 0 ? '姿势' : '姿势补充', pClue);
+      if (parsed.guesses.color || parsed.guesses.freeColorText) {
+        const isHit = parsed.guesses.color === s.colorCanon;
+        if (isHit) {
+          if (hist.length > 1) {
+            this.pushViewerChat(10, '光速改口还真让他蒙对了？');
+          }
+          this.schedule(460, () => {
+            this.callerSpeak(`诶？！真被你蒙中了是${s.color}，我关磨砂给你看！`, 'shocked');
+            this.schedule(680, () => this.revealFishCaller());
+          });
+        } else {
+          const wrongLbl = parsed.guesses.colorLabel || parsed.guesses.freeColorText || '这个颜色';
+          const tease =
+            parsed.guesses.color === 'red'
+              ? '哈哈好多人都爱猜大红圣诞衫，可惜真不是哦～要不要改口换个，还是直接揭晓？'
+              : `差一点点，不是「${wrongLbl}」哦～要不要改口再蒙一个，还是直接揭晓？`;
+          this.schedule(460, () => {
+            this.callerSpeak(tease, 'happy');
+            if (c.turns % 2 === 1) {
+              this.pushViewerChat(9, `差点意思不是「${wrongLbl}」，大仙赶紧改口还来得及！`);
+            }
+          });
+        }
+        return;
       }
 
-      if (parsed.probes.light || parsed.probes.direction || parsed.probes.window) {
-        const d = depth.facing || 0;
-        depth.facing = d + 1;
-        const layers: Record<typeof s.facingCanon, string[]> = {
-          window: [
-            '外头的雪光从我身后透过来，后背稍微有点凉。',
-            '所以我没冲着窗户那边，背对着玻璃坐的。',
-          ],
-          lamp: [
-            '脸前面暖烘烘的，有束暖黄的光正照在眼前。',
-            '那盏小台灯就在我正对面。',
-          ],
-          front: [
-            '屏幕的光正好照在脸上，视野挺正的。',
-            '头没偏也没背光，就是正对着前面看直播。',
-          ],
-          north: [
-            '正面偶尔吹过一点凉风，屋里这侧偏冷。',
-            '按方向算，我正冲着偏北那头坐着。',
-          ],
-          south: [
-            '面前空气挺暖和，正冲着暖气和采光那侧。',
-            '按方向算，我正冲着偏南那边。',
-          ],
-        };
-        const list = layers[s.facingCanon];
-        const dClue = list[Math.min(d, list.length - 1)];
-        answers.push(dClue);
-        this.recordClue(c, d === 0 ? '光线/朝向' : '朝向补充', dClue);
+      if (parsed.guesses.posture) {
+        const postureLbl = parsed.guesses.postureLabel || POSTURE_LABELS[parsed.guesses.posture];
+        const isSittingMatch =
+          parsed.guesses.posture === s.postureCanon ||
+          (postureLbl === '坐着' && ['crossleg', 'leaning', 'crossed_knee'].includes(s.postureCanon)) ||
+          (['crossleg', 'leaning', 'lounging'].includes(parsed.guesses.posture) &&
+            ['crossleg', 'leaning', 'crossed_knee'].includes(s.postureCanon));
+        const reply = isSittingMatch
+          ? `对，确实是「${postureLbl}」！不过重点是衣服颜色——大仙顺手再蒙一个，或者直接揭晓？`
+          : `姿势歪了一点，没「${postureLbl}」哈哈～要不直接蒙个衣服颜色，或者直接揭晓？`;
+        this.schedule(460, () => this.callerSpeak(reply, 'happy'));
+        return;
       }
 
-      if (parsed.probes.temp || parsed.probes.clothes || parsed.probes.colorTone) {
-        const d = depth.clothes || 0;
-        depth.clothes = d + 1;
-        const layers: Record<typeof s.colorCanon, string[]> = {
-          red: [
-            '穿得挺有节日感的，偏暖色，看着很精神。',
-            '厚实针织的，跟圣诞挂饰挺搭。',
-          ],
-          green: [
-            '穿得挺宽松像居家服，不过颜色还挺跳脱的。',
-            '不是暖色也不是纯白，冷调里偏亮眼的那种。',
-          ],
-          white: [
-            '穿得软软的挺舒服，颜色很素净，一点不刺眼。',
-            '特别浅淡的那种色系，跟雪颜色差不多。',
-          ],
-          blue: [
-            '穿得挺厚实，颜色偏深偏低调。',
-            '不是红也不是浅色，偏冷偏深的冬日外套调。',
-          ],
-        };
-        const list = layers[s.colorCanon];
-        const cClue = list[Math.min(d, list.length - 1)];
-        answers.push(cClue);
-        this.recordClue(c, d === 0 ? '穿着' : '穿着补充', cClue);
-      }
-
-      if (answers.length === 0 && parsed.probes.environmentExtra) {
-        const envHint = '屋里挺安静的，桌上就放了杯温水。';
-        answers.push(envHint);
-        this.recordClue(c, '屋里细节', envHint);
-      }
-
-      if (answers.length > 0) {
-        this.cb.onActiveCallerChange({ ...c });
-        this.syncDirectorGuide(false);
-        this.schedule(550, () =>
-          this.callerSpeak(answers.join(' '), 'curious')
+      if (parsed.guesses.facing) {
+        this.schedule(460, () =>
+          this.callerSpeak(
+            `朝向倒是记下了「${c.workingGuess.facingLabel}」，要不再蒙下我穿的啥颜色，还是直接揭晓？`,
+            'happy'
+          )
         );
         return;
       }
 
-      this.schedule(550, () =>
+      if (c.workingGuess.freeGuessText) {
+        this.schedule(460, () =>
+          this.callerSpeak(
+            `「${c.workingGuess.freeGuessText}」哈哈算你想象力丰富，再蒙个颜色还是直接揭晓？`,
+            'curious'
+          )
+        );
+        return;
+      }
+    }
+
+    if (parsed.intent === 'probe_question' || parsed.isQuestion) {
+      this.schedule(460, () =>
         this.callerSpeak(
-          llmReply || '这个不能直接说呀，问问家具、光线或者衣服深浅还行。',
+          llmReply || '不绕弯子猜线索了哈哈，奶白、绿、深蓝还是红，大仙凭感觉蒙一个呗～',
           llmMood || 'curious'
         )
       );
       return;
     }
 
-    // Tentative Guess / Revision / Direct Guess — short human reaction (UI bar shows 已记下!)
-    const updated = this.recordFishGuesses(c, parsed);
-    if (updated.length > 0) {
-      this.cb.onActiveCallerChange({ ...c });
-      this.syncDirectorGuide(false);
-      const count = [c.workingGuess.posture, c.workingGuess.facing, c.workingGuess.color].filter(Boolean).length;
-
-      let reply = '';
-      if (parsed.intent === 'revise_guess') {
-        reply = count === 3 ? '改口了啊，行，按你最新说的算。要关磨砂了吗？' : '行，按你改口后的记下了。';
-      } else if (count === 3) {
-        reply = '三项都说齐了，大仙确定不改就点揭晓？';
-      } else {
-        const shortAcks = ['行，记下了。还要继续猜别的吗？', '记下了，感觉挺接近了？', '听着还挺像那么回事，要补猜还是直接开镜头？'];
-        reply = shortAcks[c.turns % shortAcks.length];
-      }
-      this.schedule(550, () => this.callerSpeak(reply, 'happy'));
-      return;
-    }
-
     if (llmReply) {
-      this.schedule(550, () => this.callerSpeak(llmReply, llmMood || 'curious'));
+      this.schedule(460, () => this.callerSpeak(llmReply, llmMood || 'curious'));
     } else {
       this.replyWithOptionalAI(
         c,
         parsed.raw,
-        '别卖关子了大仙，问点线索或者直接猜呗。'
+        '别卖关子了大仙，随便蒙个衣服颜色或者直接点「揭晓」都行！'
       );
     }
   }
 
   private recordFishGuesses(c: ActiveCallerState, parsed: ParsedUtterance): string[] {
     const updated: string[] = [];
+    const hist = (c.guessHistory = c.guessHistory || []);
+    const pushHist = (tag: string) => {
+      if (tag && hist[hist.length - 1] !== tag) hist.push(tag);
+    };
+
     if (parsed.guesses.posture) {
       c.workingGuess.posture = parsed.guesses.posture;
       c.workingGuess.postureLabel = parsed.guesses.postureLabel || POSTURE_LABELS[parsed.guesses.posture];
+      c.workingGuess.freeGuessText = undefined;
       updated.push(c.workingGuess.postureLabel);
+      pushHist(c.workingGuess.postureLabel);
     }
     if (parsed.guesses.facing && ['window', 'lamp', 'north', 'south', 'front'].includes(parsed.guesses.facing)) {
       c.workingGuess.facing = parsed.guesses.facing;
       c.workingGuess.facingLabel = parsed.guesses.facingLabel || FACING_LABELS[parsed.guesses.facing];
       updated.push(c.workingGuess.facingLabel);
+      pushHist(c.workingGuess.facingLabel);
     }
     if (parsed.guesses.color) {
       c.workingGuess.color = parsed.guesses.color;
       c.workingGuess.colorLabel = parsed.guesses.colorLabel || COLOR_LABELS[parsed.guesses.color];
+      c.workingGuess.freeColorText = undefined;
+      c.workingGuess.freeGuessText = undefined;
       updated.push(c.workingGuess.colorLabel);
+      pushHist(c.workingGuess.colorLabel);
+    } else if (parsed.guesses.freeColorText) {
+      c.workingGuess.color = undefined;
+      c.workingGuess.freeColorText = parsed.guesses.freeColorText;
+      c.workingGuess.colorLabel = parsed.guesses.freeColorText;
+      c.workingGuess.freeGuessText = undefined;
+      updated.push(parsed.guesses.freeColorText);
+      pushHist(parsed.guesses.freeColorText);
+    }
+    if (parsed.guesses.freeGuessText && updated.length === 0) {
+      c.workingGuess.freeGuessText = parsed.guesses.freeGuessText;
+      updated.push(parsed.guesses.freeGuessText);
+      pushHist(parsed.guesses.freeGuessText);
     }
     if (parsed.guesses.outfitHint) {
       c.workingGuess.outfitHint = parsed.guesses.outfitHint;
@@ -3258,28 +3202,47 @@ export class BroadcastSimulation {
         );
         return;
       }
-      this.callerSpeak('想再猜一次就喊再来一局，不然先挂麦啦。', 'laughing');
+      this.callerSpeak('刚挺好玩的，点「挂麦下一位」就能接下一个了。', 'laughing');
       return;
     }
 
-    const maxProbes = c.maxProbeTurns || 3;
-    const probesLeft = Math.max(0, maxProbes - c.probesUsed);
+    const hist = (c.guessHistory = c.guessHistory || []);
+    const pushHist = (tag: string) => {
+      if (tag && hist[hist.length - 1] !== tag) hist.push(tag);
+    };
 
-    if (parsed.intent === 'final_confirm') {
+    const recordGuessFromParsed = (): string | null => {
       if (parsed.guesses.item) {
         c.workingGuess.item = parsed.guesses.item;
         c.workingGuess.itemLabel = parsed.guesses.itemLabel || ITEM_LABELS[parsed.guesses.item];
         c.workingGuess.freeItemText = undefined;
-      } else if (parsed.guesses.freeItemText) {
+        c.workingGuess.freeGuessText = undefined;
+        pushHist(c.workingGuess.itemLabel);
+        return c.workingGuess.itemLabel;
+      }
+      if (parsed.guesses.freeItemText) {
         c.workingGuess.item = undefined;
         c.workingGuess.freeItemText = parsed.guesses.freeItemText;
         c.workingGuess.itemLabel = parsed.guesses.freeItemText;
+        c.workingGuess.freeGuessText = undefined;
+        pushHist(parsed.guesses.freeItemText);
+        return parsed.guesses.freeItemText;
       }
-      if (!this.hasAnyWorkingGuess(c)) {
-        this.triggerCallerReveal();
-        return;
+      const unscripted = extractUnscriptedItemGuess(parsed.raw, parsed) || parsed.guesses.freeGuessText;
+      if (unscripted) {
+        c.workingGuess.item = undefined;
+        c.workingGuess.freeItemText = unscripted;
+        c.workingGuess.itemLabel = unscripted;
+        c.workingGuess.freeGuessText = undefined;
+        pushHist(unscripted);
+        return unscripted;
       }
-      this.schedule(550, () => this.revealSkepticCaller());
+      return null;
+    };
+
+    if (parsed.intent === 'final_confirm') {
+      recordGuessFromParsed();
+      this.schedule(420, () => this.revealSkepticCaller());
       return;
     }
 
@@ -3287,134 +3250,49 @@ export class BroadcastSimulation {
       const lbl = parsed.negatedGuesses.label;
       if (!c.eliminated.includes(lbl)) c.eliminated.push(lbl);
       this.cb.onActiveCallerChange({ ...c });
-      this.schedule(550, () =>
-        this.callerSpeak(`排除「${lbl}」不算提问次数，还剩 ${probesLeft} 次。`, 'curious')
+      this.schedule(450, () =>
+        this.callerSpeak(`行，不考虑「${lbl}」了，大仙随便再蒙一个～`, 'curious')
       );
       return;
     }
 
-    // Strict 3-probe limit
-    if (parsed.intent === 'probe_question') {
-      if (c.probesUsed >= maxProbes) {
-        this.schedule(550, () =>
-          this.callerSpeak('3 次提问用完啦，直接猜里面是啥吧。', 'smug')
-        );
-        return;
-      }
-
-      if (
-        (parsed.guesses.item || parsed.guesses.freeItemText) &&
-        !parsed.probes.sound &&
-        !parsed.probes.smell &&
-        !parsed.probes.temp &&
-        !parsed.probes.weight &&
-        !parsed.probes.edible
-      ) {
-        const guessName = parsed.guesses.itemLabel || parsed.guesses.freeItemText;
-        this.schedule(550, () =>
-          this.callerSpeak(
-            `你是打算直接猜「${guessName}」开盖吗？确定的话直接说“我猜是${guessName}”。`,
-            'smug'
-          )
-        );
-        return;
-      }
-
-      const explicitPieces: Array<{ tag: string; text: string }> = [];
-      if (parsed.probes.sound) explicitPieces.push({ tag: '声音', text: s.clues.sound });
-      if (parsed.probes.smell) explicitPieces.push({ tag: '气味', text: s.clues.smell });
-      if (parsed.probes.temp) explicitPieces.push({ tag: '温度', text: s.clues.temp });
-      if (parsed.probes.weight) explicitPieces.push({ tag: '重量', text: s.clues.weight });
-      if (parsed.probes.edible) explicitPieces.push({ tag: '性质', text: s.clues.edible });
-
-      let cluePieces: Array<{ tag: string; text: string }> = [];
-      if (explicitPieces.length > 0) {
-        const freshPieces = explicitPieces.filter((item) => !c.askedTopics.includes(item.tag));
-        if (freshPieces.length === 0) {
-          this.schedule(550, () =>
-            this.callerSpeak(
-              `刚才问过啦：${explicitPieces.map((x) => x.text).join(' ')} 不扣次数，换个角度问。`,
-              'smug'
-            )
-          );
-          return;
+    // Direct blind guess (checks both canonical items & unscripted free text BEFORE question fallback)
+    const guessedLabel = recordGuessFromParsed();
+    if (guessedLabel) {
+      this.cb.onActiveCallerChange({ ...c });
+      this.syncDirectorGuide(false);
+      if (c.workingGuess.item && c.workingGuess.item === s.canon) {
+        if (hist.length > 1) {
+          this.pushViewerChat(12, '可以啊大仙，光速改口还真让你蒙中了？');
         }
-        cluePieces = freshPieces;
+        this.schedule(480, () => {
+          this.callerSpeak(`等等……真让你猜中是【${s.item}】${s.emoji}！我这就拧开给你看！`, 'shocked');
+          this.schedule(680, () => this.revealSkepticCaller());
+        });
       } else {
-        const fallbackOrder: Array<{ tag: string; text: string }> = [
-          { tag: '声音', text: s.clues.sound },
-          { tag: '气味', text: s.clues.smell },
-          { tag: '温度', text: s.clues.temp },
-          { tag: '重量', text: s.clues.weight },
+        const quips = [
+          `还真不是「${guessedLabel}」哦～再换个蒙一嘴，还是点「直接揭晓」？`,
+          `「${guessedLabel}」差得有点远哈哈哈，要改口再猜还是直接开盖？`,
         ];
-        const nextClue =
-          fallbackOrder.find((item) => !c.askedTopics.includes(item.tag)) || fallbackOrder[0];
-        cluePieces.push(nextClue);
+        this.schedule(480, () => {
+          this.callerSpeak(quips[c.turns % quips.length], 'smug');
+          if (c.turns % 2 === 1) {
+            this.pushViewerChat(11, `哈哈不是「${guessedLabel}」，大仙抓紧改口！`);
+          }
+        });
       }
-
-      c.probesUsed++;
-      cluePieces.forEach((p) => this.recordClue(c, p.tag, p.text));
-      if (!c.redHerringDropped && c.probesUsed === 2) {
-        c.redHerringDropped = true;
-        this.recordClue(c, '补充提示', s.clues.redHerring);
-        cluePieces.push({ tag: '补充', text: s.clues.redHerring });
-      }
-
-      const remaining = Math.max(0, maxProbes - c.probesUsed);
-      this.cb.onActiveCallerChange({ ...c });
-      this.schedule(550, () =>
-        this.callerSpeak(
-          `${cluePieces.map((x) => x.text).join(' ')}${
-            remaining > 0 ? '' : ' 3 次提问用完咯，开猜吧。'
-          }`,
-          'curious'
-        )
-      );
       return;
     }
 
-    // Canonical guess
-    if (parsed.guesses.item) {
-      c.workingGuess.item = parsed.guesses.item;
-      c.workingGuess.freeItemText = undefined;
-      c.workingGuess.itemLabel = parsed.guesses.itemLabel || ITEM_LABELS[parsed.guesses.item];
-      this.cb.onActiveCallerChange({ ...c });
-
-      if ((parsed.intent === 'tentative_guess' || parsed.intent === 'revise_guess') && probesLeft > 0) {
-        this.schedule(550, () =>
-          this.callerSpeak(`暂定「${c.workingGuess.itemLabel}」对吧？还要继续问，还是直接开盖？`, 'smug')
-        );
-        return;
-      }
-      this.schedule(600, () => this.revealSkepticCaller());
+    if (parsed.intent === 'probe_question' || parsed.isQuestion) {
+      const hint = c.turns <= 1 ? s.clues.sound : `${s.clues.temp} 别想太复杂，直接蒙一个最痛快！`;
+      this.schedule(480, () => this.callerSpeak(hint, 'smug'));
       return;
     }
 
-    // Unscripted arbitrary item guesses always accepted
-    const freeItem = extractUnscriptedItemGuess(parsed.raw, parsed);
-    if (freeItem) {
-      c.workingGuess.item = undefined;
-      c.workingGuess.freeItemText = freeItem;
-      c.workingGuess.itemLabel = freeItem;
-      c.workingGuess.rawText = parsed.raw;
-      this.cb.onActiveCallerChange({ ...c });
-
-      if (probesLeft > 0 && (parsed.isTentative || parsed.isRevision)) {
-        this.schedule(550, () =>
-          this.callerSpeak(`先记下「${freeItem}」，还要再问吗？`, 'smug')
-        );
-        return;
-      }
-      this.schedule(600, () => this.revealSkepticCaller());
-      return;
-    }
-
-    this.schedule(550, () =>
+    this.schedule(480, () =>
       this.callerSpeak(
-        llmReply ||
-          (probesLeft > 0
-            ? `还有 ${probesLeft} 次提问，问声音、气味、温度或者直接猜就行。`
-            : '提问用完啦，直接报答案开盖吧。'),
+        llmReply || '热红酒、冰美式、螺蛳粉还是空的，大仙随便蒙一个我就开盖！',
         llmMood || 'smug'
       )
     );
@@ -3432,16 +3310,32 @@ export class BroadcastSimulation {
       return;
     }
 
-    if (parsed.intent === 'final_confirm') {
+    const hist = (c.guessHistory = c.guessHistory || []);
+    const pushHist = (tag: string) => {
+      if (tag && hist[hist.length - 1] !== tag) hist.push(tag);
+    };
+
+    const captureGuess = (): string | null => {
       if (parsed.guesses.culprit) {
         c.workingGuess.culprit = parsed.guesses.culprit;
         c.workingGuess.culpritLabel = parsed.guesses.culpritLabel || CULPRIT_LABELS[parsed.guesses.culprit];
+        c.workingGuess.freeGuessText = undefined;
+        pushHist(c.workingGuess.culpritLabel);
+        return c.workingGuess.culpritLabel;
       }
-      if (!c.workingGuess.culprit) {
-        this.triggerCallerReveal();
-        return;
+      if (parsed.guesses.freeGuessText) {
+        c.workingGuess.culprit = undefined;
+        c.workingGuess.culpritLabel = undefined;
+        c.workingGuess.freeGuessText = parsed.guesses.freeGuessText;
+        pushHist(parsed.guesses.freeGuessText);
+        return parsed.guesses.freeGuessText;
       }
-      this.schedule(550, () => this.revealBickerCaller());
+      return null;
+    };
+
+    if (parsed.intent === 'final_confirm') {
+      captureGuess();
+      this.schedule(420, () => this.revealBickerCaller());
       return;
     }
 
@@ -3449,88 +3343,66 @@ export class BroadcastSimulation {
       const lbl = CULPRIT_LABELS[parsed.negatedGuesses.culprit];
       if (!c.eliminated.includes(lbl)) c.eliminated.push(lbl);
       this.cb.onActiveCallerChange({ ...c });
-      this.schedule(550, () => {
+      this.schedule(450, () => {
         if (parsed.negatedGuesses.culprit === 'roommate') {
           this.pushViewerChat(15, '我就说不是我吧！总算有人信了。');
-          this.callerSpeak('不是室友？那难道是我自己半夜吃的，还是窗外猫进来了？', 'shocked');
+          this.callerSpeak('不是室友？那大仙直觉更像我自己梦游，还是窗台野猫？', 'shocked');
         } else {
-          this.callerSpeak(`先把「${lbl}」排除掉。大仙还想问啥？`, 'curious');
+          this.callerSpeak(`先把「${lbl}」划掉，大仙蒙剩下的哪个？`, 'curious');
         }
       });
       return;
     }
 
-    if (parsed.intent === 'probe_question') {
-      const replies: string[] = [];
-      let triggerRoommateSlip = false;
-
-      if (parsed.probes.location) {
-        replies.push(s.clues.location);
-        this.recordClue(c, '橘子位置', s.clues.location);
-      }
-      if (parsed.probes.timeline || parsed.probes.roommateAsk) {
-        replies.push(s.clues.timeline);
-        this.recordClue(c, '时间线', s.clues.timeline);
-        triggerRoommateSlip = true;
-      }
-      if (parsed.probes.window) {
-        replies.push(s.clues.window);
-        this.recordClue(c, '窗户/阳台', s.clues.window);
-      }
-      if (parsed.probes.trash) {
-        replies.push(s.clues.trash);
-        this.recordClue(c, '垃圾桶', s.clues.trash);
-      }
-      if (parsed.probes.smell) {
-        replies.push(s.clues.smell);
-        this.recordClue(c, '气味', s.clues.smell);
-        triggerRoommateSlip = true;
-      }
-
-      if (replies.length > 0) {
-        this.cb.onActiveCallerChange({ ...c });
-        this.schedule(550, () => {
-          this.callerSpeak(replies.join(' '), 'curious');
-        });
-        if (triggerRoommateSlip) {
-          this.schedule(1400, () => {
-            if (this.activeCaller?.id === 'bicker' && !this.activeCaller.resolved) {
-              this.pushViewerChat(15, s.clues.roommateSlip);
-              this.recordClue(this.activeCaller, '室友弹幕', s.clues.roommateSlip);
-              this.cb.onActiveCallerChange({ ...this.activeCaller });
-            }
-          });
+    // Check direct culprit guess first so "是室友吧？" immediately registers
+    const guessedLabel = captureGuess();
+    if (guessedLabel) {
+      this.cb.onActiveCallerChange({ ...c });
+      this.syncDirectorGuide(false);
+      if (c.workingGuess.culprit && c.workingGuess.culprit === s.culprit) {
+        if (hist.length > 1) {
+          this.pushViewerChat(15, '大仙这手改口直接把真凶抓现行了？！');
         }
-        return;
+        this.schedule(480, () => {
+          this.callerSpeak(`等下……真让你说中了，就是【${s.culpritLabel}】！${s.truthLine}`, 'shocked');
+          this.schedule(680, () => this.revealBickerCaller());
+        });
+      } else if (c.workingGuess.culprit === 'roommate') {
+        this.schedule(480, () => {
+          this.pushViewerChat(15, '真不是我偷吃的！昨晚我压根没碰那橘子，大仙你再猜猜？');
+          this.callerSpeak('他当场急眼说真不是他……要不改口再蒙一个，还是直接揭晓？', 'curious');
+        });
+      } else if (c.workingGuess.culprit) {
+        this.schedule(480, () =>
+          this.callerSpeak(
+            `刚瞅了眼好像真不是「${guessedLabel}」干的～要不要改口换一个，还是直接揭晓真相？`,
+            'curious'
+          )
+        );
+      } else {
+        this.schedule(480, () =>
+          this.callerSpeak(
+            `「${guessedLabel}」哈哈这脑洞可以！要再从室友/自己梦游/野猫里蒙一个，还是直接揭晓？`,
+            'curious'
+          )
+        );
       }
+      return;
+    }
 
-      this.schedule(550, () =>
+    if (parsed.intent === 'probe_question' || parsed.isQuestion) {
+      this.schedule(480, () =>
         this.callerSpeak(
-          llmReply || '可以问橘子放哪、窗户开了没、垃圾桶有啥，或者室友昨晚几点回的。',
-          llmMood || 'curious'
+          '屋里就剩点橘子皮味了，室友、我自己梦游，或者窗台野猫——大仙凭直觉蒙一个！',
+          'curious'
         )
       );
       return;
     }
 
-    if (parsed.guesses.culprit) {
-      c.workingGuess.culprit = parsed.guesses.culprit;
-      c.workingGuess.culpritLabel = parsed.guesses.culpritLabel || CULPRIT_LABELS[parsed.guesses.culprit];
-      this.cb.onActiveCallerChange({ ...c });
-
-      if (parsed.intent === 'tentative_guess' || parsed.intent === 'revise_guess') {
-        this.schedule(550, () =>
-          this.callerSpeak(`先怀疑「${c.workingGuess.culpritLabel}」对吧？还要再问还是直接结案？`, 'curious')
-        );
-        return;
-      }
-      this.schedule(600, () => this.revealBickerCaller());
-      return;
-    }
-
-    this.schedule(550, () => {
+    this.schedule(480, () => {
       this.callerSpeak(
-        llmReply || '大仙别光看热闹呀，要查窗户垃圾桶，还是直接说谁偷吃了？',
+        llmReply || '大仙别光看热闹呀，随便指认一个（室友/自己梦游/野猫）我马上去对质！',
         llmMood || 'curious'
       );
     });
@@ -3559,48 +3431,108 @@ export class BroadcastSimulation {
     if (!c || !c.fishSecret || c.resolved) return;
     const s = c.fishSecret;
     const g = c.workingGuess;
-    const hitP = g.posture === s.postureCanon;
-    const hitF = g.facing === s.facingCanon;
-    const hitC = g.color === s.colorCanon;
-    const hits = [hitP, hitF, hitC].filter(Boolean).length;
+    const hasPosture = Boolean(g.postureLabel);
+    const hitP =
+      hasPosture &&
+      (g.posture === s.postureCanon ||
+        (g.postureLabel === '坐着' && ['crossleg', 'leaning', 'crossed_knee'].includes(s.postureCanon)));
+    const hasFacing = Boolean(g.facingLabel);
+    const hitF = hasFacing && g.facing === s.facingCanon;
+    const hasColor = Boolean(g.color || g.freeColorText);
+    const hitC = Boolean(g.color && g.color === s.colorCanon);
+    const hasPlayerGuess = Boolean(
+      hasColor || hasPosture || hasFacing || g.freeGuessText || (c.guessHistory && c.guessHistory.length > 0)
+    );
+
+    const rows: RevealBreakdownRow[] = [
+      {
+        label: '穿着颜色',
+        guessed: g.colorLabel || g.freeColorText || (g.freeGuessText ? g.freeGuessText : hasPlayerGuess ? '只猜了姿势' : '直接看镜头'),
+        actual: s.color,
+        hit: hitC,
+      },
+    ];
+    if (g.postureLabel) {
+      rows.push({
+        label: '姿势',
+        guessed: g.postureLabel,
+        actual: s.posture,
+        hit: hitP,
+      });
+    }
+    if (g.facingLabel) {
+      rows.push({
+        label: '朝向',
+        guessed: g.facingLabel,
+        actual: s.facing,
+        hit: hitF,
+      });
+    }
+
+    const hits = rows.filter((r) => r.hit).length;
+    const hist = c.guessHistory || [];
+    const firstGuess = hist[0];
+    const finalGuess =
+      hist[hist.length - 1] ||
+      (hasPlayerGuess ? g.colorLabel || g.freeColorText || g.postureLabel || g.freeGuessText : undefined);
+    const revisedToHit = hist.length > 1 && hitC;
 
     c.blurred = false;
     c.secretRevealed = true;
     c.resolved = true;
     this.setPersistentGuide(null);
 
-    const rows: RevealBreakdownRow[] = [
-      { label: '姿势', guessed: g.postureLabel || '未猜', actual: s.posture, hit: hitP },
-      { label: '朝向', guessed: g.facingLabel || '未猜', actual: s.facing, hit: hitF },
-      { label: '穿着', guessed: g.colorLabel || '未猜', actual: s.color, hit: hitC },
-    ];
-    const truth = `${s.posture}、${s.facing}、${s.color}`;
+    const truth = `${s.color}，${s.posture}`;
     this.tan.recordPredictionResult(hits >= 1, '隔屏盲猜');
     this.chronicle.callerRecords.push({
       callerId: 'fish',
       name: c.name,
-      outcome: hits >= 2 ? 'hit' : hits === 1 ? 'partial' : 'miss',
-      summary: `隔屏盲猜小鱼干命中 ${hits}/3 项`,
+      outcome: !hasPlayerGuess ? 'open' : hitC || hits >= 2 ? 'hit' : hits === 1 ? 'partial' : 'miss',
+      summary: !hasPlayerGuess
+        ? `直接揭晓小鱼干：${s.color}`
+        : `隔屏盲猜小鱼干命中 ${hits}/${rows.length} 项（真相：${s.color}）`,
+      firstGuess,
+      finalGuess,
+      revisedToHit,
       timestamp: Date.now(),
     });
-    this.recordChronicleMoment(`首场隔屏盲猜命中 ${hits}/3 项`);
+    if (hasPlayerGuess) {
+      const highlights = (this.chronicle.callerHighlightLines = this.chronicle.callerHighlightLines || []);
+      if (revisedToHit) {
+        highlights.push(`小鱼干：从「${firstGuess}」改口「${finalGuess}」猜中${s.color}`);
+      } else if (hitC) {
+        highlights.push(`小鱼干：一发蒙中她穿了${s.color}`);
+      } else if (hitP && g.postureLabel) {
+        highlights.push(`小鱼干：猜中她「${g.postureLabel}」，衣服是${s.color}`);
+      } else if (finalGuess) {
+        highlights.push(`小鱼干：猜「${finalGuess}」没中，其实是${s.color}`);
+      }
+      this.recordChronicleMoment(`隔屏盲猜小鱼干（${s.color}）`);
+    }
 
     let reaction = '';
     let rewardNote = '';
-    if (hits >= 2) {
+    if (!hasPlayerGuess) {
+      reaction = `关磨砂给你看啦：我穿的是${s.color}，${s.posture}！这波图个乐，锦鲤刷一个。`;
+      rewardNote = '🎏 小鱼干不加辣 送出转运锦鲤';
+      this.cb.onDaxianReact('laugh', '直接看真容图个痛快！', 3.0);
+      this.sendVirtualGift('小鱼干不加辣', 'koi', '转运锦鲤', '圣诞夜图一乐！', 420);
+    } else if (hitC) {
       this.addTitle('真算准了');
-      reaction = `关磨砂了，你居然猜中 ${hits} 项！我真是${truth}，牛啊大仙，送你一发火箭！`;
+      reaction = revisedToHit
+        ? `关磨砂啦，光速改口还真让你蒙中是${s.color}！牛啊大仙，超级火箭送上！`
+        : `关磨砂了，你一发就蒙中是${truth}！可以啊大仙，送你一发火箭！`;
       rewardNote = '🚀 小鱼干不加辣 送出超级火箭';
       this.cb.onDaxianReact('smug', '推一下眼镜，基本操作。', 3.4);
-      this.sendVirtualGift('小鱼干不加辣', 'rocket', '超级火箭', '有点东西！', 850);
-      this.tan.say(`还真让你猜中 ${hits} 项，刚那火箭差点把圣诞树撞歪了。`);
-    } else if (hits === 1) {
-      reaction = `关磨砂啦，中了一项！其实我是${truth}，直觉还可以。`;
+      this.sendVirtualGift('小鱼干不加辣', 'rocket', '超级火箭', '真让你猜对了！', 850);
+      this.tan.say(`还真让你猜中了，刚那火箭差点把圣诞树撞歪了。`);
+    } else if (hits >= 1) {
+      reaction = `关磨砂啦！其实我衣服是${s.color}，刚才倒真让你猜中一项（${truth}）。`;
       rewardNote = '🎏 小鱼干不加辣 送出转运锦鲤';
-      this.cb.onDaxianReact('celebrate', '中一项也算准，剩下是网络延迟。', 3.4);
-      this.sendVirtualGift('小鱼干不加辣', 'koi', '转运锦鲤', '猜中一项也不错了！', 460);
+      this.cb.onDaxianReact('celebrate', '中一项也算准，剩下是网络延迟。', 3.2);
+      this.sendVirtualGift('小鱼干不加辣', 'koi', '转运锦鲤', '直觉不错！', 460);
     } else {
-      reaction = `揭晓啦，其实我是${truth}！全错哈哈，信号串隔壁屋去了吧？`;
+      reaction = `揭晓啦，其实我是${truth}！哈哈哈完全猜反了吧，全当圣诞图一乐！`;
       rewardNote = '💰 小鱼干不加辣 送出元宝';
       this.cb.onDaxianReact('shock', '不对，肯定是你刚才偷偷换衣服了。不准不要钱！', 3.4);
       this.sendVirtualGift('小鱼干不加辣', 'ingot', '元宝', '不准不要钱，图一乐。', 360);
@@ -3612,23 +3544,25 @@ export class BroadcastSimulation {
     }
 
     const revealResult: CallerRevealResult = {
-      title:
-        hits === 3
-          ? '🎯 三项全中'
-          : hits >= 2
-          ? `🔥 猜中 ${hits}/3 项`
-          : hits === 1
-          ? '✨ 猜中 1/3 项'
-          : '😂 完美避开全部答案',
+      title: !hasPlayerGuess
+        ? '👀 直接揭晓真容'
+        : hitC
+        ? revisedToHit
+          ? '🎯 改口蒙中了'
+          : '🔥 一发蒙中颜色'
+        : hits >= 1
+        ? '✨ 猜中一部分'
+        : '😂 差点就蒙对了',
       subtitle: `${c.name} · 磨砂镜头已揭开`,
       hitCount: hits,
-      totalCount: 3,
+      totalCount: rows.length,
       rows,
       reactionLine: reaction,
       rewardNote,
+      skipped: !hasPlayerGuess,
     };
     c.revealResult = revealResult;
-    this.callerSpeak(reaction, hits >= 2 ? 'shocked' : hits === 1 ? 'happy' : 'laughing');
+    this.callerSpeak(reaction, hitC ? 'shocked' : hits >= 1 ? 'happy' : 'laughing');
     this.cb.onCallerReveal({ ...c }, revealResult);
     this.saveSnapshot();
   }
@@ -3706,38 +3640,77 @@ export class BroadcastSimulation {
     if (!c || !c.skepticSecret || c.resolved) return;
     const s = c.skepticSecret;
     const hit = c.workingGuess.item === s.canon;
-    const guessedLabel = c.workingGuess.itemLabel || c.workingGuess.freeItemText || '未作答';
+    const guessedLabel =
+      c.workingGuess.itemLabel ||
+      c.workingGuess.freeItemText ||
+      c.workingGuess.freeGuessText ||
+      '直接开盖没猜';
+    const hasPlayerGuess = Boolean(
+      c.workingGuess.item ||
+        c.workingGuess.freeItemText ||
+        c.workingGuess.freeGuessText ||
+        (c.guessHistory && c.guessHistory.length > 0)
+    );
+    const hist = c.guessHistory || [];
+    const firstGuess = hist[0];
+    const finalGuess = hist[hist.length - 1] || (hasPlayerGuess ? guessedLabel : undefined);
+    const revisedToHit = hist.length > 1 && hit;
 
     c.secretRevealed = true;
     c.resolved = true;
+    this.setPersistentGuide(null);
     this.tan.recordPredictionResult(hit, '不锈钢暗盒盲猜');
     this.chronicle.callerRecords.push({
       callerId: 'skeptic',
       name: c.name,
       outcome: hit ? 'hit' : 'miss',
-      summary: hit ? `暗盒猜中【${s.item}】` : `暗盒猜「${guessedLabel}」，开盖是「${s.item}」`,
+      summary: !hasPlayerGuess
+        ? `暗盒直接开盖：${s.item}`
+        : hit
+        ? `暗盒猜中【${s.item}】`
+        : `暗盒猜「${guessedLabel}」，开盖是「${s.item}」`,
+      firstGuess,
+      finalGuess,
+      revisedToHit,
       timestamp: Date.now(),
     });
+    if (hasPlayerGuess) {
+      const highlights = (this.chronicle.callerHighlightLines = this.chronicle.callerHighlightLines || []);
+      highlights.push(
+        hit
+          ? revisedToHit
+            ? `物理哥暗盒：从「${firstGuess}」改口「${finalGuess}」猜中了${s.item}`
+            : `物理哥暗盒：一发蒙中是${s.item}`
+          : `物理哥暗盒：猜「${finalGuess}」，开盖是${s.item}`
+      );
+    }
 
     let reaction = '';
     let rewardNote = '';
-    if (hit) {
+    if (!hasPlayerGuess) {
+      reaction = `直接拧开盖子给你看：里面是【${s.item}】${s.emoji}。图个乐，锦鲤刷一个。`;
+      rewardNote = '🎏 物理系阿哲 送出转运锦鲤';
+      this.cb.onDaxianReact('laugh', '直接开盖图个痛快！', 3.0);
+      this.sendVirtualGift('物理系阿哲', 'koi', '转运锦鲤', '圣诞夜图一乐。', 420);
+    } else if (hit) {
       this.addTitle('暗盒猜中');
-      this.recordChronicleMoment(`暗盒盲猜一发猜中【${s.item}】`);
-      reaction = `拧开盖子了……里面还真是【${s.item}】${s.emoji}。行，这把你真猜中了，火箭刷上。`;
+      this.recordChronicleMoment(`暗盒盲猜猜中【${s.item}】`);
+      reaction = revisedToHit
+        ? `拧开盖子了……改口还真让你蒙中了【${s.item}】${s.emoji}！行，这把你赢了，火箭刷上。`
+        : `拧开盖子了……里面还真是【${s.item}】${s.emoji}。行，这把你是真猜中了，火箭刷上。`;
       rewardNote = '🚀 物理系阿哲 送出超级火箭';
       this.cb.onDaxianReact('smug', '谢大哥火箭，我就说直觉很准。', 3.4);
       this.sendVirtualGift('物理系阿哲', 'rocket', '超级火箭', '愿赌服输。', 900);
     } else {
       this.recordChronicleMoment(`暗盒猜「${guessedLabel}」，其实是「${s.item}」`);
-      reaction = `开盖了：你猜「${guessedLabel}」，其实是【${s.item}】${s.emoji}。不过挺好玩的，锦鲤照送。`;
+      reaction = `开盖揭晓：你猜「${guessedLabel}」，其实是【${s.item}】${s.emoji}。不过挺好玩的，锦鲤照送。`;
       rewardNote = '🎏 物理系阿哲 送出转运锦鲤';
       this.cb.onDaxianReact('laugh', '铁盒子挡信号了，不准不要钱。', 3.4);
       this.sendVirtualGift('物理系阿哲', 'koi', '转运锦鲤', '挺好玩的，关注了。', 440);
     }
 
     const revealResult: CallerRevealResult = {
-      title: hit ? '🎯 一发猜中暗盒' : '😂 铁盒挡信号了',
+      title: !hasPlayerGuess ? '👀 暗盒直接开盖' : hit ? '🎯 猜中暗盒' : '😂 铁盒挡信号了',
       subtitle: '暗盒开盖真相',
       hitCount: hit ? 1 : 0,
       totalCount: 1,
@@ -3751,6 +3724,7 @@ export class BroadcastSimulation {
       ],
       reactionLine: reaction,
       rewardNote,
+      skipped: !hasPlayerGuess,
     };
     c.revealResult = revealResult;
     this.callerSpeak(reaction, hit ? 'shocked' : 'laughing');
@@ -3763,29 +3737,63 @@ export class BroadcastSimulation {
     if (!c || !c.bickerSecret || c.resolved) return;
     const s = c.bickerSecret;
     const hit = c.workingGuess.culprit === s.culprit;
+    const guessedLabel =
+      c.workingGuess.culpritLabel || c.workingGuess.freeGuessText || '直接看真相';
+    const hasPlayerGuess = Boolean(
+      c.workingGuess.culprit ||
+        c.workingGuess.freeGuessText ||
+        (c.guessHistory && c.guessHistory.length > 0)
+    );
+    const hist = c.guessHistory || [];
+    const firstGuess = hist[0];
+    const finalGuess = hist[hist.length - 1] || (hasPlayerGuess ? guessedLabel : undefined);
+    const revisedToHit = hist.length > 1 && hit;
 
     c.secretRevealed = true;
     c.resolved = true;
+    this.setPersistentGuide(null);
     this.tan.recordPredictionResult(hit, '宿舍橘子断案');
     this.chronicle.callerRecords.push({
       callerId: 'bicker',
       name: c.name,
       outcome: hit ? 'hit' : 'miss',
-      summary: hit ? `橘子失踪案断出真凶（${s.culpritLabel}）` : `橘子失踪案调解（真相：${s.culpritLabel}）`,
+      summary: !hasPlayerGuess
+        ? `橘子案直接看真相（${s.culpritLabel}）`
+        : hit
+        ? `橘子失踪案断出真凶（${s.culpritLabel}）`
+        : `橘子案猜「${guessedLabel}」，真相是${s.culpritLabel}`,
+      firstGuess,
+      finalGuess,
+      revisedToHit,
       timestamp: Date.now(),
     });
+    if (hasPlayerGuess) {
+      const highlights = (this.chronicle.callerHighlightLines = this.chronicle.callerHighlightLines || []);
+      highlights.push(
+        hit
+          ? `宿舍橘子案：${revisedToHit ? '改口' : ''}断出真凶是${s.culpritLabel}`
+          : `宿舍橘子案：猜「${finalGuess}」，其实是${s.culpritLabel}`
+      );
+    }
 
     let reaction = '';
     let rewardNote = '';
-    if (hit) {
+    if (!hasPlayerGuess) {
+      reaction = `刚翻出来真相：其实是【${s.culpritLabel}】——${s.truthLine} 图个开心！`;
+      rewardNote = '💰 熬夜冠军小王 送出橘子元宝';
+      this.cb.onDaxianReact('laugh', '圣诞夜别为一颗橘子闹别扭，一人一半算了。', 3.2);
+      this.sendVirtualGift('熬夜冠军小王', 'ingot', '橘子元宝', '谢大仙劝架。', 360);
+    } else if (hit) {
       this.addTitle('橘子侦探');
       this.recordChronicleMoment('宿舍橘子失踪案断出真凶');
-      reaction = `大仙真断准了，确实是【${s.culpritLabel}】——${s.truthLine}`;
+      reaction = revisedToHit
+        ? `大仙改口这手太神了，确实是【${s.culpritLabel}】——${s.truthLine}`
+        : `大仙真断准了，确实是【${s.culpritLabel}】——${s.truthLine}`;
       rewardNote = '🎏 熬夜冠军小王 送出转运锦鲤';
       this.cb.onDaxianReact('smug', '案子破了，一颗橘子也跑不了。', 3.4);
       this.sendVirtualGift('熬夜冠军小王', 'koi', '转运锦鲤', '谢大仙断案！', 520);
     } else {
-      reaction = `刚查明白了，其实是【${s.culpritLabel}】——${s.truthLine} 差点冤枉错人啦。`;
+      reaction = `刚查明白了，你猜「${guessedLabel}」，其实是【${s.culpritLabel}】——${s.truthLine}`;
       rewardNote = '💰 熬夜冠军小王 送出橘子元宝';
       this.cb.onDaxianReact('laugh', '圣诞夜别为一颗橘子闹别扭，一人一半算了。', 3.4);
       this.sendVirtualGift('熬夜冠军小王', 'ingot', '橘子元宝', '行，听大仙的。', 380);
@@ -3798,20 +3806,21 @@ export class BroadcastSimulation {
     );
 
     const revealResult: CallerRevealResult = {
-      title: hit ? '⚖️ 橘子案真相大白' : '🍊 误判现场 · 当场和解',
+      title: !hasPlayerGuess ? '🍊 橘子案揭晓' : hit ? '⚖️ 橘子案真相大白' : '🍊 误判现场 · 当场和解',
       subtitle: '圣诞橘子失踪案结案',
       hitCount: hit ? 1 : 0,
       totalCount: 1,
       rows: [
         {
           label: '偷橘真凶',
-          guessed: c.workingGuess.culpritLabel || '未指认',
+          guessed: guessedLabel,
           actual: s.culpritLabel,
           hit,
         },
       ],
       reactionLine: reaction,
       rewardNote,
+      skipped: !hasPlayerGuess,
     };
     c.revealResult = revealResult;
     this.callerSpeak(reaction, hit ? 'shocked' : 'laughing');

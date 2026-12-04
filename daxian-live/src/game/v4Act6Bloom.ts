@@ -9,10 +9,12 @@ export interface V4Act6Callbacks {
 }
 
 export interface V4Act6Options {
-  /** Free-revisit mode from Act 7 Permanent World */
+  /** Free-revisit mode from Act 7 Sanctuary */
   freeRevisit?: boolean;
-  /** Open directly to the Christmas Letter (from Act 7 Archive/Free-Play) */
+  /** Open directly to the Christmas Letter */
   openLetterDirectly?: boolean;
+  /** Continues smoothly from Act 5 Gift Box miniature valley bloom */
+  alreadyThawing?: boolean;
   onExitRevisit?: () => void;
 }
 
@@ -24,17 +26,6 @@ interface ShootingStar {
   life: number;
   maxLife: number;
   len: number;
-}
-
-interface BloomedFlower {
-  x: number;
-  y: number;
-  spriteIdx: number;
-  scale: number;
-  targetScale: number;
-  age: number;
-  swayPhase: number;
-  rot: number;
 }
 
 interface FloatingPetal {
@@ -49,13 +40,11 @@ interface FloatingPetal {
 }
 
 /**
- * V4.0 Act 6: 花开的季节 (1～2 分钟 · 全篇情绪高潮，无任何挑战)
- * 1. 万籁俱寂：直播 UI、弹幕、任务提示完全隐去，只留静谧阿尔卑斯月夜
- * 2. 仰望星空：轻点/划过夜空触发银金色流星雨
- * 3. 冰雪消融 & 春日花开：手指划过雪地，通过羽化柔边离屏遮罩融化积雪，
- *    露出春日清晨阿尔卑斯草甸，并沿轨迹盛开 8 种精修透明雪山野花精灵与飘浮花瓣
- * 4. 最终风景：自由纯净赏景与截图留念
- * 5. 圣诞来信：展示独立可编辑 `src/game/christmasLetter.ts`，不设强制回复
+ * V4.5 Act 6: 提前预览的花开季节（无任何 2D 贴纸野花，纯正雪山融雪花海 + 圣诞来信）
+ * 1. 承接第五幕礼盒展开的花谷：雪夜褪去，指尖轻划即可羽化柔边融化冬雪
+ * 2. 无花朵贴纸遮挡，完整呈现精绘春日阿尔卑斯花谷清晨与飘落花瓣
+ * 3. 大仙收尾台词：「既然现在还没到花开的时候，那本仙先给你们预览一下。」
+ * 4. 圣诞来信：展示独立可编辑 `src/game/christmasLetter.ts`，不设任何强制回复
  */
 export class V4Act6BloomOverlay {
   private root: HTMLElement;
@@ -73,7 +62,6 @@ export class V4Act6BloomOverlay {
 
   private imgNight = new Image();
   private imgBloom = new Image();
-  private flowerSprites: HTMLImageElement[] = [];
   private petalImg = new Image();
 
   private width = 390;
@@ -93,7 +81,6 @@ export class V4Act6BloomOverlay {
   private sunriseWave = 0; // 0..1 warm dawn glow
 
   private shootingStars: ShootingStar[] = [];
-  private flowers: BloomedFlower[] = [];
   private petals: FloatingPetal[] = [];
   private pointerDown = false;
   private lastSpawnX = -999;
@@ -145,10 +132,18 @@ export class V4Act6BloomOverlay {
       this.phase = 'spring_full';
       this.autoDissolveAlpha = 0;
       this.sunriseWave = 1;
-      this.seedLushSpringMeadow();
+      this.seedGentlePetals(16);
       this.openLetter();
+    } else if (this.opts.alreadyThawing) {
+      // Seamless handoff from Act 5 Gift Box: punch soft warm thawed valley portal in center
+      this.phase = 'blooming';
+      this.sunriseWave = 0.28;
+      this.punchValleyThaw(this.width * 0.5, this.height * 0.52, Math.min(this.width, this.height) * 0.34);
+      this.seedGentlePetals(10);
+      window.setTimeout(() => {
+        if (!this.destroyed) this.spawnShootingStar(this.width * 0.26, this.height * 0.16);
+      }, 850);
     } else {
-      // Spawn one serene welcome shooting star after 1.1s
       window.setTimeout(() => {
         if (!this.destroyed) this.spawnShootingStar(this.width * 0.28, this.height * 0.16);
       }, 1100);
@@ -163,11 +158,6 @@ export class V4Act6BloomOverlay {
     this.imgNight.src = ASSETS.world.alpsNight;
     this.imgBloom.src = ASSETS.world.alpsBloom;
     this.petalImg.src = ASSETS.world.alpinePetals;
-    this.flowerSprites = ASSETS.world.alpineFlowers.map((url) => {
-      const im = new Image();
-      im.src = url;
-      return im;
-    });
   }
 
   private resize = (): void => {
@@ -182,7 +172,6 @@ export class V4Act6BloomOverlay {
     this.tempCanvas.width = this.width;
     this.tempCanvas.height = this.height;
 
-    // Preserve existing melt mask if resized
     const prev = document.createElement('canvas');
     prev.width = this.maskCanvas.width || 1;
     prev.height = this.maskCanvas.height || 1;
@@ -198,6 +187,21 @@ export class V4Act6BloomOverlay {
       this.maskCtx.drawImage(prev, 0, 0, this.width, this.height);
     }
   };
+
+  private punchValleyThaw(cx: number, cy: number, radius: number): void {
+    this.maskCtx.save();
+    this.maskCtx.globalCompositeOperation = 'destination-out';
+    const g = this.maskCtx.createRadialGradient(cx, cy, radius * 0.18, cx, cy, radius);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
+    g.addColorStop(0.55, 'rgba(0, 0, 0, 0.56)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    this.maskCtx.fillStyle = g;
+    this.maskCtx.beginPath();
+    this.maskCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    this.maskCtx.fill();
+    this.maskCtx.restore();
+    this.meltProgress = Math.max(this.meltProgress, 0.18);
+  }
 
   private spawnShootingStar(startX: number, startY: number): void {
     this.shootingStars.push({
@@ -218,13 +222,13 @@ export class V4Act6BloomOverlay {
       this.renderUi();
     }
 
-    // Soft radial feathered melt brush onto offscreen mask (zero hard circles!)
-    const brushR = 56;
+    // Soft radial feathered melt brush onto offscreen mask revealing sunlit spring meadow seamlessly!
+    const brushR = 64;
     this.maskCtx.save();
     this.maskCtx.globalCompositeOperation = 'destination-out';
-    const g = this.maskCtx.createRadialGradient(x, y, 4, x, y, brushR);
-    g.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
-    g.addColorStop(0.55, 'rgba(0, 0, 0, 0.34)');
+    const g = this.maskCtx.createRadialGradient(x, y, 6, x, y, brushR);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0.76)');
+    g.addColorStop(0.55, 'rgba(0, 0, 0, 0.36)');
     g.addColorStop(1, 'rgba(0, 0, 0, 0)');
     this.maskCtx.fillStyle = g;
     this.maskCtx.beginPath();
@@ -232,13 +236,12 @@ export class V4Act6BloomOverlay {
     this.maskCtx.fill();
     this.maskCtx.restore();
 
-    // Track melted valley cells (lower 64% of screen) and live-update % counter!
     const gx = Math.floor(x / 36);
     const gy = Math.floor(y / 36);
     if (y > this.height * 0.34) {
       this.meltCells.add(`${gx},${gy}`);
-      const targetCells = Math.max(18, Math.round((this.width / 36) * ((this.height * 0.56) / 36) * 0.34));
-      this.meltProgress = Math.min(1, this.meltCells.size / targetCells);
+      const targetCells = Math.max(16, Math.round((this.width / 36) * ((this.height * 0.54) / 36) * 0.30));
+      this.meltProgress = Math.min(1, Math.max(this.meltProgress, this.meltCells.size / targetCells));
       const pct = Math.round(this.meltProgress * 100);
       if (pct !== this.lastRenderedPct) {
         this.lastRenderedPct = pct;
@@ -247,36 +250,23 @@ export class V4Act6BloomOverlay {
       }
     }
 
-    // Spawn curated transparent Alpine wildflower sprites along melted snow path!
-    if (y > this.height * 0.44 && Math.hypot(x - this.lastSpawnX, y - this.lastSpawnY) >= 34 && this.flowers.length < 72) {
+    // Subtle drifting petals along warm swipe path (zero 2D sticker flowers!)
+    if (y > this.height * 0.38 && Math.hypot(x - this.lastSpawnX, y - this.lastSpawnY) >= 42 && this.petals.length < 28) {
       this.lastSpawnX = x;
       this.lastSpawnY = y;
-      const depthScale = 0.62 + ((y - this.height * 0.42) / (this.height * 0.58)) * 0.68;
-      this.flowers.push({
-        x: x + (Math.random() - 0.5) * 18,
-        y: y + (Math.random() - 0.5) * 12,
-        spriteIdx: Math.floor(Math.random() * this.flowerSprites.length),
-        scale: 0.05,
-        targetScale: depthScale * (0.88 + Math.random() * 0.34),
-        age: 0,
-        swayPhase: Math.random() * Math.PI * 2,
-        rot: (Math.random() - 0.5) * 0.24,
-      });
-
-      // Release 2 drifting pink spring petals!
       for (let k = 0; k < 2; k++) {
         this.petals.push({
           x: x + (Math.random() - 0.5) * 26,
-          y: y - 10,
-          vx: 16 + Math.random() * 28,
-          vy: -18 - Math.random() * 26,
+          y: y - 8,
+          vx: 15 + Math.random() * 26,
+          vy: -16 - Math.random() * 22,
           rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 2.2,
-          size: 16 + Math.random() * 14,
-          alpha: 0.92,
+          vrot: (Math.random() - 0.5) * 2.0,
+          size: 14 + Math.random() * 12,
+          alpha: 0.85,
         });
       }
-      if (this.flowers.length % 4 === 1) this.cb.onSound?.('glint');
+      if (this.petals.length % 6 === 2) this.cb.onSound?.('glint');
     }
 
     if (this.meltProgress >= 0.85 && this.phase === 'blooming') {
@@ -284,33 +274,17 @@ export class V4Act6BloomOverlay {
     }
   }
 
-  private seedLushSpringMeadow(): void {
-    const count = 34;
+  private seedGentlePetals(count: number): void {
     for (let i = 0; i < count; i++) {
-      const rx = 24 + Math.random() * (this.width - 48);
-      const ry = this.height * (0.50 + Math.random() * 0.43);
-      const depthScale = 0.58 + ((ry - this.height * 0.45) / (this.height * 0.55)) * 0.72;
-      this.flowers.push({
-        x: rx,
-        y: ry,
-        spriteIdx: i % this.flowerSprites.length,
-        scale: 0.05,
-        targetScale: depthScale * (0.85 + Math.random() * 0.35),
-        age: -i * 0.03,
-        swayPhase: Math.random() * Math.PI * 2,
-        rot: (Math.random() - 0.5) * 0.22,
-      });
-    }
-    for (let i = 0; i < 16; i++) {
       this.petals.push({
         x: Math.random() * this.width,
         y: Math.random() * this.height,
-        vx: 14 + Math.random() * 22,
-        vy: 10 + Math.random() * 18,
+        vx: 14 + Math.random() * 20,
+        vy: 10 + Math.random() * 16,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 1.8,
-        size: 16 + Math.random() * 14,
-        alpha: 0.82,
+        vrot: (Math.random() - 0.5) * 1.6,
+        size: 14 + Math.random() * 12,
+        alpha: 0.78,
       });
     }
   }
@@ -320,9 +294,9 @@ export class V4Act6BloomOverlay {
     this.phase = 'spring_full';
     this.meltProgress = 1;
     this.cb.onSound?.('christmas');
-    this.cb.onMoment?.('用指尖融化阿尔卑斯冬雪，唤醒满山春日花海');
-    if (this.flowers.length < 28) {
-      this.seedLushSpringMeadow();
+    this.cb.onMoment?.('用指尖融化阿尔卑斯冬雪，提前预览满山春日花开');
+    if (this.petals.length < 14) {
+      this.seedGentlePetals(14);
     }
     this.renderUi();
   }
@@ -340,7 +314,7 @@ export class V4Act6BloomOverlay {
       const rect = this.canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      if (y < this.height * 0.42 && this.phase !== 'spring_full') {
+      if (y < this.height * 0.36 && this.phase !== 'spring_full') {
         this.spawnShootingStar(x, y);
       } else {
         this.meltSnowAt(x, y);
@@ -352,7 +326,7 @@ export class V4Act6BloomOverlay {
       const rect = this.canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      if (y < this.height * 0.36 && this.phase !== 'spring_full' && Math.random() < 0.08) {
+      if (y < this.height * 0.32 && this.phase !== 'spring_full' && Math.random() < 0.08) {
         this.spawnShootingStar(x, y);
       } else {
         this.meltSnowAt(x, y);
@@ -373,7 +347,7 @@ export class V4Act6BloomOverlay {
     }
 
     const exitBtn = this.opts.freeRevisit
-      ? `<button type="button" class="a6-soft-btn top-exit" id="a6ExitFreeBtn">返回永久世界</button>`
+      ? `<button type="button" class="a6-soft-btn top-exit" id="a6ExitFreeBtn">返回雪山留念</button>`
       : '';
 
     if (this.phase === 'stillness' || this.phase === 'blooming') {
@@ -385,11 +359,11 @@ export class V4Act6BloomOverlay {
           <div class="a6-poetic-tip">
             ${
               this.phase === 'stillness'
-                ? '直播间安静了下来。点一点夜空看流星，或用手指轻轻划过下方雪地…'
-                : `雪正在指尖下慢慢融化，野花沿着轨迹开了出来（<span id="a6MeltPct">${pct}</span>%）`
+                ? '夜空安静了下来。用手指轻轻划过下面积雪，把冬雪融进春日山谷…'
+                : `雪正在指尖下慢慢化开，露出晨光里的阿尔卑斯山谷（<span id="a6MeltPct">${pct}</span>%）`
             }
           </div>
-          <button type="button" class="a6-soft-btn" id="a6AwakenBtn">🌸 唤醒整片阿尔卑斯春日花海</button>
+          <button type="button" class="a6-soft-btn" id="a6AwakenBtn">🌸 融化全谷 · 迎接春暖花开</button>
         </div>
       `;
       this.uiLayer.querySelector('#a6AwakenBtn')?.addEventListener('click', () => this.awakenFullSpring());
@@ -398,11 +372,11 @@ export class V4Act6BloomOverlay {
         ${exitBtn}
         <div class="a6-quiet-footer spring">
           <div class="a6-poetic-tip spring">
-            冬夜褪去了，阿尔卑斯山谷迎来了花开的清晨。
+            <b>笑死了大仙：</b>「既然现在还没到花开的时候，那本仙先给你们预览一下。」
           </div>
           <div class="a6-spring-actions">
             <button type="button" class="a6-soft-btn" id="a6PureBtn">👁️ 纯净赏景</button>
-            <button type="button" class="a6-soft-btn" id="a6SavePhotoBtn">${this.photoSaved ? '📸 已存留影' : '📸 保存花海'}</button>
+            <button type="button" class="a6-soft-btn" id="a6SavePhotoBtn">${this.photoSaved ? '📸 已存留影' : '📸 保存花谷'}</button>
             <button type="button" class="btn-gold a6-letter-cta" id="a6OpenLetterBtn">✉️ 拆开圣诞来信</button>
           </div>
         </div>
@@ -462,9 +436,9 @@ export class V4Act6BloomOverlay {
           <span>${this.escapeHtml(L.date)}</span>
         </div>
         <div class="a6-letter-footer">
-          <button type="button" class="btn-ghost a6-back-meadow" id="a6BackMeadowBtn">🌸 再看一会儿花海</button>
+          <button type="button" class="btn-ghost a6-back-meadow" id="a6BackMeadowBtn">🌸 再看一会儿花谷</button>
           <button type="button" class="btn-gold a6-finish-btn" id="a6FinishBtn">
-            ${this.opts.freeRevisit ? '✨ 收好来信 · 返回永久世界' : '✨ 收好这封信 · 准备下播'}
+            ${this.opts.freeRevisit ? '✨ 收好来信 · 返回留念' : '✨ 收好这封信 · 准备下播'}
           </button>
         </div>
       </div>
@@ -518,7 +492,7 @@ export class V4Act6BloomOverlay {
     ctx.scale(this.dpr, this.dpr);
     ctx.clearRect(0, 0, this.width, this.height);
 
-    // 1. Base Layer: Sunlit Spring Alpine Flower Valley (revealed smoothly beneath melted snow!)
+    // 1. Base Layer: Pure Sunlit Spring Alpine Valley (revealed smoothly beneath melted snow!)
     if (this.imgBloom.complete && this.imgBloom.naturalWidth > 0) {
       this.drawCoverImage(ctx, this.imgBloom);
     } else {
@@ -561,27 +535,7 @@ export class V4Act6BloomOverlay {
       ctx.fillRect(0, 0, this.width, this.height);
     }
 
-    // 4. Curated Transparent Alpine Wildflower Sprites blooming along melted trails!
-    for (const fl of this.flowers) {
-      fl.age += dt;
-      if (fl.age < 0) continue;
-      // Elastic spring growth
-      const k = Math.min(1, fl.age / 0.52);
-      const spring = k < 1 ? 1 - Math.pow(1 - k, 3) + Math.sin(k * Math.PI) * 0.14 : 1;
-      fl.scale = fl.targetScale * spring;
-      const img = this.flowerSprites[fl.spriteIdx];
-      if (!img || !img.complete || img.naturalWidth === 0) continue;
-      const sway = Math.sin(this.elapsed * 1.9 + fl.swayPhase) * 0.065;
-      const h = 68 * fl.scale;
-      const w = (img.naturalWidth / Math.max(1, img.naturalHeight)) * h;
-      ctx.save();
-      ctx.translate(fl.x, fl.y);
-      ctx.rotate(fl.rot + sway);
-      ctx.drawImage(img, -w * 0.5, -h * 0.84, w, h);
-      ctx.restore();
-    }
-
-    // 5. Drifting spring petals
+    // 4. Drifting spring petals (pure atmospheric motion, zero sticker flowers)
     for (let i = this.petals.length - 1; i >= 0; i--) {
       const pt = this.petals[i];
       pt.x += (pt.vx + Math.sin(this.elapsed * 2 + i) * 12) * dt;
@@ -600,7 +554,7 @@ export class V4Act6BloomOverlay {
       }
       if (this.petalImg.complete && this.petalImg.naturalWidth > 0) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(0.88, pt.alpha));
+        ctx.globalAlpha = Math.max(0, Math.min(0.85, pt.alpha));
         ctx.translate(pt.x, pt.y);
         ctx.rotate(pt.rot);
         ctx.drawImage(this.petalImg, -pt.size * 0.5, -pt.size * 0.5, pt.size, pt.size);
@@ -608,7 +562,7 @@ export class V4Act6BloomOverlay {
       }
     }
 
-    // 6. Silver-gold shooting stars across winter night sky
+    // 5. Silver-gold shooting stars across winter night sky
     for (let i = this.shootingStars.length - 1; i >= 0; i--) {
       const s = this.shootingStars[i];
       s.life += dt;

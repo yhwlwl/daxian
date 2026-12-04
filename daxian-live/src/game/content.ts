@@ -106,7 +106,7 @@ export const AMBIENT_LINES_RAIN = [
   '听着雨声看大仙直播居然有点解压',
   '大仙摇一下签筒看看今晚运势',
   '前排打卡，热红酒倒好了',
-  '点谭道友名字真能直接禁言他吗？',
+  '大仙桌上的红猪摆件怎么也在盯着我看',
   '外面雨下得啪啪响，真能喊停吗',
   '刚进来，桌上那只小红猪能点不',
   '蹲个连麦看大仙算卦',
@@ -117,7 +117,7 @@ export const AMBIENT_LINES_SNOW = [
   '刚才那波喊停雨有点东西',
   '雪夜配灯笼加一只戴眼镜兔子，挺奇妙的组合',
   '雪飘起来氛围一下就对了',
-  '谭道友要是再挑事，大仙别手软',
+  '谭道友今天嘴挺碎，大仙今晚可得护着行规',
   '刚推眼镜那一下帅的',
   '大仙今晚状态在线啊',
   '这直播间看着莫名开心',
@@ -209,22 +209,22 @@ export const REGULAR_CALLERS: CallerRequest[] = [
   {
     id: 'fish',
     name: '小鱼干不加辣',
-    tag: '隔屏盲猜',
-    teaser: '开了磨砂镜头，考考大仙我啥姿势、朝哪边、穿什么颜色。',
+    tag: '盲猜穿啥',
+    teaser: '开了磨砂镜头，大仙猜猜我今天穿什么颜色？',
     priority: 1,
   },
   {
     id: 'skeptic',
     name: '物理系阿哲',
-    tag: '限3问·暗盒',
-    teaser: '不锈钢保温杯里藏了样东西，最多问 3 句，猜中刷火箭。',
+    tag: '猜杯中物',
+    teaser: '不锈钢保温杯里藏了样东西，大仙直接盲猜，中了刷火箭。',
     priority: 2,
   },
   {
     id: 'bicker',
     name: '熬夜冠军小王',
     tag: '宿舍橘子案',
-    teaser: '最后一颗圣诞橘子丢了，室友不认账，求大仙断个案。',
+    teaser: '最后一只圣诞橘子没了，大仙帮我猜猜到底是谁吃的？',
     priority: 3,
   },
   {
@@ -288,31 +288,41 @@ export const PRESET_CUSTOM_RULES = [
 ];
 
 export function rollFishSecret(): LockedFishSecret {
-  const postures: Array<Pick<LockedFishSecret, 'posture' | 'postureCanon'>> = [
-    { posture: '盘腿窝在沙发里', postureCanon: 'crossleg' },
-    { posture: '翘着二郎腿抖脚', postureCanon: 'crossed_knee' },
-    { posture: '半窝在床上靠抱枕躺着', postureCanon: 'lounging' },
-    { posture: '趴在书桌上托腮', postureCanon: 'leaning' },
-    { posture: '单手插兜站在窗边', postureCanon: 'standing' },
+  // Keep only modest winter outfits matched to the actual reveal artwork (white / green / blue);
+  // red remains freely guessable as a valid miss!
+  const presets: LockedFishSecret[] = [
+    {
+      color: '奶白色毛绒小熊睡衣',
+      colorCanon: 'white',
+      outfitCanon: 'hoodie',
+      colorHex: '#f1ece2',
+      posture: '盘腿窝在沙发床垫里托腮坐着',
+      postureCanon: 'crossleg',
+      facing: '面朝正前方看镜头',
+      facingCanon: 'front',
+    },
+    {
+      color: '绿色星星绒睡衣',
+      colorCanon: 'green',
+      outfitCanon: 'pajamas',
+      colorHex: '#2b9348',
+      posture: '盘腿窝在扶手沙发里坐着',
+      postureCanon: 'crossleg',
+      facing: '面朝正前方看镜头',
+      facingCanon: 'front',
+    },
+    {
+      color: '深蓝色厚羽绒外套',
+      colorCanon: 'blue',
+      outfitCanon: 'coat',
+      colorHex: '#275dad',
+      posture: '坐在木桌前单手托腮',
+      postureCanon: 'leaning',
+      facing: '面朝正前方看镜头',
+      facingCanon: 'front',
+    },
   ];
-  const facings: Array<Pick<LockedFishSecret, 'facing' | 'facingCanon'>> = [
-    { facing: '背对着窗户', facingCanon: 'window' },
-    { facing: '正对着暖黄台灯', facingCanon: 'lamp' },
-    { facing: '面朝正前方看屏幕', facingCanon: 'front' },
-    { facing: '面朝正北迎风坐', facingCanon: 'north' },
-    { facing: '面朝正南对着暖气', facingCanon: 'south' },
-  ];
-  const outfits: Array<Pick<LockedFishSecret, 'color' | 'colorCanon' | 'outfitCanon' | 'colorHex'>> = [
-    { color: '大红色圣诞毛衣', colorCanon: 'red', outfitCanon: 'sweater', colorHex: '#c92a2a' },
-    { color: '荧光绿居家睡衣', colorCanon: 'green', outfitCanon: 'pajamas', colorHex: '#2b9348' },
-    { color: '奶白色软糯睡衣卫衣', colorCanon: 'white', outfitCanon: 'hoodie', colorHex: '#f1ece2' },
-    { color: '深蓝色厚外套', colorCanon: 'blue', outfitCanon: 'coat', colorHex: '#275dad' },
-  ];
-  return {
-    ...postures[Math.floor(Math.random() * postures.length)],
-    ...facings[Math.floor(Math.random() * facings.length)],
-    ...outfits[Math.floor(Math.random() * outfits.length)],
-  };
+  return { ...presets[Math.floor(Math.random() * presets.length)] };
 }
 
 export function rollTanBlindSecret(): LockedTanBlindSecret {

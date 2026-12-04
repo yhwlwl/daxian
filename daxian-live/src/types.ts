@@ -207,6 +207,7 @@ export interface WorkingGuess {
   facingLabel?: string;
   color?: FishColorCanon;
   colorLabel?: string;
+  freeColorText?: string;
   outfitHint?: string;
   activity?: TanActivityCanon;
   activityLabel?: string;
@@ -215,6 +216,7 @@ export interface WorkingGuess {
   freeItemText?: string;
   culprit?: BickerCulpritCanon;
   culpritLabel?: string;
+  freeGuessText?: string;
   rawText?: string;
 }
 
@@ -242,6 +244,9 @@ export interface ActiveCallerState {
   crystalUsedOnCaller?: boolean;
   pendingConfirmCandidate?: string;
   revealResult?: CallerRevealResult;
+  /** Free-flow caller chat history of player guesses (never fabricates skipped guesses) */
+  guessHistory?: string[];
+  singleQuestionAsked?: boolean;
   // Scenario-specific locked secrets
   fishSecret?: LockedFishSecret;
   tanBlindSecret?: LockedTanBlindSecret;
@@ -253,6 +258,9 @@ export interface ActiveCallerState {
   redHerringDropped?: boolean;
   finaleStep?: 'recap' | 'wish' | 'done';
 }
+
+export type LaTalismanOutcome = 'caught_clean' | 'hotdog_sauce' | 'balloon_chaos';
+export type CabinCakeOutcome = 'fed_piggy_first' | 'piggy_snatched' | 'dodged_piggy';
 
 export interface PiggyBoxSlot {
   index: number;
@@ -400,6 +408,9 @@ export interface ChronicleCallerRecord {
   outcome: 'hit' | 'partial' | 'miss' | 'skipped' | 'open';
   summary: string;
   timestamp: number;
+  revisedToHit?: boolean;
+  firstGuess?: string;
+  finalGuess?: string;
 }
 
 export interface ChronicleTanAction {
@@ -461,6 +472,7 @@ export interface V4StoryProgress {
   laCluesFound: string[];
   laPiggyFound: boolean;
   laReversePiggyDone: boolean;
+  laTalismanOutcome?: LaTalismanOutcome;
   laSunsetActual?: SunsetKind;
   laSunsetGuess?: SunsetKind;
   laFerrisDone: boolean;
@@ -482,6 +494,7 @@ export interface V4StoryProgress {
   cabinCallbacksDone: boolean;
   cabinAwardsDone: boolean;
   cabinCakeDone: boolean;
+  cabinCakeOutcome?: CabinCakeOutcome;
 }
 
 /**
@@ -500,15 +513,19 @@ export interface BroadcastChronicle {
   }>;
   rulesCreated: string[];
   tanActions: ChronicleTanAction[];
+  tanRuleOutcome?: 'forgiven' | 'reminded' | 'muted';
   propChainEvents: PropChainEventId[];
   journeySouvenirs: ChronicleSouvenir[];
   classicMoments: string[];
+  callerHighlightLines?: string[];
   customWishText?: string;
   easter0617Found: boolean;
   treeFixedCount: number;
   cakeSlicesShared: number;
   /** V4.0 persistent adventure inventory */
   vulgarCoins?: number;
+  laTalismanOutcome?: LaTalismanOutcome;
+  cabinCakeOutcome?: CabinCakeOutcome;
   laPostcard?: LaPostcardData;
   snowglobe?: SnowglobeDesign;
   trainPhotoUrl?: string;
