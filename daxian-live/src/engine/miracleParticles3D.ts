@@ -1347,11 +1347,11 @@ export class MiracleParticles3DEngine {
       body.col[k + 1] = 0.045 + p.g * 0.80;
       body.col[k + 2] = 0.065 + p.b * 0.84;
       body.size[i] = 4.6 + Math.random() * 0.8;
-      body.alpha[i] = 0.90;
+      body.alpha[i] = 0.50;
     }
     for (let i = 0; i < SPARKLE_COUNT; i++) {
       const k = i * 3;
-      if (i < 850) {
+      if (i < 350) {
         const p = samples[Math.floor(Math.random() * samples.length)];
         sparkle.pos[k] = p.x + (Math.random() - 0.5) * 0.05;
         sparkle.pos[k + 1] = p.y + (Math.random() - 0.5) * 0.05;
@@ -1379,7 +1379,7 @@ export class MiracleParticles3DEngine {
   /** Additional fine particles are shown only for the portrait, leaving the tree budget unchanged. */
   private buildPortraitDetails(samples: PortraitSample[]): void {
     if (!this.worldGroup || !this.bodyMat || this.portraitDetailPoints) return;
-    const count = 30000;
+    const count = 65000;
     const pos = new Float32Array(count * 3);
     const color = new Float32Array(count * 3);
     const size = new Float32Array(count);
@@ -1397,9 +1397,9 @@ export class MiracleParticles3DEngine {
       color[k] = 0.045 + p.r * 0.82;
       color[k + 1] = 0.045 + p.g * 0.80;
       color[k + 2] = 0.065 + p.b * 0.84;
-      size[i] = 4.4 + Math.random() * 0.6;
+      size[i] = 4.7 + Math.random() * 0.5;
       phase[i] = Math.random();
-      alpha[i] = 0.90;
+      alpha[i] = 0.94;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -1410,6 +1410,11 @@ export class MiracleParticles3DEngine {
     geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
     geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
     const mat = this.bodyMat.clone();
+    // Facial details need much less motion than the loose galaxy particles.
+    mat.vertexShader = BODY_VERTEX_SHADER
+      .replace('* 0.022;', '* 0.006;')
+      .replace('* 0.018;', '* 0.005;')
+      .replace('* 0.022;', '* 0.006;');
     mat.fragmentShader = BODY_FRAGMENT_SHADER
       .replace('varying vec3 vColor;', 'uniform float uPortraitOpacity;\n  varying vec3 vColor;')
       .replace('gl_FragColor = vec4(col, alpha);', 'gl_FragColor = vec4(col, alpha * uPortraitOpacity);');
