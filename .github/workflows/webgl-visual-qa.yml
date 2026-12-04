@@ -1,0 +1,52 @@
+name: Isolated WebGL visual QA
+
+on:
+  push:
+    branches:
+      - qa/webgl-visual-qa
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: daxian-live
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: daxian-live/package-lock.json
+      - name: Install game and test dependencies
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false puppeteer-core@24.15.0
+      - name: Ensure Chinese glyphs are available
+        run: |
+          if ! fc-list :lang=zh | grep -q .; then
+            sudo apt-get -qq update
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+      - name: Render the real Act 5 component
+        run: |
+          ./node_modules/.bin/vite --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/daxian-webgl-vite.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/webgl-qa.html > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/webgl-qa.html > /dev/null
+          node qa/capture-webgl.cjs
+      - name: Save the original screenshots and renderer information
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daxian-webgl-visual-qa
+          path: daxian-live/webgl-qa-output/
+          if-no-files-found: warn
+          retention-days: 7
