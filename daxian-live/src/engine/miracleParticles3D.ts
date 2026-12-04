@@ -1347,7 +1347,8 @@ export class MiracleParticles3DEngine {
       body.col[k + 1] = 0.045 + p.g * 0.80;
       body.col[k + 2] = 0.065 + p.b * 0.84;
       body.size[i] = 4.6 + Math.random() * 0.8;
-      body.alpha[i] = 0.50;
+      const hemFade = Math.max(0, Math.min(1, (p.y + 1.60) / 0.45));
+      body.alpha[i] = 0.50 * hemFade;
     }
     for (let i = 0; i < SPARKLE_COUNT; i++) {
       const k = i * 3;
@@ -1399,7 +1400,8 @@ export class MiracleParticles3DEngine {
       color[k + 2] = 0.065 + p.b * 0.84;
       size[i] = 4.7 + Math.random() * 0.5;
       phase[i] = Math.random();
-      alpha[i] = 0.94;
+      // Let the cropped lower edge dissolve into the sky, not end as a hard line.
+      alpha[i] = 0.94 * Math.max(0, Math.min(1, (p.y + 1.60) / 0.45));
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
