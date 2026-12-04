@@ -451,8 +451,8 @@ export class V4Act2LAOverlay {
       return;
     }
 
-    // Graceful ~8.5s wind settle if player lingers: settles toward nearest target or Daxian
-    if (this.rescueElapsed >= 8.6) {
+    // Leave time to read the scene and try a gesture before the fallback settles.
+    if (this.rescueElapsed >= 20) {
       const distD = Math.hypot(this.talX - 0.20, this.talY - 0.58);
       const distH = Math.hypot(this.talX - 0.76, this.talY - 0.72);
       const distB = Math.hypot(this.talX - 0.80, this.talY - 0.24);

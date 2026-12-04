@@ -1517,7 +1517,7 @@ export class BroadcastSimulation {
         bickerSecret: secret,
       };
       this.schedule(1300, () => {
-        if (this.activeCaller?.id === 'bicker') {
+        if (this.activeCaller?.id === 'bicker' && !this.activeCaller.resolved) {
           this.pushViewerChat(15, secret.roommateDefense);
         }
       });
@@ -2357,6 +2357,10 @@ export class BroadcastSimulation {
         !!this.tan.state.activeViolation ||
         cmd.action === 'new_rule'
       ) {
+        if (cmd.action !== 'new_rule' && !this.tan.state.activeViolation) {
+          this.cb.onDaxianReact('idle', '他这会儿没犯规，先接着直播。', 2.5);
+          return;
+        }
         this.tan.applyPunishment(cmd.action, cmd.customRuleText);
         return;
       }
@@ -2420,8 +2424,13 @@ export class BroadcastSimulation {
       return;
     }
 
-    // 4. Route to Active Caller Dialogue Engine (with optional Cloudflare LLM semantic assist)
+    // The three mainline blind guesses are settled locally, immediately. Waiting for
+    // optional network assistance here could reorder a guess and the reveal.
     if (this.activeCaller) {
+      if (['fish', 'skeptic', 'bicker'].includes(this.activeCaller.id)) {
+        this.handleCallerDialogue(parsed);
+        return;
+      }
       void this.handleCallerDialogueWithAssist(parsed);
       return;
     }
@@ -2707,6 +2716,21 @@ export class BroadcastSimulation {
     // Player's exact words appear in Daxian's speech bubble!
     this.cb.onDaxianReact('divine', parsed.raw, 3.0);
 
+    // Reveal is final: banter cannot rewrite the original guess or its result.
+    if (c.resolved && c.revealResult && ['fish', 'skeptic', 'bicker'].includes(c.id)) {
+      const admit = /认错|看错|猜错|承认|纠正|确实|是我/.test(parsed.raw);
+      const hold = /嘴硬|灯光|第一眼|早就|本仙|不准|信号/.test(parsed.raw);
+      const replies: Record<string, [string, string, string]> = {
+        fish: ['行，今天这灯光替大仙背锅了。', '哈哈，敢认错，下次我再来考你！', '哈哈，这话我可记下了，下次继续猜！'],
+        skeptic: ['保温杯：这锅我可不背。', '认错倒是很快，下次再给你猜一个。', '好，这个说法我先记在杯盖上。'],
+        bicker: ['橘子都没了，嘴还挺硬！', '行，真相大白，橘子账就这么翻篇。', '哈哈，行，宿舍这事算是有个说法了。'],
+      };
+      const reply = replies[c.id][admit ? 1 : hold ? 0 : 2];
+      this.callerSpeak(reply, 'laughing');
+      this.pushViewerChat(11, admit ? '大仙这次认错倒挺快哈哈' : hold ? '这圆场速度我服了' : '这场连麦笑死了');
+      return;
+    }
+
     // 4. Absurd Improv Joke (never settles or fails!)
     if (
       parsed.intent === 'absurd_joke' &&
@@ -2881,7 +2905,6 @@ export class BroadcastSimulation {
     llmReply: string | null,
     llmMood?: ActiveCallerState['mood']
   ): void {
-    const s = c.fishSecret!;
     if (c.resolved) {
       if (parsed.globalIntents.askSurrender) {
         this.callerSpeak('服了服了，大仙今晚直觉还挺准。', 'laughing');
@@ -2893,7 +2916,7 @@ export class BroadcastSimulation {
 
     if (parsed.intent === 'final_confirm') {
       this.recordFishGuesses(c, parsed);
-      this.schedule(420, () => this.revealFishCaller());
+      this.revealFishCaller();
       return;
     }
 
@@ -2912,45 +2935,13 @@ export class BroadcastSimulation {
     if (updated.length > 0) {
       this.cb.onActiveCallerChange({ ...c });
       this.syncDirectorGuide(false);
-      const hist = c.guessHistory || [];
-
       if (parsed.guesses.color || parsed.guesses.freeColorText) {
-        const isHit = parsed.guesses.color === s.colorCanon;
-        if (isHit) {
-          if (hist.length > 1) {
-            this.pushViewerChat(10, '光速改口还真让他蒙对了？');
-          }
-          this.schedule(460, () => {
-            this.callerSpeak(`诶？！真被你蒙中了是${s.color}，我关磨砂给你看！`, 'shocked');
-            this.schedule(680, () => this.revealFishCaller());
-          });
-        } else {
-          const wrongLbl = parsed.guesses.colorLabel || parsed.guesses.freeColorText || '这个颜色';
-          const tease =
-            parsed.guesses.color === 'red'
-              ? '哈哈好多人都爱猜大红圣诞衫，可惜真不是哦～要不要改口换个，还是直接揭晓？'
-              : `差一点点，不是「${wrongLbl}」哦～要不要改口再蒙一个，还是直接揭晓？`;
-          this.schedule(460, () => {
-            this.callerSpeak(tease, 'happy');
-            if (c.turns % 2 === 1) {
-              this.pushViewerChat(9, `差点意思不是「${wrongLbl}」，大仙赶紧改口还来得及！`);
-            }
-          });
-        }
+        this.revealFishCaller();
         return;
       }
 
       if (parsed.guesses.posture) {
-        const postureLbl = parsed.guesses.postureLabel || POSTURE_LABELS[parsed.guesses.posture];
-        const isSittingMatch =
-          parsed.guesses.posture === s.postureCanon ||
-          (postureLbl === '坐着' && ['crossleg', 'leaning', 'crossed_knee'].includes(s.postureCanon)) ||
-          (['crossleg', 'leaning', 'lounging'].includes(parsed.guesses.posture) &&
-            ['crossleg', 'leaning', 'crossed_knee'].includes(s.postureCanon));
-        const reply = isSittingMatch
-          ? `对，确实是「${postureLbl}」！不过重点是衣服颜色——大仙顺手再蒙一个，或者直接揭晓？`
-          : `姿势歪了一点，没「${postureLbl}」哈哈～要不直接蒙个衣服颜色，或者直接揭晓？`;
-        this.schedule(460, () => this.callerSpeak(reply, 'happy'));
+        this.callerSpeak('姿势先记下啦，衣服是什么颜色？或者直接看镜头。', 'happy');
         return;
       }
 
@@ -3192,7 +3183,6 @@ export class BroadcastSimulation {
     llmReply: string | null,
     llmMood?: ActiveCallerState['mood']
   ): void {
-    const s = c.skepticSecret!;
     if (c.resolved) {
       if (parsed.globalIntents.askSurrender) {
         const hit = (c.revealResult?.hitCount || 0) > 0;
@@ -3242,7 +3232,7 @@ export class BroadcastSimulation {
 
     if (parsed.intent === 'final_confirm') {
       recordGuessFromParsed();
-      this.schedule(420, () => this.revealSkepticCaller());
+      this.revealSkepticCaller();
       return;
     }
 
@@ -3261,32 +3251,12 @@ export class BroadcastSimulation {
     if (guessedLabel) {
       this.cb.onActiveCallerChange({ ...c });
       this.syncDirectorGuide(false);
-      if (c.workingGuess.item && c.workingGuess.item === s.canon) {
-        if (hist.length > 1) {
-          this.pushViewerChat(12, '可以啊大仙，光速改口还真让你蒙中了？');
-        }
-        this.schedule(480, () => {
-          this.callerSpeak(`等等……真让你猜中是【${s.item}】${s.emoji}！我这就拧开给你看！`, 'shocked');
-          this.schedule(680, () => this.revealSkepticCaller());
-        });
-      } else {
-        const quips = [
-          `还真不是「${guessedLabel}」哦～再换个蒙一嘴，还是点「直接揭晓」？`,
-          `「${guessedLabel}」差得有点远哈哈哈，要改口再猜还是直接开盖？`,
-        ];
-        this.schedule(480, () => {
-          this.callerSpeak(quips[c.turns % quips.length], 'smug');
-          if (c.turns % 2 === 1) {
-            this.pushViewerChat(11, `哈哈不是「${guessedLabel}」，大仙抓紧改口！`);
-          }
-        });
-      }
+      this.revealSkepticCaller();
       return;
     }
 
     if (parsed.intent === 'probe_question' || parsed.isQuestion) {
-      const hint = c.turns <= 1 ? s.clues.sound : `${s.clues.temp} 别想太复杂，直接蒙一个最痛快！`;
-      this.schedule(480, () => this.callerSpeak(hint, 'smug'));
+      this.schedule(480, () => this.callerSpeak('不提示，随便蒙一个，我就拧开！', 'smug'));
       return;
     }
 
@@ -3304,7 +3274,6 @@ export class BroadcastSimulation {
     llmReply: string | null,
     llmMood?: ActiveCallerState['mood']
   ): void {
-    const s = c.bickerSecret!;
     if (c.resolved) {
       this.callerSpeak('谢大仙，下次宿舍丢东西还来找你。', 'laughing');
       return;
@@ -3335,7 +3304,7 @@ export class BroadcastSimulation {
 
     if (parsed.intent === 'final_confirm') {
       captureGuess();
-      this.schedule(420, () => this.revealBickerCaller());
+      this.revealBickerCaller();
       return;
     }
 
@@ -3359,34 +3328,7 @@ export class BroadcastSimulation {
     if (guessedLabel) {
       this.cb.onActiveCallerChange({ ...c });
       this.syncDirectorGuide(false);
-      if (c.workingGuess.culprit && c.workingGuess.culprit === s.culprit) {
-        if (hist.length > 1) {
-          this.pushViewerChat(15, '大仙这手改口直接把真凶抓现行了？！');
-        }
-        this.schedule(480, () => {
-          this.callerSpeak(`等下……真让你说中了，就是【${s.culpritLabel}】！${s.truthLine}`, 'shocked');
-          this.schedule(680, () => this.revealBickerCaller());
-        });
-      } else if (c.workingGuess.culprit === 'roommate') {
-        this.schedule(480, () => {
-          this.pushViewerChat(15, '真不是我偷吃的！昨晚我压根没碰那橘子，大仙你再猜猜？');
-          this.callerSpeak('他当场急眼说真不是他……要不改口再蒙一个，还是直接揭晓？', 'curious');
-        });
-      } else if (c.workingGuess.culprit) {
-        this.schedule(480, () =>
-          this.callerSpeak(
-            `刚瞅了眼好像真不是「${guessedLabel}」干的～要不要改口换一个，还是直接揭晓真相？`,
-            'curious'
-          )
-        );
-      } else {
-        this.schedule(480, () =>
-          this.callerSpeak(
-            `「${guessedLabel}」哈哈这脑洞可以！要再从室友/自己梦游/野猫里蒙一个，还是直接揭晓？`,
-            'curious'
-          )
-        );
-      }
+      this.revealBickerCaller();
       return;
     }
 
@@ -3475,7 +3417,12 @@ export class BroadcastSimulation {
     const finalGuess =
       hist[hist.length - 1] ||
       (hasPlayerGuess ? g.colorLabel || g.freeColorText || g.postureLabel || g.freeGuessText : undefined);
-    const revisedToHit = hist.length > 1 && hitC;
+    // Several fields in one sentence (posture + colour) are not revisions.
+    const colorGuesses = hist.filter((guess) =>
+      guess !== g.postureLabel && guess !== g.facingLabel &&
+      !Object.values(POSTURE_LABELS).includes(guess) && !Object.values(FACING_LABELS).includes(guess)
+    );
+    const revisedToHit = colorGuesses.length > 1 && hitC;
 
     c.blurred = false;
     c.secretRevealed = true;
@@ -3483,7 +3430,7 @@ export class BroadcastSimulation {
     this.setPersistentGuide(null);
 
     const truth = `${s.color}，${s.posture}`;
-    this.tan.recordPredictionResult(hits >= 1, '隔屏盲猜');
+    if (hasPlayerGuess) this.tan.recordPredictionResult(hits >= 1, '隔屏盲猜');
     this.chronicle.callerRecords.push({
       callerId: 'fish',
       name: c.name,
@@ -3534,7 +3481,7 @@ export class BroadcastSimulation {
     } else {
       reaction = `揭晓啦，其实我是${truth}！哈哈哈完全猜反了吧，全当圣诞图一乐！`;
       rewardNote = '💰 小鱼干不加辣 送出元宝';
-      this.cb.onDaxianReact('shock', '不对，肯定是你刚才偷偷换衣服了。不准不要钱！', 3.4);
+      this.cb.onDaxianReact('shock', '咦？', 2.0);
       this.sendVirtualGift('小鱼干不加辣', 'ingot', '元宝', '不准不要钱，图一乐。', 360);
       this.schedule(1400, () => {
         if (!this.tan.isMuted()) {
@@ -3659,16 +3606,16 @@ export class BroadcastSimulation {
     c.secretRevealed = true;
     c.resolved = true;
     this.setPersistentGuide(null);
-    this.tan.recordPredictionResult(hit, '不锈钢暗盒盲猜');
+    if (hasPlayerGuess) this.tan.recordPredictionResult(hit, '保温杯盲猜');
     this.chronicle.callerRecords.push({
       callerId: 'skeptic',
       name: c.name,
-      outcome: hit ? 'hit' : 'miss',
+      outcome: !hasPlayerGuess ? 'open' : hit ? 'hit' : 'miss',
       summary: !hasPlayerGuess
-        ? `暗盒直接开盖：${s.item}`
+        ? `保温杯直接开盖：${s.item}`
         : hit
-        ? `暗盒猜中【${s.item}】`
-        : `暗盒猜「${guessedLabel}」，开盖是「${s.item}」`,
+        ? `保温杯猜中【${s.item}】`
+        : `保温杯猜「${guessedLabel}」，开盖是「${s.item}」`,
       firstGuess,
       finalGuess,
       revisedToHit,
@@ -3679,9 +3626,9 @@ export class BroadcastSimulation {
       highlights.push(
         hit
           ? revisedToHit
-            ? `物理哥暗盒：从「${firstGuess}」改口「${finalGuess}」猜中了${s.item}`
-            : `物理哥暗盒：一发蒙中是${s.item}`
-          : `物理哥暗盒：猜「${finalGuess}」，开盖是${s.item}`
+            ? `阿哲的保温杯：从「${firstGuess}」改口「${finalGuess}」猜中了${s.item}`
+            : `阿哲的保温杯：一发蒙中是${s.item}`
+          : `阿哲的保温杯：猜「${finalGuess}」，开盖是${s.item}`
       );
     }
 
@@ -3693,8 +3640,8 @@ export class BroadcastSimulation {
       this.cb.onDaxianReact('laugh', '直接开盖图个痛快！', 3.0);
       this.sendVirtualGift('物理系阿哲', 'koi', '转运锦鲤', '圣诞夜图一乐。', 420);
     } else if (hit) {
-      this.addTitle('暗盒猜中');
-      this.recordChronicleMoment(`暗盒盲猜猜中【${s.item}】`);
+      this.addTitle('杯中物猜中');
+      this.recordChronicleMoment(`保温杯盲猜猜中【${s.item}】`);
       reaction = revisedToHit
         ? `拧开盖子了……改口还真让你蒙中了【${s.item}】${s.emoji}！行，这把你赢了，火箭刷上。`
         : `拧开盖子了……里面还真是【${s.item}】${s.emoji}。行，这把你是真猜中了，火箭刷上。`;
@@ -3702,21 +3649,21 @@ export class BroadcastSimulation {
       this.cb.onDaxianReact('smug', '谢大哥火箭，我就说直觉很准。', 3.4);
       this.sendVirtualGift('物理系阿哲', 'rocket', '超级火箭', '愿赌服输。', 900);
     } else {
-      this.recordChronicleMoment(`暗盒猜「${guessedLabel}」，其实是「${s.item}」`);
+      this.recordChronicleMoment(`保温杯猜「${guessedLabel}」，其实是「${s.item}」`);
       reaction = `开盖揭晓：你猜「${guessedLabel}」，其实是【${s.item}】${s.emoji}。不过挺好玩的，锦鲤照送。`;
       rewardNote = '🎏 物理系阿哲 送出转运锦鲤';
-      this.cb.onDaxianReact('laugh', '铁盒子挡信号了，不准不要钱。', 3.4);
+      this.cb.onDaxianReact('shock', '咦？', 2.0);
       this.sendVirtualGift('物理系阿哲', 'koi', '转运锦鲤', '挺好玩的，关注了。', 440);
     }
 
     const revealResult: CallerRevealResult = {
-      title: !hasPlayerGuess ? '👀 暗盒直接开盖' : hit ? '🎯 猜中暗盒' : '😂 铁盒挡信号了',
-      subtitle: '暗盒开盖真相',
+      title: !hasPlayerGuess ? '👀 保温杯开盖' : hit ? '🎯 猜中杯中物' : '😂 保温杯开盖',
+      subtitle: '保温杯里的真相',
       hitCount: hit ? 1 : 0,
       totalCount: 1,
       rows: [
         {
-          label: '暗盒物品',
+          label: '杯中物',
           guessed: guessedLabel,
           actual: `${s.item} ${s.emoji}`,
           hit,
@@ -3752,11 +3699,11 @@ export class BroadcastSimulation {
     c.secretRevealed = true;
     c.resolved = true;
     this.setPersistentGuide(null);
-    this.tan.recordPredictionResult(hit, '宿舍橘子断案');
+    if (hasPlayerGuess) this.tan.recordPredictionResult(hit, '宿舍橘子断案');
     this.chronicle.callerRecords.push({
       callerId: 'bicker',
       name: c.name,
-      outcome: hit ? 'hit' : 'miss',
+      outcome: !hasPlayerGuess ? 'open' : hit ? 'hit' : 'miss',
       summary: !hasPlayerGuess
         ? `橘子案直接看真相（${s.culpritLabel}）`
         : hit
@@ -3795,7 +3742,7 @@ export class BroadcastSimulation {
     } else {
       reaction = `刚查明白了，你猜「${guessedLabel}」，其实是【${s.culpritLabel}】——${s.truthLine}`;
       rewardNote = '💰 熬夜冠军小王 送出橘子元宝';
-      this.cb.onDaxianReact('laugh', '圣诞夜别为一颗橘子闹别扭，一人一半算了。', 3.4);
+      this.cb.onDaxianReact('shock', '咦？', 2.0);
       this.sendVirtualGift('熬夜冠军小王', 'ingot', '橘子元宝', '行，听大仙的。', 380);
     }
     this.pushViewerChat(

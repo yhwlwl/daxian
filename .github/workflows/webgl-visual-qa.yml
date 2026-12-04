@@ -33,6 +33,12 @@ jobs:
             sudo apt-get -qq update
             sudo apt-get install -y --no-install-recommends fonts-noto-cjk
           fi
+      - name: Check caller and journey logic
+        run: |
+          ./node_modules/.bin/esbuild qa/caller-regression.ts --bundle --platform=node --format=cjs --outfile="$RUNNER_TEMP/caller-regression.cjs"
+          node "$RUNNER_TEMP/caller-regression.cjs"
+          ./node_modules/.bin/esbuild qa/journey-regression.ts --bundle --platform=node --format=cjs --outfile="$RUNNER_TEMP/journey-regression.cjs"
+          node "$RUNNER_TEMP/journey-regression.cjs"
       - name: Render the real Act 5 component
         run: |
           ./node_modules/.bin/vite --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/daxian-webgl-vite.log" 2>&1 &
@@ -42,6 +48,8 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4173/webgl-qa.html > /dev/null
           node qa/capture-webgl.cjs
+      - name: Check mainline caller flow in the browser
+        run: node qa/studio-smoke.cjs
       - name: Save the original screenshots and renderer information
         if: always()
         uses: actions/upload-artifact@v4

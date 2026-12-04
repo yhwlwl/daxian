@@ -28,7 +28,7 @@ export interface MiracleEngineOptions {
   onConstellationProgress?: (litCount: number, total: number, completed: boolean) => void;
 }
 
-// 25-star silhouette of 笑死了大仙: tall tapered bunny ears, centered Daoist cap, round bunny cheeks,
+// Bunny ears, Daoist cap, softer cheeks and the signature glasses.
 // iconic rounded-square glasses anchor stars, buck teeth + cheeky tongue arc!
 const DAXIAN_CONSTELLATION_PTS: Array<[number, number, number]> = [
   // Left bunny ear (0..3)
@@ -62,6 +62,8 @@ const DAXIAN_CONSTELLATION_PTS: Array<[number, number, number]> = [
   [-0.40, -0.22, 0.18],
   [0.06, -0.48, 0.20],  // 23: Hero cheeky sticking tongue star
   [0.40, -0.22, 0.18],
+  [0.84, -0.48, 0.09], // Lower cheeks soften the former pointed diamond face
+  [-0.84, -0.48, 0.09],
 ];
 
 const HERO_CONSTELLATION_STARS = new Set<number>([1, 2, 5, 6, 10, 13, 14, 15, 16, 17, 20, 21, 23]);
@@ -70,7 +72,7 @@ const DAXIAN_CONSTELLATION_EDGES: Array<[number, number]> = [
   [0, 1], [1, 2], [2, 3], // Left ear
   [4, 5], [5, 6], [6, 7], // Right ear
   [3, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 4], [8, 12], // Daoist cap
-  [7, 13], [13, 14], [14, 15], [15, 0], // Plush face contour
+  [7, 13], [13, 25], [25, 14], [14, 26], [26, 15], [15, 0], // Plush face contour
   [16, 18], [18, 19], [19, 21], // Top brow frame + bridge
   [22, 24], [22, 23], [23, 24], // Smile + tongue arc
 ];
@@ -1044,8 +1046,8 @@ export class MiracleParticles3DEngine {
           sConstellation.pos[i3 + 1] = 0.44 + sy;
           sConstellation.pos[i3 + 2] = 0.22;
           sConstellation.col[i3] = 1.0; sConstellation.col[i3 + 1] = 0.84; sConstellation.col[i3 + 2] = 0.34;
-          sConstellation.size[i] = i % 16 === 0 ? 9.5 : 5.4;
-          sConstellation.role[i] = i % 16 === 0 ? 0.90 : 0.58;
+          sConstellation.size[i] = i % 16 === 0 ? 6.2 : 3.2;
+          sConstellation.role[i] = i % 16 === 0 ? 0.72 : 0.38;
         } else if (i < 2350) {
           // Blazing anchor stars with crisp magnitude hierarchy
           const nodeIdx = i % DAXIAN_CONSTELLATION_PTS.length;
@@ -1540,7 +1542,7 @@ export class MiracleParticles3DEngine {
         const line = child as THREE.Line;
         const mat = line.material as THREE.LineBasicMaterial;
         mat.color.setHex(glassesLit ? 0xffe47a : 0x58b0ff);
-        mat.opacity = glassesLit ? 0.96 : 0.48;
+        mat.opacity = glassesLit ? 0.62 : 0.38;
       });
     }
   }

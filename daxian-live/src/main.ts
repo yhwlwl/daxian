@@ -20,7 +20,7 @@ import {
   savePermanentWorld,
 } from './game/christmasWorld';
 import { generateSouvenirPoster, SouvenirPosterStyle } from './game/souvenir';
-import { PRESET_CUSTOM_RULES, WISH_DESTINATIONS } from './game/content';
+import { WISH_DESTINATIONS } from './game/content';
 import { resolveCallerArtUrl } from './game/assets';
 import {
   ActiveCallerState,
@@ -35,7 +35,6 @@ import {
   JourneyState,
   JourneyStopId,
   PersistedLiveSave,
-  TanPunishmentType,
   TanState,
   V4StoryProgress,
 } from './types';
@@ -66,7 +65,7 @@ const PHASE_LABELS: Record<BroadcastStats['phase'], string> = {
   prelive: '准备开播',
   act1_opening: '第一幕 · 圣诞开播热场',
   act2_first_call: '第二幕 · 首场连麦',
-  act3_challenge: '第三幕 · 暗盒盲猜',
+  act3_challenge: '第三幕 · 保温杯盲猜',
   act4_tan_expose: '第四幕 · 谭道友连麦',
   act5_piggy_chaos: '第五幕 · 每日猜猪',
   act6_case_and_rules: '第六幕 · 断案与行规',
@@ -121,7 +120,6 @@ class DaxianLiveApp {
   private currentQueue: CallerRequest[] = [];
   private currentCaller: ActiveCallerState | null = null;
   private currentTan: TanState | null = null;
-  private drawerMode: 'queue' | 'tan' = 'queue';
   private souvenirTab: 'comedy' | 'aesthetic' | 'recap' = 'comedy';
   private posterUrls: Partial<Record<SouvenirPosterStyle, string>> = {};
   private latestTribunalVerdict = '';
@@ -282,7 +280,7 @@ class DaxianLiveApp {
 
             <div class="ig-section">
               <div class="ig-list">
-                <div class="ig-row"><b>🎙️ 自由瞎猜连麦：</b>顶部弹申请时点「接麦」，直接凭感觉猜颜色、猜盒子、断家务事，猜错了随时改口，不想猜也能点「直接揭晓」。</div>
+                <div class="ig-row"><b>🎙️ 自由瞎猜连麦：</b>顶部弹申请时点「接麦」，凭直觉猜一嘴，揭晓后再圆场或认错；不想猜也能直接揭晓。</div>
                 <div class="ig-row"><b>📜 谭道友接梗：</b>他是榜一兼场控，平时陪着斗嘴吐槽；真不小心破了行规时，顶部会出现轻提醒条让你回应他。</div>
               </div>
             </div>
@@ -299,7 +297,7 @@ class DaxianLiveApp {
               <span>2026·12·24 圣诞特别场 · 镜头已就绪</span>
             </div>
             <h1 class="prelive-title">笑死了大仙</h1>
-            <p class="prelive-sub">你就是大仙本人 · 算卦、画符、猜猪、治榜一，再去圣诞旅途逛一圈</p>
+            <p class="prelive-sub">你就是大仙本人 · 算卦、画符、猜猪、和观众接梗，再去圣诞旅途逛一圈</p>
           </div>
 
           <div class="prelive-bottom">
@@ -382,8 +380,7 @@ class DaxianLiveApp {
           this.callerCam.setCaller(this.currentCaller, tan);
         }
         if (!this.drawerBackdrop.classList.contains('hidden')) {
-          if (this.drawerMode === 'tan') this.renderTanActionMenu();
-          else this.renderQueueDrawer();
+          this.renderQueueDrawer();
         }
       },
       onWindowChange: (scene, instant) => {
@@ -421,7 +418,7 @@ class DaxianLiveApp {
           this.currentToast = null;
         }
         this.renderTopBanner();
-        if (!this.drawerBackdrop.classList.contains('hidden') && this.drawerMode === 'queue') {
+        if (!this.drawerBackdrop.classList.contains('hidden')) {
           this.renderQueueDrawer();
         }
       },
@@ -665,7 +662,6 @@ class DaxianLiveApp {
       this.quickPopover.classList.add('hidden');
       this.clueOpen = false;
       this.cluePopover.classList.add('hidden');
-      this.drawerMode = 'queue';
       this.renderQueueDrawer();
       this.drawerBackdrop.classList.remove('hidden');
     };
@@ -942,9 +938,7 @@ class DaxianLiveApp {
       this.pipSlot.dataset.callerId = caller.id;
       this.pipSlot.innerHTML = `
         <div class="caller-pip ${isTan ? 'vip' : ''}">
-          <div class="caller-pip-video" id="pipVideoClick" ${
-            isTan ? 'style="cursor:pointer" title="点击处置谭道友"' : ''
-          }>
+          <div class="caller-pip-video" id="pipVideoClick">
             <canvas width="272" height="292" class="caller-pip-canvas"></canvas>
             <div class="caller-pip-badge">
               <span class="live-dot" style="position:static;width:7px;height:7px;border:none"></span>
@@ -955,7 +949,6 @@ class DaxianLiveApp {
           <div class="caller-pip-footer">
             <div class="caller-pip-name">
               <span>${this.escapeHtml(caller.name)}</span>
-              ${isTan ? '<span style="font-size:10px;color:#ffd88a">⚖️ 点画面</span>' : ''}
             </div>
             <div class="caller-pip-actions" id="pipActions"></div>
           </div>
@@ -1113,10 +1106,10 @@ class DaxianLiveApp {
             ]
           : caller.id === 'skeptic'
           ? [
-              { label: '热红酒', say: '我猜盒子里是热红酒' },
-              { label: '冰美式', say: '我猜盒子里是冰美式' },
-              { label: '螺蛳粉', say: '我猜盒子里是螺蛳粉' },
-              { label: '空杯', say: '我猜盒子里是空的' },
+              { label: '热红酒', say: '我猜保温杯里是热红酒' },
+              { label: '冰美式', say: '我猜保温杯里是冰美式' },
+              { label: '螺蛳粉', say: '我猜保温杯里是螺蛳粉' },
+              { label: '空杯', say: '我猜保温杯里是空的' },
             ]
           : caller.id === 'bicker'
           ? [
@@ -1141,8 +1134,11 @@ class DaxianLiveApp {
         parts.push('<button type="button" class="ctx-pill gold" data-ctx-reveal="1">直接揭晓</button>');
       }
     } else {
-      parts.push('<button type="button" class="ctx-pill ask" data-ctx-say="刚才灯光有点晃眼">刚才灯光晃眼</button>');
-      parts.push('<button type="button" class="ctx-pill ask" data-ctx-say="我第一眼说的就是这个">我第一眼说的就是这个</button>');
+      if (caller.revealResult && ['fish', 'skeptic', 'bicker'].includes(caller.id)) {
+        const excuse = caller.id === 'fish' ? '刚才灯光有点晃眼' : caller.id === 'skeptic' ? '保温杯挡信号了' : '本仙说的是另一个橘子';
+        parts.push(`<button type="button" class="ctx-pill ask" data-ctx-say="${excuse}">嘴硬：${excuse}</button>`);
+        parts.push('<button type="button" class="ctx-pill ask" data-ctx-say="好吧，是我看错了">认错：是我看错了</button>');
+      }
       parts.push('<button type="button" class="ctx-pill gold" data-ctx-hangup="1">挂麦下一位</button>');
     }
 
@@ -1507,121 +1503,6 @@ class DaxianLiveApp {
       this.activeWorld = null;
       this.renderTopBanner();
     };
-  }
-
-  private openTanActionMenu(): void {
-    this.quickPopover.classList.add('hidden');
-    this.clueOpen = false;
-    this.cluePopover.classList.add('hidden');
-    this.drawerMode = 'tan';
-    this.renderTanActionMenu();
-    this.drawerBackdrop.classList.remove('hidden');
-  }
-
-  private renderTanActionMenu(): void {
-    const tan = this.sim.getTanState();
-    const muted = this.sim.tan.isMuted();
-    const muteSec = this.sim.tan.muteRemainingSec();
-    const sealed = this.sim.tan.isSealed();
-    const tanOnMic = !!this.currentCaller && this.sim.isTanCallerId(this.currentCaller.id);
-
-    this.drawerTitleEl.textContent = '⚖️ 处置谭道友 · 直播间权限';
-
-    const statusPills = [
-      `<span class="tan-stat-pill ${tan.isMod ? '' : 'warn'}">${
-        tan.isMod ? '👑 榜一·场控房管' : '⬇️ 已被撤房管（平民）'
-      }</span>`,
-      muted
-        ? `<span class="tan-stat-pill warn">🔇 禁言中 (${muteSec}s)</span>`
-        : '<span class="tan-stat-pill">💬 可发言</span>',
-      sealed ? '<span class="tan-stat-pill warn">🟡 亲笔符封印中</span>' : '',
-      `<span class="tan-stat-pill">累计违规 ${tan.violations} 次</span>`,
-    ].join('');
-
-    const activeVHtml = tan.activeViolation
-      ? `<div style="margin-bottom:9px;padding:8px 10px;border-radius:10px;background:rgba(193,18,31,0.22);border:1px solid rgba(245,196,81,0.4);font-size:12px;color:#ffecc9">
-           <b>现行违规：</b>${this.escapeHtml(tan.activeViolation.summary)}<br/>
-           <span style="color:rgba(255,230,190,0.75)">谭道友狡辩：“${this.escapeHtml(
-             tan.activeViolation.excuse
-           )}”</span>
-         </div>`
-      : '';
-
-    this.drawerContent.innerHTML = `
-      <div class="tan-status-pills">${statusPills}</div>
-      ${activeVHtml}
-      <div class="tan-action-grid">
-        <button type="button" class="tan-act-btn ${muted ? 'gold' : 'danger'}" data-tan-act="${
-          muted ? 'unmute' : 'mute'
-        }">
-          ${muted ? '🔊 提前解除禁言' : '🔇 临时禁言 (30秒)'}
-        </button>
-        <button type="button" class="tan-act-btn ${tan.isMod ? 'danger' : 'gold'}" data-tan-act="${
-          tan.isMod ? 'demote' : 'restore_mod'
-        }">
-          ${tan.isMod ? '⬇️ 撤销房管身份' : '👑 恢复房管身份'}
-        </button>
-        ${
-          tanOnMic
-            ? '<button type="button" class="tan-act-btn danger" data-tan-act="kick_mic">👢 一脚踢下连麦席</button>'
-            : '<button type="button" class="tan-act-btn gold" data-tan-invite="tan_blind_test">🎙️ 拉他上麦盲猜考</button>'
-        }
-        <button type="button" class="tan-act-btn gold" data-tan-act="talisman_seal">
-          🟡 ${this.sim.stats.latestTalismanUrl ? '亲笔灵符贴脸封印' : '画张符贴他脑门'}
-        </button>
-        <button type="button" class="tan-act-btn" data-tan-act="confiscate">💸 没收虚拟俗钱 (888)</button>
-        <button type="button" class="tan-act-btn" data-tan-act="apology">📝 罚写公开检讨书</button>
-        <button type="button" class="tan-act-btn" data-tan-act="fine_milktea">🧋 罚送三分糖热奶茶</button>
-        <button type="button" class="tan-act-btn" data-tan-act="fine_dumpling">🥟 罚送圣诞热饺子</button>
-        <button type="button" class="tan-act-btn" data-tan-act="fine_rocket">🚀 罚刷赔罪超级火箭</button>
-        <button type="button" class="tan-act-btn" data-tan-act="forgive">🕊️ 姑且饶他这一回</button>
-      </div>
-
-      <div class="rule-box">
-        <div class="drawer-section-label" style="margin-top:0">📜 亲立新行规（谭道友会立刻试探漏洞！）</div>
-        <div class="rule-presets">
-          ${PRESET_CUSTOM_RULES.map(
-            (r) =>
-              `<button type="button" class="quick-chip" data-preset-rule="${this.escapeHtml(r)}">${this.escapeHtml(
-                r
-              )}</button>`
-          ).join('')}
-        </div>
-        <div class="rule-input-row">
-          <input type="text" class="rule-input" id="customRuleInput" placeholder="自定义一条搞笑新行规…" maxlength="26" />
-          <button type="button" class="btn-gold small" id="applyRuleBtn">颁布</button>
-        </div>
-      </div>
-    `;
-
-    this.drawerContent.querySelectorAll('[data-tan-act]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const act = (btn as HTMLElement).dataset.tanAct as TanPunishmentType;
-        this.drawerBackdrop.classList.add('hidden');
-        this.sim.punishTan(act);
-      });
-    });
-
-    this.drawerContent.querySelector('[data-tan-invite]')?.addEventListener('click', () => {
-      this.drawerBackdrop.classList.add('hidden');
-      this.sim.acceptCaller('tan_blind_test');
-    });
-
-    this.drawerContent.querySelectorAll('[data-preset-rule]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const rule = (btn as HTMLElement).dataset.presetRule || '';
-        this.drawerBackdrop.classList.add('hidden');
-        this.sim.punishTan('new_rule', rule);
-      });
-    });
-
-    document.getElementById('applyRuleBtn')?.addEventListener('click', () => {
-      const inp = document.getElementById('customRuleInput') as HTMLInputElement;
-      const rule = inp?.value.trim();
-      if (!rule) return;
-      this.drawerBackdrop.classList.add('hidden');
-      this.sim.punishTan('new_rule', rule);
-    });
   }
 
   private renderQueueDrawer(): void {

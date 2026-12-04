@@ -86,30 +86,6 @@ export class V4Act1Overlay {
         daxianReply: '当然全球生效，出了国门也归本仙管。',
       };
     }
-    if (this.chronicle.tanRuleOutcome === 'muted') {
-      return {
-        tanLine: '行行行，刚才话多被你禁言那下算我的。这趟出门换我带你去个热闹地儿？',
-        daxianReply: '看你带路靠不靠谱。',
-      };
-    }
-    if (this.chronicle.tanRuleOutcome === 'reminded') {
-      return {
-        tanLine: '刚才差点喊串了称呼，多亏你提醒一句。签名摇完了？走吧，直接飞！',
-        daxianReply: '行规记牢就行，第一站看你安排。',
-      };
-    }
-    if (this.chronicle.tanRuleOutcome === 'forgiven') {
-      return {
-        tanLine: '刚才没跟我计较多大气，那这趟圣诞出门向导费算我请你的。',
-        daxianReply: '算你识相，那第一站听你安排。',
-      };
-    }
-    if (this.stats.ruleEnforced) {
-      return {
-        tanLine: '行规我都背熟了，绝不乱喊称呼。出门之后你可别突然改口。',
-        daxianReply: '只要你带路靠谱，本仙记你一功。',
-      };
-    }
     return {
       tanLine: '签摇完了？说好了——今晚别宅屋里了，第一站我带你去暖和点的地方。',
       daxianReply: '行，正好出去透口气。',

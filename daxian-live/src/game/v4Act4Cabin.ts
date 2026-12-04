@@ -165,12 +165,7 @@ export class V4Act4CabinOverlay {
     const lit = this.progress.cabinFireplaceLit;
     const bgUrl = lit ? ASSETS.world.alpsCabinLit : ASSETS.world.alpsCabinUnlit;
     const notes = this.buildGenuineHearthNotes();
-    const ruleLine =
-      this.chronicle.tanRuleOutcome === 'forgiven'
-        ? '谭道友抱着茶杯笑道：「今晚那句没跟我计较行规，算欠你顿宵夜。」'
-        : this.chronicle.tanRuleOutcome === 'muted'
-        ? '谭道友假装咳嗽：「这回在木屋里可没人给我禁言了啊，我先说句圣诞快乐。」'
-        : '谭道友把炭火拨旺：「外头零下好几度，屋里可算是暖过来了。」';
+    const ruleLine = '谭道友把炭火拨旺：「外头零下好几度，屋里可算是暖过来了。」';
 
     const hearthBody = !lit
       ? `
@@ -429,7 +424,9 @@ export class V4Act4CabinOverlay {
     this.progress.cabinCakeOutcome = outcome;
     this.chronicle.cabinCakeOutcome = outcome;
     this.cb.onProgressChange({ cabinCakeDone: true, cabinCakeOutcome: outcome });
-    this.cb.onCakeShared(2);
+    // Only the slicing gesture actually divides the cake; feeding or moving it
+    // must not fabricate slices in the chronicle or souvenir.
+    if (outcome === 'piggy_snatched') this.cb.onCakeShared(2);
 
     if (outcome === 'fed_piggy_first') {
       this.cb.onSound?.('christmas');
@@ -676,7 +673,7 @@ export class V4Act4CabinOverlay {
         <div class="v4-scene-bottom-dock">
           <div class="v4-cozy-card">
             <div class="v4-cc-line">雪停之后月光落满木窗——${stainTag}，一点点往阳台上飘去。</div>
-            <div class="v4-cc-sub">大仙眨了眨眼：「难道它听见我开播前顺口说想看雪山春暖花开那句话了？」</div>
+            <div class="v4-cc-sub">大仙望着窗外：「白天说想看花海，结果跑来赶上大雪。既然符还在，不如借这片星光，给大家变个圣诞礼物？」</div>
             <button type="button" class="btn-gold v4-main-cta" id="act4OpenBalconyBtn">🚪 推开阳台门 · 看雪山星空去</button>
           </div>
         </div>

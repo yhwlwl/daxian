@@ -37,7 +37,7 @@ const ALL_ORNAMENTS: OrnamentSpec[] = [
  *
  * Continuous 4-stage cinematic evolution (zero disjointed panel cuts, zero forced timers):
  * 1. 粒子银河: 亲笔符在星空中分解为三维螺旋银河，手指滑动实时牵引星尘漩涡
- * 2. 大仙星座: 点亮并连接 20 颗主星，绘出戴眼镜的大仙兔星座轮廓
+ * 2. 大仙星座: 点亮主星，绘出戴眼镜的大仙兔星座轮廓
  * 3. 粒子圣诞树: 星座升腾聚合成 6 层体积光 3D 圣诞树，360° 自由旋转、拨动粒子、悬挂本局纪念挂件
  * 4. 圣诞礼物: 圣诞树旋聚成发光 3D 缎带礼盒，亲手拆开释放漫天星光超新星
  *
@@ -58,7 +58,7 @@ export class V4Act5ParticlesOverlay {
   private palette: MiraclePaletteId = 'classic';
   private bloomLevel = 0.58;
   private constellationLit = 0;
-  private constellationTotal = 25;
+  private constellationTotal = 27;
   private hungIds = new Set<string>();
   private photoSaved = false;
   private talismanDissolved = false;
@@ -171,7 +171,7 @@ export class V4Act5ParticlesOverlay {
         <div class="a5-whisper">
           ${
             this.talismanDissolved
-              ? '还记得开播前那卦吗？既然还没到花开的季节，本仙先把星河借过来。划过夜空可以牵引星流。'
+              ? '大仙举起亲笔符：「花还要等春天，星光倒是现成的。先借一点，给直播间准备份礼物。」划过夜空可以牵引星流。'
               : '阳台门推开的一刻，那张亲笔符在雪山月色下散成了满天星尘…'
           }
         </div>
@@ -215,7 +215,7 @@ export class V4Act5ParticlesOverlay {
     } else if (this.stage === 'gift') {
       bottomBody = `
         <div class="a5-whisper">
-          整片星光顺着木屋檐角收拢成一只红金发光礼盒——礼盒里面似乎正透出山谷花开的暖光。
+          大仙把聚起来的星光收进礼盒：「刚才答应给大家的圣诞礼物，打开看看？」盒缝里透出了春日山谷的暖光。
         </div>
         <button type="button" class="btn-gold a5-cta a5-pulse-cta" id="a5OpenGiftBtn">
           🎁 亲手拆开圣诞礼物

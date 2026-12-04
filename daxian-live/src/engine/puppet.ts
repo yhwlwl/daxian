@@ -1712,8 +1712,8 @@ export class LiveStudioRenderer {
 
       // Compute authentic slightly wall-eyed rabbit iris position + live tracking!
       const crazyBiasX = isLeft ? -16 : 18;
-      const jitterX = isShock ? (Math.random() - 0.5) * 14 : 0;
-      const jitterY = isShock ? (Math.random() - 0.5) * 14 : 0;
+      const jitterX = isShock ? Math.sin(this.elapsed * 5.1) * 2 : 0;
+      const jitterY = isShock ? Math.cos(this.elapsed * 4.3) * 1.5 : 0;
       const maxOffset = isShock ? 24 : 31;
       const ix = eye.cx + crazyBiasX * 0.48 + this.lookX * maxOffset + jitterX;
       const iy = eye.cy - 4 + this.lookY * (maxOffset * 0.8) + jitterY;
@@ -1748,15 +1748,6 @@ export class LiveStudioRenderer {
         ctx.beginPath();
         ctx.arc(ix, iy, irisR, 0, Math.PI * 2);
         ctx.fill();
-
-        // Subtle warm golden inner ring reflection only when scheming/greedy
-        if (this.mood === 'greedy') {
-          ctx.strokeStyle = 'rgba(255, 214, 110, 0.34)';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.arc(ix, iy, irisR - 2, 0, Math.PI * 2);
-          ctx.stroke();
-        }
 
         // Deep glossy pupil
         ctx.fillStyle = '#091114';
