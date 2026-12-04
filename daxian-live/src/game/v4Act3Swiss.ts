@@ -1,4 +1,5 @@
 import { ASSETS } from './assets';
+import { Panorama25DEngine } from '../engine/panorama25d';
 import {
   BroadcastChronicle,
   SnowglobeDesign,
@@ -37,6 +38,7 @@ export class V4Act3SwissOverlay {
   private chronicle: BroadcastChronicle;
   private cb: V4Act3Callbacks;
   private stage: Act3Stage = 'market';
+  private panorama: Panorama25DEngine | null = null;
 
   private mulledWineBought = false;
   private canvas: HTMLCanvasElement | null = null;
@@ -47,7 +49,6 @@ export class V4Act3SwissOverlay {
 
   private imgMarket = new Image();
   private imgTrainBg = new Image();
-  private imgTrainCar = new Image();
   private imgAlpsNight = new Image();
   private imgPiggy = new Image();
   private imgCabinLit = new Image();
@@ -76,6 +77,7 @@ export class V4Act3SwissOverlay {
     this.tan = tan;
     this.chronicle = chronicle;
     this.cb = cb;
+    this.mulledWineBought = (progress.swissMarketSpots || []).some((spot) => spot === 'mulled_wine' || spot === 'wine_story_v45');
 
     if (progress.swissTrainDone) {
       this.stage = 'starry_callback';
@@ -116,7 +118,6 @@ export class V4Act3SwissOverlay {
   private preloadAssets(): void {
     this.imgMarket.src = ASSETS.world.swissMarketPano;
     this.imgTrainBg.src = ASSETS.world.swissTrainWindowBg;
-    this.imgTrainCar.src = ASSETS.world.swissTrainCar;
     this.imgAlpsNight.src = ASSETS.world.alpsNight;
     this.imgCabinLit.src = ASSETS.world.alpsCabinLit;
     this.imgPiggy.src = './assets/prop_piggy_red.png';
@@ -133,6 +134,8 @@ export class V4Act3SwissOverlay {
 
   private renderStage(): void {
     cancelAnimationFrame(this.rafId);
+    this.panorama?.destroy();
+    this.panorama = null;
 
     if (this.stage === 'market') {
       this.renderMarketArrival();
@@ -152,61 +155,64 @@ export class V4Act3SwissOverlay {
   // =========================================================================
 
   private renderMarketArrival(): void {
-    const tanBanter = this.mulledWineBought
-      ? '谭道友递来热杯子：「两杯肉桂热红酒，这回不用记账了，喝完上车。」'
-      : '谭道友搓搓手：「这次国家倒是对了，瑞士圣诞市集！先喝杯热的还是直接上列车？」';
-
     this.host.innerHTML = `
-      <div class="v4-scene-photo-stage" style="background-image:url('${ASSETS.world.swissMarketPano}')">
-        <div class="v4-scene-top-pill">
-          <span class="v4-act-badge">第三幕 · 瑞士圣诞市集</span>
-          <span class="v4-step-tag">落地深雪</span>
-        </div>
-
-        <div class="v4-scene-bottom-dock">
-          <div class="v4-mini-danmaku">
-            <div><b>草莓味晚风：</b>哇这次真到瑞士了，空气看着好冷好甜</div>
-            <div><b>两点还不睡：</b>热红酒摊灯好暖，大仙先暖个手？</div>
-          </div>
-
-          <div class="v4-cozy-card">
-            <div class="v4-cc-line">大仙抖落帽檐上的雪：「噗——总算不是泰晤士河的雾了。」</div>
-            <div class="v4-cc-sub">${tanBanter}</div>
-            <div class="v4-cc-actions">
-              <button type="button" class="btn-ghost" id="act3WineBtn" ${this.mulledWineBought ? 'disabled' : ''}>
-                ${this.mulledWineBought ? '🍷 热红酒暖手中' : '🍷 买杯热红酒暖手'}
-              </button>
-              <button type="button" class="btn-gold" id="act3BoardTrainBtn">🚂 登上雪山列车</button>
-            </div>
-          </div>
+      <div class="v4-scene-top-pill"><span class="v4-act-badge">第三幕 · 瑞士圣诞市集</span><span class="v4-step-tag">前往雪山列车</span></div>
+      <div class="v4-pano-wrap" id="swissMarketPano"></div>
+      <div class="v4-bottom-hud">
+        <div class="v4-outdoor-danmaku"><div class="v4-dm-row"><b>直播间：</b>这次真到瑞士了！车站往哪边走？</div></div>
+        <div class="v4-status-card"><div class="v4-st-text" id="swissWalkStory">大仙抖落帽檐上的雪：总算不是泰晤士河的雾了。点地面走走，再去车站。</div>
+          <div id="swissWalkAction"><button type="button" class="btn-gold small" id="act3WalkStation">🚂 走向车站</button></div>
         </div>
       </div>
     `;
-
-    this.host.querySelector('#act3WineBtn')?.addEventListener('click', () => {
-      if (this.mulledWineBought) return;
-      this.mulledWineBought = true;
-      this.cb.onSound?.('coin');
-      this.cb.onSpendOrGiftCoins(0, '在瑞士市集暖了杯热红酒');
-      this.cb.onMoment('瑞士圣诞市集买热红酒暖手');
-      this.renderMarketArrival();
+    this.panorama = new Panorama25DEngine(this.host.querySelector('#swissMarketPano') as HTMLElement, {
+      bgUrl: ASSETS.world.swissMarketPano, worldWidthRatio: 2.15, floorY: 0.85,
+      theme: 'snow', initialX: this.progress.swissDaxianX || 0.18, piggyFollower: true,
     });
-
-    this.host.querySelector('#act3BoardTrainBtn')?.addEventListener('click', () => {
-      this.cb.onSound?.('christmas');
-      this.progress.swissMarketSpots = this.mulledWineBought ? ['mulled_wine'] : [];
-      this.progress.swissSnowglobeDone = true;
-      this.progress.swissTrackPhase = 'departed';
-      this.cb.onProgressChange({
-        swissMarketSpots: this.progress.swissMarketSpots,
-        swissSnowglobeDone: true,
-        swissTrackPhase: 'departed',
-      });
-      this.stage = 'snow_train';
-      this.trainElapsed = 0;
-      this.trainTunnelTriggered = false;
-      this.renderStage();
-    });
+    this.panorama.setHotspots([
+      { id: 'wine_story_v45', worldX: 0.40, markerY: 0.26, icon: '🍷', label: '暖手摊' },
+      { id: 'snow_station_v45', worldX: 0.86, markerY: 0.26, icon: '🚂', label: '雪山车站', highlight: true },
+    ]);
+    this.panorama.speakDaxian('直播间的朋友们，跟本仙一起去雪山！', 4);
+    this.panorama.onPositionChange = (x) => {
+      if (Math.abs(x - (this.progress.swissDaxianX || 0)) > 0.025) {
+        this.progress.swissDaxianX = x;
+        this.cb.onProgressChange({ swissDaxianX: x });
+      }
+    };
+    this.panorama.onHotspotArrive = (spot) => {
+      const story = this.host.querySelector('#swissWalkStory');
+      if (spot.id === 'wine_story_v45') {
+        if (!this.mulledWineBought) {
+          this.mulledWineBought = true;
+          const spots = this.progress.swissMarketSpots || [];
+          this.progress.swissMarketSpots = [...spots, 'wine_story_v45'];
+          this.cb.onProgressChange({ swissMarketSpots: this.progress.swissMarketSpots });
+          this.cb.onSound?.('coin');
+          this.cb.onSpendOrGiftCoins(0, '在瑞士市集暖了杯热红酒');
+          this.cb.onMoment('瑞士圣诞市集买热红酒暖手');
+        }
+        this.panorama?.speakTan('本导游请客，俗钱暂时保住了。', 3.5);
+        if (story) story.textContent = '热杯子暖着手。大仙：快上车，直播间还等着看雪山呢。';
+      } else if (spot.id === 'snow_station_v45') {
+        this.panorama?.speakDaxian('花开的时候想来这儿……这次先看看雪。', 4);
+        if (story) story.textContent = '最后一班雪山列车进站了。谭道友：先上山，说不定大仙还能给直播间算出点春天。';
+        const action = this.host.querySelector('#swissWalkAction');
+        if (action) {
+          action.innerHTML = '<button type="button" class="btn-gold small" id="act3BoardTrainBtn">🚂 登上雪山列车</button>';
+          action.querySelector('#act3BoardTrainBtn')?.addEventListener('click', () => {
+            this.cb.onSound?.('christmas');
+            this.progress.swissTrackPhase = 'departed';
+            this.cb.onProgressChange({ swissTrackPhase: 'departed' });
+            this.stage = 'snow_train';
+            this.trainElapsed = 0;
+            this.trainTunnelTriggered = false;
+            this.renderStage();
+          });
+        }
+      }
+    };
+    this.host.querySelector('#act3WalkStation')?.addEventListener('click', () => this.panorama?.walkTo(0.86, 'snow_station_v45'));
   }
 
   // =========================================================================
@@ -224,9 +230,12 @@ export class V4Act3SwissOverlay {
       </div>
       <div class="v4-scene-bottom-dock">
         <div class="v4-cozy-card compact">
-          <div class="v4-cc-line" id="act3TrainCaption">列车哐当哐当驶出小镇高架桥，雪山慢慢近了…</div>
+          <div class="v4-cc-line" id="act3TrainCaption">列车驶出小镇。大仙望着雪山：等花开的时候，这里一定更好看。</div>
+          <div class="v4-cc-sub" id="act3TrainReply">谭道友：今天是冬季限定版，直播间先帮忙验验货。</div>
           <div class="v4-cc-actions">
-            <button type="button" class="btn-gold" id="act3TunnelSkipBtn">🔦 穿过前面山洞</button>
+            <button type="button" class="btn-ghost" id="act3ShareWindowBtn">🪟 带直播间看窗外</button>
+            <button type="button" class="btn-ghost" id="act3PiggyTrustBtn" ${this.progress.swissPiggyHasTalisman ? 'disabled' : ''}>📜 ${this.progress.swissPiggyHasTalisman ? '符给小红猪看了' : '把符给小红猪看看'}</button>
+            <button type="button" class="btn-gold" id="act3TunnelSkipBtn">🚂 驶向前面的隧道</button>
           </div>
         </div>
       </div>
@@ -243,6 +252,31 @@ export class V4Act3SwissOverlay {
     this.host.querySelector('#act3TunnelSkipBtn')?.addEventListener('click', () => {
       if (this.trainTunnelTriggered) return;
       this.enterTunnelPiggy();
+    });
+    this.host.querySelector('#act3ShareWindowBtn')?.addEventListener('click', (event) => {
+      const caption = this.host.querySelector('#act3TrainCaption');
+      const reply = this.host.querySelector('#act3TrainReply');
+      if (caption) caption.textContent = '大仙把镜头转向窗外：各位看，雪山这次是真的，不是滤镜。';
+      if (reply) reply.textContent = this.hasHotdogStain()
+        ? '弹幕：镜头角落那张热狗味的符怎么还在！'
+        : '弹幕：等花开了，还要看一次同一座山。';
+      (event.currentTarget as HTMLButtonElement).disabled = true;
+      this.cb.onMoment('在雪国列车上给直播间看窗外的阿尔卑斯');
+    });
+    this.host.querySelector('#act3PiggyTrustBtn')?.addEventListener('click', (event) => {
+      if (this.progress.swissPiggyHasTalisman) return;
+      this.progress.swissPiggyHasTalisman = true;
+      this.cb.onProgressChange({ swissPiggyHasTalisman: true });
+      this.cb.onMoment('在雪国列车上把亲笔符借给小红猪看');
+      const caption = this.host.querySelector('#act3TrainCaption');
+      const reply = this.host.querySelector('#act3TrainReply');
+      if (caption) caption.textContent = '大仙把符递给小红猪。它小心叼住，摇摇晃晃凑向车窗。';
+      if (reply) reply.textContent = this.hasHotdogStain()
+        ? '谭道友：它看的是符吗？它闻的是热狗酱吧。'
+        : '谭道友：它是不是觉得这也是张车票？';
+      const btn = event.currentTarget as HTMLButtonElement;
+      btn.disabled = true;
+      btn.textContent = '📜 符给小红猪看了';
     });
   }
 
@@ -264,18 +298,6 @@ export class V4Act3SwissOverlay {
 
     this.stepFlakes(dt);
     this.drawTrainFrame();
-
-    const cap = this.host.querySelector('#act3TrainCaption');
-    const zone = this.host.querySelector('#act3TrainZone');
-    if (this.trainElapsed > 2.2 && !this.trainTunnelTriggered) {
-      if (zone) zone.textContent = '进入山洞';
-      if (cap) cap.textContent = '呜——前面钻进阿尔卑斯长隧道，窗外突然全黑了！';
-    }
-
-    if (this.trainElapsed >= 3.8 && !this.trainTunnelTriggered) {
-      this.enterTunnelPiggy();
-      return;
-    }
 
     this.rafId = requestAnimationFrame(this.loopTrain);
   };
@@ -319,13 +341,14 @@ export class V4Act3SwissOverlay {
     ctx.scale(this.dpr, this.dpr);
     ctx.clearRect(0, 0, w, h);
 
-    // Layer 1: Slow far moonlit Alps
-    this.drawParallaxCover(ctx, this.imgAlpsNight, this.trainElapsed * 14, 1.05);
-
-    // Layer 2: Mid-speed Swiss viaduct snow scenery
-    ctx.globalAlpha = 0.88;
-    this.drawParallaxCover(ctx, this.imgTrainBg, this.trainElapsed * 42, 1.0);
-    ctx.globalAlpha = 1;
+    // A single continuous landscape seen from inside the moving carriage.
+    // The previous layer was an exterior train illustration, not a window,
+    // and its transparency made a second ghost train float over the valley.
+    if (this.imgTrainBg.complete && this.imgTrainBg.naturalWidth > 0) {
+      this.drawParallaxCover(ctx, this.imgTrainBg, this.trainElapsed * 18, 1.0);
+    } else {
+      this.drawParallaxCover(ctx, this.imgAlpsNight, this.trainElapsed * 18, 1.0);
+    }
 
     // Gentle snow particles across window
     ctx.fillStyle = 'rgba(240, 248, 255, 0.82)';
@@ -335,29 +358,29 @@ export class V4Act3SwissOverlay {
       ctx.fill();
     }
 
-    // Layer 3: Foreground train window cabin sway
-    const swayY = Math.sin(this.trainElapsed * 7.5) * 2.2;
-    if (this.imgTrainCar.complete && this.imgTrainCar.naturalWidth > 0) {
-      const s = Math.max(w / this.imgTrainCar.naturalWidth, h / this.imgTrainCar.naturalHeight);
-      const dw = this.imgTrainCar.naturalWidth * s;
-      const dh = this.imgTrainCar.naturalHeight * s;
-      ctx.globalAlpha = 0.55;
-      ctx.drawImage(this.imgTrainCar, (w - dw) * 0.5, (h - dh) * 0.5 + swayY, dw, dh);
-      ctx.globalAlpha = 1;
-    }
+    this.drawTrainWindowFrame(ctx, w, h);
 
-    // Wooden window frame border for crisp 3D depth
-    ctx.strokeStyle = 'rgba(54, 30, 18, 0.85)';
-    ctx.lineWidth = 18;
+    ctx.restore();
+  }
+
+  private drawTrainWindowFrame(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    ctx.save();
+    const frame = ctx.createLinearGradient(0, 0, 24, 20);
+    frame.addColorStop(0, '#24140f');
+    frame.addColorStop(0.45, '#754326');
+    frame.addColorStop(1, '#2a1710');
+    ctx.strokeStyle = frame;
+    ctx.lineWidth = 22;
     ctx.strokeRect(0, 0, w, h);
-
-    // Tunnel darkness plunge near end of ride
-    if (this.trainElapsed > 2.2) {
-      const darkT = Math.min(1, (this.trainElapsed - 2.2) / 1.3);
-      ctx.fillStyle = `rgba(6, 9, 18, ${darkT * 0.88})`;
-      ctx.fillRect(0, 0, w, h);
-    }
-
+    ctx.strokeStyle = 'rgba(235, 188, 115, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(11, 11, w - 22, h - 22);
+    const reflection = ctx.createLinearGradient(w * 0.15, 0, w * 0.55, h * 0.4);
+    reflection.addColorStop(0, 'rgba(255, 241, 215, 0.11)');
+    reflection.addColorStop(0.25, 'rgba(255, 241, 215, 0)');
+    reflection.addColorStop(1, 'rgba(255, 241, 215, 0)');
+    ctx.fillStyle = reflection;
+    ctx.fillRect(12, 12, w - 24, h - 24);
     ctx.restore();
   }
 
@@ -367,9 +390,13 @@ export class V4Act3SwissOverlay {
 
   private renderTunnelPiggyStage(): void {
     const stained = this.hasHotdogStain();
-    const talNote = stained
-      ? '大仙笑哭：「猪还认出那块热狗酱角，一路扒车窗从洛杉矶追过来了！」'
-      : '谭道友一愣：「等等——那只小红猪怎么叼着咱们的符扒在镜头前面？！」';
+    const talNote = this.progress.swissPiggyHasTalisman
+      ? (stained
+        ? '大仙笑哭：「刚把符借给它看，它就叼着热狗酱那一角来抢镜了！」'
+        : '谭道友一愣：「刚把符借给它看，它就叼着符跑来抢镜了！」')
+      : (stained
+        ? '大仙笑哭：「它闻着热狗酱，居然把符从口袋里叼出来抢镜！」'
+        : '谭道友一愣：「等等——小红猪什么时候叼走了那张符，还跑来抢镜？！」');
 
     this.host.innerHTML = `
       <div class="v4-scene-top-pill">
@@ -438,8 +465,8 @@ export class V4Act3SwissOverlay {
     ctx.scale(this.dpr, this.dpr);
     ctx.clearRect(0, 0, w, h);
 
-    // Moonlit starry Alps opening outside
-    this.drawParallaxCover(ctx, this.imgAlpsNight, t * 4, 1.0);
+    // Continue in the same carriage window as the previous shot.
+    this.drawParallaxCover(ctx, this.imgTrainBg, this.trainElapsed * 18, 1.0);
     ctx.fillStyle = 'rgba(8, 12, 24, 0.25)';
     ctx.fillRect(0, 0, w, h);
 
@@ -487,6 +514,7 @@ export class V4Act3SwissOverlay {
       ctx.fill();
     }
     ctx.restore();
+    this.drawTrainWindowFrame(ctx, w, h);
     ctx.restore();
   }
 
@@ -595,6 +623,7 @@ export class V4Act3SwissOverlay {
 
   public destroy(): void {
     this.destroyed = true;
+    this.panorama?.destroy();
     cancelAnimationFrame(this.rafId);
     this.root.remove();
   }

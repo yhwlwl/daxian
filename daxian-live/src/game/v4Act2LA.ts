@@ -1,4 +1,5 @@
 import { ASSETS } from './assets';
+import { Panorama25DEngine } from '../engine/panorama25d';
 import {
   BroadcastChronicle,
   LaPostcardData,
@@ -41,7 +42,7 @@ const SUNSET_META: Record<
   },
 };
 
-type Act2Phase = 'wind_rescue' | 'sunset' | 'london_cameo';
+type Act2Phase = 'wind_rescue' | 'boardwalk' | 'sunset' | 'london_cameo';
 
 interface WindTrailPoint {
   x: number;
@@ -80,6 +81,7 @@ export class V4Act2LAOverlay {
   private chronicle: BroadcastChronicle;
   private cb: V4Act2Callbacks;
   private phase: Act2Phase = 'wind_rescue';
+  private panorama: Panorama25DEngine | null = null;
 
   private rafId = 0;
   private lastTime = 0;
@@ -145,7 +147,8 @@ export class V4Act2LAOverlay {
       this.londonReady = true;
     } else if (progress.laTalismanOutcome) {
       this.rescueOutcome = progress.laTalismanOutcome;
-      this.phase = progress.laFerrisDone ? 'london_cameo' : 'sunset';
+      this.phase = progress.laFerrisDone ? 'london_cameo'
+        : (progress.laExploredSpots || []).includes('pier_reunion_v45') ? 'sunset' : 'boardwalk';
     } else {
       this.phase = 'wind_rescue';
     }
@@ -185,9 +188,13 @@ export class V4Act2LAOverlay {
   private renderCurrentPhase(): void {
     cancelAnimationFrame(this.rafId);
     window.clearTimeout(this.londonTimer);
+    this.panorama?.destroy();
+    this.panorama = null;
 
     if (this.phase === 'wind_rescue') {
       this.renderWindRescue();
+    } else if (this.phase === 'boardwalk') {
+      this.renderBoardwalk();
     } else if (this.phase === 'sunset') {
       this.renderSunsetView();
     } else {
@@ -225,7 +232,7 @@ export class V4Act2LAOverlay {
           <div class="v4-outcome-badge">${outcomeCopy[outcome].badge}</div>
           <div class="v4-outcome-title">${outcomeCopy[outcome].title}</div>
           <div class="v4-outcome-sub">${outcomeCopy[outcome].line}</div>
-          <button type="button" class="btn-gold v4-main-cta" id="act2ToSunsetBtn">🌇 前往海边看晚霞</button>
+          <button type="button" class="btn-gold v4-main-cta" id="act2ToSunsetBtn">🌴 带着灵符逛海滨</button>
         </div>
       `
       : `
@@ -288,9 +295,68 @@ export class V4Act2LAOverlay {
       this.pushImpulseTo(0.80, 0.24, 0.9);
     });
     this.stageHost.querySelector('#act2ToSunsetBtn')?.addEventListener('click', () => {
-      this.phase = 'sunset';
+      this.phase = 'boardwalk';
       this.renderCurrentPhase();
     });
+  }
+
+  private renderBoardwalk(): void {
+    this.stageHost.innerHTML = `
+      <div class="v4-scene-top-pill"><span class="v4-act-badge">第二幕 · 洛杉矶海滨</span><span class="v4-step-tag">户外特别直播</span></div>
+      <div class="v4-pano-wrap" id="laBoardwalkPano"></div>
+      <div class="v4-bottom-hud">
+        <div class="v4-outdoor-danmaku"><div class="v4-dm-row"><b>直播间：</b>大仙带我们去栈桥尽头看看！</div></div>
+        <div class="v4-status-card"><div class="v4-st-text" id="laWalkStory">符找回来了。点地面让大仙走动，也可以沿海滨去摩天轮看落日。</div>
+        <div id="laBoardwalkAction"><button class="btn-gold small" id="laWalkToPier">🎡 走向栈桥</button></div></div>
+      </div>`;
+    const host = this.stageHost.querySelector('#laBoardwalkPano') as HTMLElement;
+    this.panorama = new Panorama25DEngine(host, {
+      bgUrl: ASSETS.world.laBoardwalkPano, fallbackBgUrl: ASSETS.world.laFallback,
+      worldWidthRatio: 2.35, floorY: 0.85, theme: 'beach',
+      initialX: this.progress.laDaxianX || 0.18, piggyFollower: true,
+    });
+    const spots = [
+      { id: 'sea_breeze', worldX: 0.38, markerY: 0.25, icon: '🌊', label: '海风' },
+      { id: 'hotdog_story', worldX: 0.60, markerY: 0.27, icon: '🌭', label: '热狗摊' },
+      { id: 'pier_reunion_v45', worldX: 0.88, markerY: 0.27, icon: '🎡', label: '栈桥落日', highlight: true },
+    ];
+    this.panorama.setHotspots(spots);
+    this.panorama.speakDaxian('符终于回来了。直播间的朋友们，跟本仙去吹海风！', 4);
+    this.panorama.onPositionChange = (x) => {
+      if (Math.abs(x - (this.progress.laDaxianX || 0)) > 0.025) {
+        this.progress.laDaxianX = x;
+        this.cb.onProgressChange({ laDaxianX: x });
+      }
+    };
+    this.panorama.onHotspotArrive = (spot) => {
+      const story = this.stageHost.querySelector('#laWalkStory');
+      if (spot.id === 'sea_breeze') {
+        this.panorama?.spawnSeagullsBurst(spot.worldX);
+        this.panorama?.speakDaxian('这海风差点把本仙的符送去夏威夷。', 3.5);
+        if (story) story.textContent = '弹幕：把这阵海风也收进今晚的圣诞礼物里！大仙把符收好，继续往栈桥走。';
+      } else if (spot.id === 'hotdog_story') {
+        const stained = this.progress.laTalismanOutcome === 'hotdog_sauce';
+        this.panorama?.speakTan(stained ? '本景点赠送的酱料印章，免费。' : '导游推荐的隐藏景点：热狗摊。', 3.5);
+        if (story) story.textContent = stained ? '符角的番茄酱和芥末还在，这是这趟旅途留下的第一枚印记。' : '大仙：你说的隐藏景点就这？走，去看真的太平洋落日。';
+      } else if (spot.id === 'pier_reunion_v45') {
+        this.panorama?.speakTan('猪怎么还盯着那张符？走，带它一起上摩天轮。', 4.5);
+        if (story) story.textContent = '大仙：直播间，咱们先算一卦——待会儿太平洋的晚霞会是什么颜色？';
+        const action = this.stageHost.querySelector('#laBoardwalkAction');
+        if (action) {
+          action.innerHTML = '<button type="button" class="btn-gold small" id="laBoardwalkContinueBtn">🎡 登上摩天轮</button>';
+          action.querySelector('#laBoardwalkContinueBtn')?.addEventListener('click', () => {
+            const spotsVisited = this.progress.laExploredSpots || [];
+            if (!spotsVisited.includes(spot.id)) spotsVisited.push(spot.id);
+            this.progress.laExploredSpots = spotsVisited;
+            this.cb.onProgressChange({ laExploredSpots: [...spotsVisited], laDaxianX: spot.worldX });
+            this.cb.onMoment('大仙带直播间沿洛杉矶海滨走到栈桥');
+            this.phase = 'sunset';
+            this.renderCurrentPhase();
+          });
+        }
+      }
+    };
+    this.stageHost.querySelector('#laWalkToPier')?.addEventListener('click', () => this.panorama?.walkTo(0.88, 'pier_reunion_v45'));
   }
 
   private sizeWindCanvas(): void {
@@ -874,6 +940,7 @@ export class V4Act2LAOverlay {
 
   public destroy(): void {
     this.destroyed = true;
+    this.panorama?.destroy();
     cancelAnimationFrame(this.rafId);
     window.clearTimeout(this.londonTimer);
     this.root.remove();

@@ -2660,6 +2660,7 @@ export class BroadcastSimulation {
         c.turns = 0;
         c.probesUsed = 0;
         c.workingGuess = {};
+        c.guessHistory = [];
         c.eliminated = [];
         c.discoveredClues = [];
         c.askedTopics = [];
@@ -2697,13 +2698,14 @@ export class BroadcastSimulation {
         c.turns = 0;
         c.probesUsed = 0;
         c.workingGuess = {};
+        c.guessHistory = [];
         c.eliminated = [];
         c.discoveredClues = [];
         c.askedTopics = [];
         c.crystalUsedOnCaller = false;
         c.revealResult = undefined;
         this.cb.onActiveCallerChange({ ...c });
-        this.callerSpeak('行，换了新东西放进盒子里，照样 3 次提问。', 'smug');
+        this.callerSpeak('行，我换个东西放进杯里，你再凭直觉猜。', 'smug');
         return;
       }
       if (c.id === 'tan_piggy_duel') {
@@ -2905,6 +2907,7 @@ export class BroadcastSimulation {
     llmReply: string | null,
     llmMood?: ActiveCallerState['mood']
   ): void {
+    const secret = c.fishSecret!;
     if (c.resolved) {
       if (parsed.globalIntents.askSurrender) {
         this.callerSpeak('服了服了，大仙今晚直觉还挺准。', 'laughing');
@@ -2914,8 +2917,7 @@ export class BroadcastSimulation {
       return;
     }
 
-    if (parsed.intent === 'final_confirm') {
-      this.recordFishGuesses(c, parsed);
+    if (parsed.intent === 'final_confirm' && !parsed.guesses.color && !parsed.guesses.freeColorText) {
       this.revealFishCaller();
       return;
     }
@@ -2936,7 +2938,14 @@ export class BroadcastSimulation {
       this.cb.onActiveCallerChange({ ...c });
       this.syncDirectorGuide(false);
       if (parsed.guesses.color || parsed.guesses.freeColorText) {
-        this.revealFishCaller();
+        if (parsed.guesses.color === secret.colorCanon) {
+          this.revealFishCaller();
+        } else {
+          const guess = parsed.guesses.colorLabel || parsed.guesses.freeColorText || '这个颜色';
+          this.callerSpeak(`不是「${guess}」哦，大仙再蒙一个？`, 'laughing');
+          this.pushViewerChat(9, '没关系，快改口，再猜一嘴！');
+          this.saveSnapshot();
+        }
         return;
       }
 
@@ -3183,6 +3192,7 @@ export class BroadcastSimulation {
     llmReply: string | null,
     llmMood?: ActiveCallerState['mood']
   ): void {
+    const secret = c.skepticSecret!;
     if (c.resolved) {
       if (parsed.globalIntents.askSurrender) {
         const hit = (c.revealResult?.hitCount || 0) > 0;
@@ -3230,8 +3240,7 @@ export class BroadcastSimulation {
       return null;
     };
 
-    if (parsed.intent === 'final_confirm') {
-      recordGuessFromParsed();
+    if (parsed.intent === 'final_confirm' && !parsed.guesses.item && !parsed.guesses.freeItemText && !parsed.guesses.freeGuessText) {
       this.revealSkepticCaller();
       return;
     }
@@ -3251,18 +3260,24 @@ export class BroadcastSimulation {
     if (guessedLabel) {
       this.cb.onActiveCallerChange({ ...c });
       this.syncDirectorGuide(false);
-      this.revealSkepticCaller();
+      if (c.workingGuess.item && c.workingGuess.item === secret.canon) {
+        this.revealSkepticCaller();
+      } else {
+        this.callerSpeak(`不是「${guessedLabel}」哈哈，再猜一次？`, 'smug');
+        this.pushViewerChat(11, '杯盖先别开，大仙还能改口！');
+        this.saveSnapshot();
+      }
       return;
     }
 
     if (parsed.intent === 'probe_question' || parsed.isQuestion) {
-      this.schedule(480, () => this.callerSpeak('不提示，随便蒙一个，我就拧开！', 'smug'));
+      this.schedule(480, () => this.callerSpeak('不提示，随便蒙，猜错了还能改口！', 'smug'));
       return;
     }
 
     this.schedule(480, () =>
       this.callerSpeak(
-        llmReply || '热红酒、冰美式、螺蛳粉还是空的，大仙随便蒙一个我就开盖！',
+        llmReply || '热红酒、冰美式、螺蛳粉还是空的，大仙随便蒙一个！',
         llmMood || 'smug'
       )
     );
@@ -3274,6 +3289,7 @@ export class BroadcastSimulation {
     llmReply: string | null,
     llmMood?: ActiveCallerState['mood']
   ): void {
+    const secret = c.bickerSecret!;
     if (c.resolved) {
       this.callerSpeak('谢大仙，下次宿舍丢东西还来找你。', 'laughing');
       return;
@@ -3302,8 +3318,7 @@ export class BroadcastSimulation {
       return null;
     };
 
-    if (parsed.intent === 'final_confirm') {
-      captureGuess();
+    if (parsed.intent === 'final_confirm' && !parsed.guesses.culprit && !parsed.guesses.freeGuessText) {
       this.revealBickerCaller();
       return;
     }
@@ -3328,7 +3343,13 @@ export class BroadcastSimulation {
     if (guessedLabel) {
       this.cb.onActiveCallerChange({ ...c });
       this.syncDirectorGuide(false);
-      this.revealBickerCaller();
+      if (c.workingGuess.culprit && c.workingGuess.culprit === secret.culprit) {
+        this.revealBickerCaller();
+      } else {
+        this.callerSpeak(`不是「${guessedLabel}」！大仙，要不再指一个？`, 'laughing');
+        this.pushViewerChat(15, '这一卦差点意思，再算一回！');
+        this.saveSnapshot();
+      }
       return;
     }
 

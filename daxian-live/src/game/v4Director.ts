@@ -237,7 +237,7 @@ export class V4StoryDirector {
           onComplete: () => this.advanceTo('act7_signoff'),
         },
         {
-          alreadyThawing: true,
+          openLetterDirectly: true,
         }
       );
       return;

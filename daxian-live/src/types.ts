@@ -485,6 +485,7 @@ export interface V4StoryProgress {
   swissSnowglobeDone: boolean;
   swissTrackPhase: 'dispatch_crew' | 'piggy_sabotage' | 'depart_ready' | 'departed';
   swissTrainDone: boolean;
+  swissPiggyHasTalisman?: boolean;
   swissDaxianX: number;
   /** Act 4 Alps Cabin sub-state */
   cabinDoorOpened: boolean;

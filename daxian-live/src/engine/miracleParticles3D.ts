@@ -492,7 +492,7 @@ export class MiracleParticles3DEngine {
   private textureLoader = new THREE.TextureLoader();
   private ornamentSprites = new Map<
     string,
-    { group: THREE.Group; sprite: THREE.Sprite; basePos: THREE.Vector3; phase: number; targetScale: number }
+    { group: THREE.Group; points: THREE.Points | null; basePos: THREE.Vector3; phase: number; targetScale: number }
   >();
 
   constructor(container: HTMLElement, opts: MiracleEngineOptions = {}) {
@@ -904,13 +904,13 @@ export class MiracleParticles3DEngine {
           const j = i - 8600;
           const ang = Math.random() * Math.PI * 2;
           const yNorm = j / 600;
-          const r = (0.28 + (1 - yNorm) * 0.10) * Math.sqrt(Math.random());
+          const r = (0.18 + (1 - yNorm) * 0.035) * Math.sqrt(Math.random());
           bTree.pos[i3] = Math.cos(ang) * r;
-          bTree.pos[i3 + 1] = -2.62 + yNorm * 0.55;
+          bTree.pos[i3 + 1] = -2.62 + yNorm * 0.46;
           bTree.pos[i3 + 2] = Math.sin(ang) * r;
-          bTree.col[i3] = 0.44; bTree.col[i3 + 1] = 0.24; bTree.col[i3 + 2] = 0.12;
-          bTree.size[i] = 6.2;
-          bTree.alpha[i] = 0.78;
+          bTree.col[i3] = 0.18; bTree.col[i3 + 1] = 0.18; bTree.col[i3 + 2] = 0.11;
+          bTree.size[i] = 3.2;
+          bTree.alpha[i] = 0.32;
         }
       }
 
@@ -1163,25 +1163,18 @@ export class MiracleParticles3DEngine {
           sTree.size[i] = j % 5 === 0 ? 12.6 : 6.4;
           sTree.role[i] = j % 5 === 0 ? 0.98 : 0.68;
         } else if (i < 3960) {
-          // Concentric Golden Magic Rune Circles & Reflected Stardust Pool beneath Tree Base!
-          const j = i - 3180;
-          const ringChoice = j % 3;
+          // A loose scattering of reflected snow and warm light settles around the trunk.
           const ang = Math.random() * Math.PI * 2;
-          const r =
-            ringChoice === 0
-              ? 1.56 + (Math.random() - 0.5) * 0.10
-              : ringChoice === 1
-              ? 2.52 + (Math.random() - 0.5) * 0.14
-              : 0.65 + Math.sqrt(Math.random()) * 2.55;
+          const r = Math.sqrt(Math.random()) * 2.25;
           sTree.pos[i3] = Math.cos(ang) * r;
-          sTree.pos[i3 + 1] = -2.62 + (Math.random() - 0.5) * 0.04;
+          sTree.pos[i3 + 1] = -2.65 + (Math.random() - 0.5) * 0.18;
           sTree.pos[i3 + 2] = Math.sin(ang) * r;
-          const warm = ringChoice < 2;
-          sTree.col[i3] = warm ? 1.0 : 0.42;
-          sTree.col[i3 + 1] = warm ? 0.82 : 0.78;
-          sTree.col[i3 + 2] = warm ? 0.34 : 1.0;
-          sTree.size[i] = warm ? 6.4 : 4.2;
-          sTree.role[i] = warm ? 0.60 : 0.35;
+          const warm = Math.random() < 0.28;
+          sTree.col[i3] = warm ? 0.94 : 0.66;
+          sTree.col[i3 + 1] = warm ? 0.78 : 0.82;
+          sTree.col[i3 + 2] = warm ? 0.46 : 1.0;
+          sTree.size[i] = warm ? 4.6 : 3.4;
+          sTree.role[i] = warm ? 0.38 : 0.24;
         } else {
           // Gently Orbiting Winter Snowflakes & Rising Warm Candlelight Embers around Tree!
           const ang = Math.random() * Math.PI * 2;
@@ -1883,19 +1876,9 @@ export class MiracleParticles3DEngine {
     return this.constellationDone;
   }
 
-  /** Hang a proportionate, vivid Pixar-3D ornament right among the glowing pine boughs! */
+  /** Form each keepsake out of coloured particles, with a little depth among the branches. */
   public hangOrnament(spec: OrnamentSpec, slotIdx: number): void {
     if (!this.ornamentGroup || this.ornamentSprites.has(spec.id)) return;
-    const tex = this.textureLoader.load(spec.url);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({
-      map: tex,
-      color: 0xc2c2c2,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-    });
-    const sprite = new THREE.Sprite(mat);
 
     const goldenAngle = 2.3999632;
     const hFrac = 0.14 + (slotIdx % 9) * 0.086;
@@ -1908,23 +1891,48 @@ export class MiracleParticles3DEngine {
     holder.position.copy(basePos);
     holder.scale.setScalar(0.01);
     holder.renderOrder = 3;
-    holder.add(sprite);
-
-    const hookMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.042, 10, 10),
-      new THREE.MeshBasicMaterial({ color: 0xffdc78 })
-    );
-    hookMesh.position.y = 0.46;
-    holder.add(hookMesh);
-
     this.ornamentGroup.add(holder);
-    this.ornamentSprites.set(spec.id, {
+    const item = {
       group: holder,
-      sprite,
+      points: null as THREE.Points | null,
       basePos,
       phase: slotIdx * 1.13,
       targetScale: 0.58,
-    });
+    };
+    this.ornamentSprites.set(spec.id, item);
+
+    const image = new Image();
+    image.onload = () => {
+      if (this.destroyed || !holder.parent) return;
+      const canvas = document.createElement('canvas');
+      const resolution = 48;
+      canvas.width = resolution;
+      canvas.height = resolution;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(image, 0, 0, resolution, resolution);
+      const pixels = ctx.getImageData(0, 0, resolution, resolution).data;
+      const positions: number[] = [];
+      const colors: number[] = [];
+      for (let y = 0; y < resolution; y++) {
+        for (let x = 0; x < resolution; x++) {
+          const index = (y * resolution + x) * 4;
+          if (pixels[index + 3] < 96 || Math.random() < 0.12) continue;
+          positions.push((x / (resolution - 1) - 0.5), (0.5 - y / (resolution - 1)), (Math.random() - 0.5) * 0.18);
+          colors.push(pixels[index] / 255, pixels[index + 1] / 255, pixels[index + 2] / 255);
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      const material = new THREE.PointsMaterial({
+        size: 0.036, map: this.glowTex, vertexColors: true, transparent: true,
+        depthTest: true, depthWrite: false, alphaTest: 0.01,
+      });
+      item.points = new THREE.Points(geometry, material);
+      holder.add(item.points);
+    };
+    image.src = spec.url;
   }
 
   public getHungOrnamentIds(): string[] {
@@ -2116,8 +2124,11 @@ export class MiracleParticles3DEngine {
         item.group.getWorldPosition(this.tmpWorldPos);
         const frontNorm = Math.max(0, Math.min(1, (this.tmpWorldPos.z + 2.2) / 4.2));
         const shade = 0.44 + frontNorm * 0.34;
-        item.sprite.material.color.setRGB(shade, shade, shade);
-        item.sprite.material.opacity = 0.48 + frontNorm * 0.52;
+        if (item.points) {
+          const material = item.points.material as THREE.PointsMaterial;
+          material.color.setRGB(shade, shade, shade);
+          material.opacity = 0.56 + frontNorm * 0.44;
+        }
         item.group.renderOrder = this.tmpWorldPos.z >= 0 ? 4 : 0;
       });
 
@@ -2192,7 +2203,10 @@ export class MiracleParticles3DEngine {
 
     this.ornamentSprites.forEach(({ group }) => {
       group.traverse((obj) => {
-        if (obj instanceof THREE.Sprite) {
+        if (obj instanceof THREE.Points) {
+          obj.geometry.dispose();
+          (obj.material as THREE.Material).dispose();
+        } else if (obj instanceof THREE.Sprite) {
           obj.material.map?.dispose();
           obj.material.dispose();
         } else if (obj instanceof THREE.Mesh) {

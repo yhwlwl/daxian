@@ -50,6 +50,8 @@ jobs:
           node qa/capture-webgl.cjs
       - name: Check mainline caller flow in the browser
         run: node qa/studio-smoke.cjs
+      - name: Check the restored travel scenes in the browser
+        run: node qa/travel-smoke.cjs
       - name: Save the original screenshots and renderer information
         if: always()
         uses: actions/upload-artifact@v4

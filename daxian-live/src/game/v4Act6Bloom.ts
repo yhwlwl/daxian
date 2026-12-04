@@ -90,6 +90,7 @@ export class V4Act6BloomOverlay {
   private lastTime = 0;
   private elapsed = 0;
   private destroyed = false;
+  private meadowMomentRecorded = false;
 
   constructor(container: HTMLElement, cb: V4Act6Callbacks, opts: V4Act6Options = {}) {
     this.cb = cb;
@@ -368,6 +369,7 @@ export class V4Act6BloomOverlay {
       `;
       this.uiLayer.querySelector('#a6AwakenBtn')?.addEventListener('click', () => this.awakenFullSpring());
     } else if (this.phase === 'spring_full') {
+      const finishingMainStory = this.opts.openLetterDirectly && !this.opts.freeRevisit;
       this.uiLayer.innerHTML = `
         ${exitBtn}
         <div class="a6-quiet-footer spring">
@@ -377,7 +379,8 @@ export class V4Act6BloomOverlay {
           <div class="a6-spring-actions">
             <button type="button" class="a6-soft-btn" id="a6PureBtn">👁️ 纯净赏景</button>
             <button type="button" class="a6-soft-btn" id="a6SavePhotoBtn">${this.photoSaved ? '📸 已存留影' : '📸 保存花谷'}</button>
-            <button type="button" class="btn-gold a6-letter-cta" id="a6OpenLetterBtn">✉️ 拆开圣诞来信</button>
+            <button type="button" class="${finishingMainStory ? 'a6-soft-btn' : 'btn-gold a6-letter-cta'}" id="a6OpenLetterBtn">✉️ ${finishingMainStory ? '重读来信' : '拆开圣诞来信'}</button>
+            ${finishingMainStory ? '<button type="button" class="btn-gold a6-letter-cta" id="a6GoSignoffBtn">✨ 收好来信 · 准备下播</button>' : ''}
           </div>
         </div>
       `;
@@ -407,6 +410,10 @@ export class V4Act6BloomOverlay {
         }
         this.openLetter();
       });
+      this.uiLayer.querySelector('#a6GoSignoffBtn')?.addEventListener('click', () => {
+        this.cb.onSound?.('christmas');
+        this.cb.onComplete();
+      });
     }
 
     this.uiLayer.querySelector('#a6ExitFreeBtn')?.addEventListener('click', () => {
@@ -421,6 +428,7 @@ export class V4Act6BloomOverlay {
     this.letterSlot.classList.remove('hidden');
 
     const L = CHRISTMAS_LETTER;
+    const directGiftLetter = this.opts.openLetterDirectly && !this.opts.freeRevisit;
     this.letterSlot.innerHTML = `
       <div class="a6-letter-card">
         <div class="a6-wax-seal">🎄</div>
@@ -436,10 +444,10 @@ export class V4Act6BloomOverlay {
           <span>${this.escapeHtml(L.date)}</span>
         </div>
         <div class="a6-letter-footer">
-          <button type="button" class="btn-ghost a6-back-meadow" id="a6BackMeadowBtn">🌸 再看一会儿花谷</button>
-          <button type="button" class="btn-gold a6-finish-btn" id="a6FinishBtn">
+          <button type="button" class="${directGiftLetter ? 'btn-gold a6-finish-btn' : 'btn-ghost a6-back-meadow'}" id="a6BackMeadowBtn">${directGiftLetter ? '🌸 收好来信 · 去看看花开' : '🌸 再看一会儿花谷'}</button>
+          ${directGiftLetter ? '' : `<button type="button" class="btn-gold a6-finish-btn" id="a6FinishBtn">
             ${this.opts.freeRevisit ? '✨ 收好来信 · 返回留念' : '✨ 收好这封信 · 准备下播'}
-          </button>
+          </button>`}
         </div>
       </div>
     `;
@@ -447,6 +455,10 @@ export class V4Act6BloomOverlay {
     this.letterSlot.querySelector('#a6BackMeadowBtn')?.addEventListener('click', () => {
       this.letterSlot.classList.add('hidden');
       this.phase = 'spring_full';
+      if (directGiftLetter && !this.meadowMomentRecorded) {
+        this.meadowMomentRecorded = true;
+        this.cb.onMoment?.('读完圣诞来信，一起看提前到来的阿尔卑斯花海');
+      }
       this.renderUi();
     });
 

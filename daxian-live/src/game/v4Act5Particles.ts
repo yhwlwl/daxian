@@ -64,7 +64,7 @@ export class V4Act5ParticlesOverlay {
   private talismanDissolved = false;
   private dissolveTimer = 0;
   private supernovaTimer = 0;
-  private supernovaReadyForAct6 = false;
+  private destroyed = false;
 
   constructor(
     container: HTMLElement,
@@ -215,7 +215,7 @@ export class V4Act5ParticlesOverlay {
     } else if (this.stage === 'gift') {
       bottomBody = `
         <div class="a5-whisper">
-          大仙把聚起来的星光收进礼盒：「刚才答应给大家的圣诞礼物，打开看看？」盒缝里透出了春日山谷的暖光。
+          大仙把星光收进礼盒：「刚才答应给大家的圣诞礼物，打开看看？」盒缝里隐约露出一封信。
         </div>
         <button type="button" class="btn-gold a5-cta a5-pulse-cta" id="a5OpenGiftBtn">
           🎁 亲手拆开圣诞礼物
@@ -224,11 +224,8 @@ export class V4Act5ParticlesOverlay {
     } else {
       bottomBody = `
         <div class="a5-whisper">
-          星光从礼盒里涌出，一座提前苏醒的小小春日阿尔卑斯花谷正在眼前展开…
+          礼盒轻轻打开，星光里是一封给你的圣诞来信。
         </div>
-        <button type="button" class="btn-gold a5-cta" id="a5EnterAct6Btn" ${this.supernovaReadyForAct6 ? '' : 'disabled'}>
-          ${this.supernovaReadyForAct6 ? '🌸 走进礼盒里的雪山花谷' : '✨ 花谷正在展开…'}
-        </button>
       `;
     }
 
@@ -316,21 +313,17 @@ export class V4Act5ParticlesOverlay {
 
     this.hudSlot.querySelector('#a5OpenGiftBtn')?.addEventListener('click', () => {
       this.stage = 'supernova';
-      this.supernovaReadyForAct6 = false;
       this.cb.onSound?.('rocket');
       this.cb.onSound?.('christmas');
       this.engine?.transitionTo('supernova', 0.48);
-      this.cb.onMoment?.('亲手拆开圣诞礼盒，在雪夜提前唤出春暖花开');
+      this.cb.onMoment?.('亲手拆开圣诞礼盒，收到一封来信');
       this.renderHud();
       this.supernovaTimer = window.setTimeout(() => {
-        this.supernovaReadyForAct6 = true;
-        this.renderHud();
-      }, 1550);
-    });
-
-    this.hudSlot.querySelector('#a5EnterAct6Btn')?.addEventListener('click', () => {
-      this.cb.onSound?.('glint');
-      this.cb.onComplete();
+        if (!this.destroyed) {
+          this.cb.onSound?.('glint');
+          this.cb.onComplete();
+        }
+      }, 1250);
     });
   }
 
@@ -439,6 +432,7 @@ export class V4Act5ParticlesOverlay {
   }
 
   public destroy(): void {
+    this.destroyed = true;
     clearTimeout(this.dissolveTimer);
     clearTimeout(this.supernovaTimer);
     this.engine?.destroy();

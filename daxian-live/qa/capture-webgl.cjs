@@ -95,9 +95,16 @@ async function main() {
     await capture('04-gift');
 
     await page.click('#a5OpenGiftBtn');
-    await page.waitForSelector('#a5EnterAct6Btn:not([disabled])', { visible: true, timeout: 30000 });
-    await sleep(2000);
+    await sleep(500);
     await capture('05-gift-open');
+    await page.waitForSelector('#a6LetterSlot:not(.hidden) .a6-letter-card', { visible: true, timeout: 30000 });
+    await capture('05b-letter-direct');
+    await page.click('#a6BackMeadowBtn');
+    await page.waitForSelector('#a6OpenLetterBtn', { visible: true });
+    await sleep(800);
+    await capture('05c-flower-valley');
+    await page.click('#a6GoSignoffBtn');
+    await page.waitForSelector('#a7FormalSignOffBtn', { visible: true });
 
     const hashes = new Set(shots.map(({ screenshot }) => crypto.createHash('sha256').update(screenshot).digest('hex')));
     if (hashes.size !== shots.length) throw new Error('Two captures were byte-identical; inspect the stage transitions');

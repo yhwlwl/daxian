@@ -280,7 +280,7 @@ class DaxianLiveApp {
 
             <div class="ig-section">
               <div class="ig-list">
-                <div class="ig-row"><b>🎙️ 自由瞎猜连麦：</b>顶部弹申请时点「接麦」，凭直觉猜一嘴，揭晓后再圆场或认错；不想猜也能直接揭晓。</div>
+                <div class="ig-row"><b>🎙️ 自由瞎猜连麦：</b>顶部弹申请时点「接麦」，凭直觉随便猜；猜错可以继续改口，也能随时揭晓，之后再圆场或认错。</div>
                 <div class="ig-row"><b>📜 谭道友接梗：</b>他是榜一兼场控，平时陪着斗嘴吐槽；真不小心破了行规时，顶部会出现轻提醒条让你回应他。</div>
               </div>
             </div>

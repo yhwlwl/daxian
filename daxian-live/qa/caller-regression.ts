@@ -1,4 +1,4 @@
-/** Focused regression for the real simulation; no browser or network required. */
+/** Regression for retries and honest outcomes in the real caller simulation. */
 import assert from 'node:assert/strict';
 import { BroadcastSimulation } from '../src/game/simulation';
 import type { SimCallbacks } from '../src/game/simulation';
@@ -13,41 +13,63 @@ const storage = new Map<string, string>();
 };
 
 function makeSim() {
+  storage.clear();
   let reveals = 0;
-  let lastChat = '';
   const callbacks = new Proxy({
     onCallerReveal: () => { reveals++; },
-    onChat: (msg: { text: string }) => { lastChat = msg.text; },
   }, { get: (target, key) => (target as any)[key] ?? (() => {}) }) as SimCallbacks;
   const sim = new BroadcastSimulation(callbacks);
   (sim as any).running = true;
-  return { sim, revealCount: () => reveals, chat: () => lastChat };
+  return { sim, revealCount: () => reveals };
 }
 
-const guesses: Record<string, string[]> = {
-  fish: ['我猜你穿的是红色', '我猜你穿的是绿色'],
-  skeptic: ['我猜保温杯里是热红酒', '我猜保温杯里是空的'],
-  bicker: ['我猜是室友偷吃的', '我猜是窗台野猫偷吃的'],
+const examples: Record<string, { secret: string; field: string; wrong: string; correct: string }> = {
+  fish: { secret: 'fishSecret', field: 'colorCanon', wrong: '我猜你穿的是红色', correct: '我猜你穿的是奶白色' },
+  skeptic: { secret: 'skepticSecret', field: 'canon', wrong: '我猜保温杯里是热红酒', correct: '我猜保温杯里是空的' },
+  bicker: { secret: 'bickerSecret', field: 'culprit', wrong: '我猜是室友偷吃的', correct: '我猜是自己偷吃的' },
 };
+const truths: Record<string, string> = { fish: 'white', skeptic: 'empty', bicker: 'self' };
 for (const id of ['fish', 'skeptic', 'bicker'] as CallerId[]) {
-  for (const guess of guesses[id]) {
-    const { sim, revealCount, chat } = makeSim();
-    sim.acceptCaller(id);
-    sim.handlePlayerMessage(guess);
-    const result = sim.getActiveCaller();
-    assert(result?.resolved && result.revealResult, `${id}: first guess should reveal immediately: ${guess}`);
-    assert.equal(revealCount(), 1, `${id}: must reveal exactly once`);
-    const records = JSON.stringify(sim.chronicle.callerRecords);
-    sim.handlePlayerMessage('好吧，是我看错了');
-    assert.equal(JSON.stringify(sim.chronicle.callerRecords), records, `${id}: banter must not change result`);
-    assert.match(chat(), /认错/, `${id}: acknowledgement must receive a response`);
-    sim.destroy();
-  }
-  const { sim } = makeSim();
+  const sample = examples[id];
+  const { sim, revealCount } = makeSim();
   sim.acceptCaller(id);
-  sim.triggerCallerReveal();
-  assert.equal(sim.chronicle.callerRecords.at(-1)?.outcome, 'open', `${id}: direct reveal is not a miss`);
+  const caller = (sim as any).activeCaller;
+  caller[sample.secret][sample.field] = truths[id];
+  sim.handlePlayerMessage(sample.wrong);
+  assert.equal(sim.getActiveCaller()?.resolved, false, `${id}: a wrong guess must not open the answer`);
+  assert.equal(revealCount(), 0, `${id}: wrong guess must not reveal`);
+  assert.equal(caller[sample.secret][sample.field], truths[id], `${id}: retry must retain locked answer`);
+  sim.handlePlayerMessage(sample.correct);
+  assert(sim.getActiveCaller()?.resolved, `${id}: a correct revision should reveal`);
+  assert.equal(revealCount(), 1, `${id}: reveal exactly once`);
+  const record = sim.chronicle.callerRecords.at(-1);
+  assert.equal(record?.outcome, 'hit', `${id}: final correct answer should be a hit`);
+  assert.equal(record?.revisedToHit, true, `${id}: retry must not be presented as first-try success`);
+  assert(record?.firstGuess && record.finalGuess && record.firstGuess !== record.finalGuess, `${id}: retain guesses`);
+  const records = JSON.stringify(sim.chronicle.callerRecords);
+  sim.handlePlayerMessage('好吧，是我看错了');
+  assert.equal(JSON.stringify(sim.chronicle.callerRecords), records, `${id}: banter cannot change result`);
+  if (id === 'fish' || id === 'skeptic') {
+    sim.handlePlayerMessage('再来一局');
+    assert.equal(sim.getActiveCaller()?.resolved, false, `${id}: rematch should begin a new challenge`);
+    assert.equal(sim.getActiveCaller()?.guessHistory?.length, 0, `${id}: rematch must not inherit earlier guesses`);
+  }
   sim.destroy();
+
+  const direct = makeSim();
+  direct.sim.acceptCaller(id);
+  direct.sim.triggerCallerReveal();
+  assert.equal(direct.sim.chronicle.callerRecords.at(-1)?.outcome, 'open', `${id}: direct reveal is not a miss`);
+  direct.sim.destroy();
+
+  const revealWrong = makeSim();
+  revealWrong.sim.acceptCaller(id);
+  const anotherCaller = (revealWrong.sim as any).activeCaller;
+  anotherCaller[sample.secret][sample.field] = truths[id];
+  revealWrong.sim.handlePlayerMessage(sample.wrong);
+  revealWrong.sim.triggerCallerReveal();
+  assert.equal(revealWrong.sim.chronicle.callerRecords.at(-1)?.outcome, 'miss', `${id}: wrong guess then reveal is a miss`);
+  revealWrong.sim.destroy();
 }
 {
   const { sim } = makeSim();
@@ -60,4 +82,4 @@ for (const id of ['fish', 'skeptic', 'bicker'] as CallerId[]) {
   assert.equal(result?.revisedToHit, false, 'several fields in one guess are not a revision');
   sim.destroy();
 }
-console.log('caller regression: first guess reveals; banter preserves results; skip is not a miss');
+console.log('caller regression: retry keeps the answer locked, revised hits are recorded honestly, direct reveal works');

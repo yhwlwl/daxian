@@ -476,7 +476,7 @@ export function parsePlayerUtterance(rawInput: string): ParsedUtterance {
   const culpritMatches: Array<{ canon: BickerCulpritCanon; negated: boolean }> = [];
   const culpritRules: Array<{ canon: BickerCulpritCanon; regex: RegExp }> = [
     { canon: 'roommate', regex: /(?:室友|物理课代表|他偷|就是他偷|舍友)/ },
-    { canon: 'self', regex: /(?:你自己|自己吃|梦游|你偷吃|你忘|迷糊吃|自导自演|小王自己)/ },
+    { canon: 'self', regex: /(?:你自己|自己(?:偷偷|偷|半夜|不小心)?吃|梦游|你偷吃|你忘|迷糊吃|自导自演|小王自己)/ },
     { canon: 'cat', regex: /(?:野猫|橘猫|流浪猫|胖猫|三花猫|窗外.*猫|猫叼|猫偷|小猫顺|猫吃)/ },
   ];
   for (const r of culpritRules) {
