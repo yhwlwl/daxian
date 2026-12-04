@@ -378,6 +378,14 @@ interface BodyBuf {
   alpha: Float32Array;
 }
 
+interface PortraitSample {
+  x: number;
+  y: number;
+  r: number;
+  g: number;
+  b: number;
+}
+
 interface SparkleBuf {
   pos: Float32Array;
   col: Float32Array;
@@ -476,6 +484,7 @@ export class MiracleParticles3DEngine {
 
   private litStars = new Set<number>();
   private constellationDone = false;
+  private portraitSamples: PortraitSample[] | null = null;
 
   private textureLoader = new THREE.TextureLoader();
   private ornamentSprites = new Map<
@@ -551,6 +560,7 @@ export class MiracleParticles3DEngine {
     this.worldGroup.add(this.ornamentGroup);
 
     this.buildConstellationOverlay();
+    this.loadConstellationPortrait();
 
     if (this.opts.talismanUrl) {
       this.sampleTalismanImage(this.opts.talismanUrl);
@@ -1271,6 +1281,95 @@ export class MiracleParticles3DEngine {
       gift: sGift,
       supernova: sSupernova,
     };
+    if (this.portraitSamples) this.applyPortraitFormation(this.portraitSamples);
+  }
+
+  /** Sample the transparent art into real 3D points; no image plane is displayed. */
+  private loadConstellationPortrait(): void {
+    const img = new Image();
+    img.onload = () => {
+      if (this.destroyed) return;
+      try {
+        const width = 144;
+        const height = 180;
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, width, height);
+        const pixels = ctx.getImageData(0, 0, width, height).data;
+        const samples: PortraitSample[] = [];
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const offset = (y * width + x) * 4;
+            if (pixels[offset + 3] < 100) continue;
+            samples.push({
+              x: (x / width - 0.5) * 3.45,
+              y: (0.5 - y / height) * 4.30 + 0.55,
+              r: pixels[offset] / 255,
+              g: pixels[offset + 1] / 255,
+              b: pixels[offset + 2] / 255,
+            });
+          }
+        }
+        if (samples.length < 100) return;
+        this.portraitSamples = samples;
+        this.applyPortraitFormation(samples);
+        if (this.constellationGroup) this.constellationGroup.visible = false;
+        if (this.currentStage === 'constellation') this.transitionTo('constellation', 1.0);
+      } catch {
+        // Keep the procedural star map if image sampling is unavailable.
+      }
+    };
+    img.src = ASSETS.daxian.constellationPortrait;
+  }
+
+  private applyPortraitFormation(samples: PortraitSample[]): void {
+    const body = this.bodyFormations?.constellation;
+    const sparkle = this.sparkleFormations?.constellation;
+    if (!body || !sparkle || samples.length === 0) return;
+    for (let i = 0; i < BODY_COUNT; i++) {
+      const p = samples[Math.floor((i * samples.length) / BODY_COUNT) % samples.length];
+      const k = i * 3;
+      const nx = p.x / 1.72;
+      const ny = (p.y - 0.55) / 2.15;
+      // A shallow curved relief gives the portrait parallax when the player drags.
+      const relief = Math.max(0, 1 - nx * nx * 0.65 - ny * ny * 0.45);
+      body.pos[k] = p.x + (Math.random() - 0.5) * 0.018;
+      body.pos[k + 1] = p.y + (Math.random() - 0.5) * 0.018;
+      body.pos[k + 2] = relief * 0.42 + (Math.random() - 0.5) * 0.08;
+      body.col[k] = 0.045 + p.r * 0.82;
+      body.col[k + 1] = 0.045 + p.g * 0.80;
+      body.col[k + 2] = 0.065 + p.b * 0.84;
+      body.size[i] = 4.5 + Math.random() * 1.0;
+      body.alpha[i] = 0.86;
+    }
+    for (let i = 0; i < SPARKLE_COUNT; i++) {
+      const k = i * 3;
+      if (i < 850) {
+        const p = samples[Math.floor(Math.random() * samples.length)];
+        sparkle.pos[k] = p.x + (Math.random() - 0.5) * 0.05;
+        sparkle.pos[k + 1] = p.y + (Math.random() - 0.5) * 0.05;
+        sparkle.pos[k + 2] = 0.36 + Math.random() * 0.16;
+        sparkle.col[k] = 0.25 + p.r * 0.48;
+        sparkle.col[k + 1] = 0.30 + p.g * 0.48;
+        sparkle.col[k + 2] = 0.38 + p.b * 0.48;
+        sparkle.size[i] = 2.2 + Math.random() * 1.3;
+        sparkle.role[i] = 0.25;
+      } else {
+        const a = Math.random() * Math.PI * 2;
+        const radius = 2.3 + Math.random() * 1.9;
+        sparkle.pos[k] = Math.cos(a) * radius;
+        sparkle.pos[k + 1] = Math.sin(a) * radius + 0.55;
+        sparkle.pos[k + 2] = -0.45 - Math.random() * 0.65;
+        sparkle.col[k] = 0.42;
+        sparkle.col[k + 1] = 0.68;
+        sparkle.col[k + 2] = 0.95;
+        sparkle.size[i] = i % 37 === 0 ? 6.0 : 2.0 + Math.random() * 1.5;
+        sparkle.role[i] = i % 37 === 0 ? 0.86 : 0.20;
+      }
+    }
   }
 
   private sampleTalismanImage(url: string): void {
@@ -1615,7 +1714,7 @@ export class MiracleParticles3DEngine {
       this.sparkleMat.uniforms.uSwirlPower.value = swirl;
     }
 
-    if (this.constellationGroup) this.constellationGroup.visible = stage === 'constellation';
+    if (this.constellationGroup) this.constellationGroup.visible = stage === 'constellation' && !this.portraitSamples;
     if (this.ornamentGroup) this.ornamentGroup.visible = stage === 'tree';
     if (this.treeAuraGroup) this.treeAuraGroup.visible = stage === 'tree';
     if (this.galaxyAuraSprite) this.galaxyAuraSprite.visible = stage === 'galaxy';
@@ -1857,7 +1956,10 @@ export class MiracleParticles3DEngine {
       this.lastPy = e.clientY;
       this.dragTotal += Math.hypot(dx, dy);
 
-      if (this.currentStage !== 'constellation') {
+      if (this.currentStage === 'constellation' && this.portraitSamples) {
+        this.rotY = Math.max(-0.28, Math.min(0.28, this.rotY + dx * 0.003));
+        this.rotX = Math.max(-0.18, Math.min(0.18, this.rotX + dy * 0.002));
+      } else if (this.currentStage !== 'constellation') {
         this.rotY += dx * 0.0085;
         this.rotVelY = dx * 0.14;
         this.rotX = Math.max(-0.40, Math.min(0.46, this.rotX + dy * 0.0036));
@@ -1916,6 +2018,10 @@ export class MiracleParticles3DEngine {
         this.pointerActive = Math.max(0, this.pointerActive - dt * 2.0);
         this.rotY += (this.autoRotateSpeed + this.rotVelY) * dt;
         this.rotVelY *= Math.pow(0.08, dt);
+        if (this.currentStage === 'constellation' && this.portraitSamples) {
+          this.rotY *= Math.pow(0.25, dt);
+          this.rotX += (0.02 - this.rotX) * Math.min(1, dt * 1.5);
+        }
       }
 
       if (this.worldGroup) {

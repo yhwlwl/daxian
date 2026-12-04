@@ -185,18 +185,18 @@ export class V4Act5ParticlesOverlay {
         <div class="a5-whisper">
           ${
             done
-              ? '戴着方框眼镜的大仙兔星座亮满阿尔卑斯夜空了！'
-              : `在夜空轻轻划过一笔，一并点亮大仙兔的耳朵、方框眼镜与笑脸（${this.constellationLit}/${this.constellationTotal}）。`
+              ? '星尘聚起了大仙的模样。轻拖夜空，可以从不同角度看看这道星光。'
+              : '在夜空轻轻划过一笔，让星尘聚起大仙的模样。'
           }
         </div>
         <div class="a5-btn-row">
           ${
             !done
-              ? `<button type="button" class="btn-ghost a5-sub-btn" id="a5AutoConnectBtn">✨ 一键全亮</button>`
+              ? `<button type="button" class="btn-ghost a5-sub-btn" id="a5AutoConnectBtn">✨ 聚起星尘</button>`
               : ''
           }
           <button type="button" class="btn-gold a5-cta" id="a5NextTreeBtn" ${done ? '' : 'disabled'}>
-            ${done ? '🎄 星河聚合 · 升起雪山圣诞树' : `✨ 轻划夜空点亮星座 (${this.constellationLit}/${this.constellationTotal})`}
+            ${done ? '🎄 星河聚合 · 升起雪山圣诞树' : '✨ 轻划夜空聚起星尘'}
           </button>
         </div>
       `;

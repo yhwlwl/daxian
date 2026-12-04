@@ -12,6 +12,7 @@ export const ASSETS = {
   daxian: {
     avatar: './assets/daxian_avatar.jpg',
     traveler: './assets/daxian_traveler.png',
+    constellationPortrait: './assets/daxian_constellation_portrait.png',
   },
   tan: {
     /** Temporary placeholder portrait — swap once Tan Daoyou's final design is finalized. */

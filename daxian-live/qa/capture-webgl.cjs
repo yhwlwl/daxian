@@ -32,8 +32,12 @@ async function main() {
     const page = await browser.newPage();
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     const errors = [];
+    const failedResponses = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
+    page.on('response', (response) => {
+      if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`);
+    });
     await page.goto('http://127.0.0.1:4173/webgl-qa.html', { waitUntil: 'networkidle0', timeout: 45000 });
     await page.waitForSelector('#act5CanvasHost canvas', { timeout: 30000 });
     const info = await page.evaluate(() => {
@@ -69,6 +73,16 @@ async function main() {
     await page.waitForSelector('#a5NextTreeBtn:not([disabled])', { visible: true });
     await sleep(3500);
     await capture('02-constellation');
+    const portraitLoaded = await page.evaluate(() => performance.getEntriesByType('resource')
+      .some((entry) => entry.name.includes('daxian_constellation_portrait.png')));
+    if (!portraitLoaded || failedResponses.some((url) => url.includes('daxian_constellation_portrait.png'))) {
+      throw new Error('Particle portrait source failed to load');
+    }
+    await page.mouse.move(170, 360);
+    await page.mouse.down();
+    await page.mouse.move(248, 373, { steps: 8 });
+    await capture('02b-constellation-angled');
+    await page.mouse.up();
 
     await page.click('#a5NextTreeBtn');
     await page.waitForSelector('#a5NextGiftBtn', { visible: true });
@@ -94,6 +108,7 @@ async function main() {
       viewport: { width: 390, height: 844, deviceScaleFactor: 1 },
       screenshots: shots.map(({ name }) => `${name}.png`),
       errors,
+      failedResponses,
       note: 'Isolated component fixture, software rendering; this is not a physical phone or full-story run.',
     }, null, 2));
 
