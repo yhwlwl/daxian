@@ -1342,8 +1342,10 @@ export class MiracleParticles3DEngine {
       body.col[k] = 0.045 + p.r * 0.82;
       body.col[k + 1] = 0.045 + p.g * 0.80;
       body.col[k + 2] = 0.065 + p.b * 0.84;
-      body.size[i] = 4.5 + Math.random() * 1.0;
-      body.alpha[i] = 0.86;
+      // Dense enough for the eyes, hat and mouth to read at phone size while
+      // retaining visible point edges instead of drawing a flat image plane.
+      body.size[i] = 8.4 + Math.random() * 1.0;
+      body.alpha[i] = 0.97;
     }
     for (let i = 0; i < SPARKLE_COUNT; i++) {
       const k = i * 3;
@@ -1897,7 +1899,9 @@ export class MiracleParticles3DEngine {
     if (this.raycaster.ray.intersectPlane(this.hitPlane, hit)) {
       this.worldGroup.worldToLocal(hit);
       this.pointer3D.copy(hit);
-      this.pointerActive = 1.0;
+      // On the portrait, dragging tilts the relief instead of tearing a hole
+      // through the face. Other stages keep their interactive particle force.
+      this.pointerActive = this.currentStage === 'constellation' && this.portraitSamples ? 0 : 1.0;
 
       if (this.currentStage === 'constellation') {
         DAXIAN_CONSTELLATION_PTS.forEach((pt, idx) => {
