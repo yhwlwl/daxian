@@ -485,6 +485,9 @@ export class MiracleParticles3DEngine {
   private litStars = new Set<number>();
   private constellationDone = false;
   private portraitSamples: PortraitSample[] | null = null;
+  private portraitDetailPoints: THREE.Points | null = null;
+  private portraitDetailGeo: THREE.BufferGeometry | null = null;
+  private portraitDetailMat: THREE.ShaderMaterial | null = null;
 
   private textureLoader = new THREE.TextureLoader();
   private ornamentSprites = new Map<
@@ -1316,6 +1319,7 @@ export class MiracleParticles3DEngine {
         if (samples.length < 100) return;
         this.portraitSamples = samples;
         this.applyPortraitFormation(samples);
+        this.buildPortraitDetails(samples);
         if (this.constellationGroup) this.constellationGroup.visible = false;
         if (this.currentStage === 'constellation') this.transitionTo('constellation', 1.0);
       } catch {
@@ -1342,10 +1346,8 @@ export class MiracleParticles3DEngine {
       body.col[k] = 0.045 + p.r * 0.82;
       body.col[k + 1] = 0.045 + p.g * 0.80;
       body.col[k + 2] = 0.065 + p.b * 0.84;
-      // Dense enough for the eyes, hat and mouth to read at phone size while
-      // retaining visible point edges instead of drawing a flat image plane.
-      body.size[i] = 8.4 + Math.random() * 1.0;
-      body.alpha[i] = 0.97;
+      body.size[i] = 4.6 + Math.random() * 0.8;
+      body.alpha[i] = 0.90;
     }
     for (let i = 0; i < SPARKLE_COUNT; i++) {
       const k = i * 3;
@@ -1372,6 +1374,56 @@ export class MiracleParticles3DEngine {
         sparkle.role[i] = i % 37 === 0 ? 0.86 : 0.20;
       }
     }
+  }
+
+  /** Additional fine particles are shown only for the portrait, leaving the tree budget unchanged. */
+  private buildPortraitDetails(samples: PortraitSample[]): void {
+    if (!this.worldGroup || !this.bodyMat || this.portraitDetailPoints) return;
+    const count = 30000;
+    const pos = new Float32Array(count * 3);
+    const color = new Float32Array(count * 3);
+    const size = new Float32Array(count);
+    const phase = new Float32Array(count);
+    const alpha = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const p = samples[Math.floor((i * samples.length) / count)];
+      const k = i * 3;
+      const nx = p.x / 1.72;
+      const ny = (p.y - 0.55) / 2.15;
+      const relief = Math.max(0, 1 - nx * nx * 0.65 - ny * ny * 0.45);
+      pos[k] = p.x + (Math.random() - 0.5) * 0.02;
+      pos[k + 1] = p.y + (Math.random() - 0.5) * 0.02;
+      pos[k + 2] = relief * 0.42 + (Math.random() - 0.5) * 0.08;
+      color[k] = 0.045 + p.r * 0.82;
+      color[k + 1] = 0.045 + p.g * 0.80;
+      color[k + 2] = 0.065 + p.b * 0.84;
+      size[i] = 4.4 + Math.random() * 0.6;
+      phase[i] = Math.random();
+      alpha[i] = 0.90;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aTargetPos', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('aColorA', new THREE.BufferAttribute(color, 3));
+    geo.setAttribute('aColorB', new THREE.BufferAttribute(new Float32Array(color), 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+    const mat = this.bodyMat.clone();
+    mat.fragmentShader = BODY_FRAGMENT_SHADER
+      .replace('varying vec3 vColor;', 'uniform float uPortraitOpacity;\n  varying vec3 vColor;')
+      .replace('gl_FragColor = vec4(col, alpha);', 'gl_FragColor = vec4(col, alpha * uPortraitOpacity);');
+    mat.uniforms.uPortraitOpacity = { value: 0 };
+    mat.uniforms.uMorph.value = 1;
+    mat.uniforms.uPointerActive.value = 0;
+    mat.uniforms.uSupernova.value = 0;
+    const points = new THREE.Points(geo, mat);
+    points.visible = this.currentStage === 'constellation';
+    points.renderOrder = 2;
+    this.worldGroup.add(points);
+    this.portraitDetailGeo = geo;
+    this.portraitDetailMat = mat;
+    this.portraitDetailPoints = points;
   }
 
   private sampleTalismanImage(url: string): void {
@@ -1717,6 +1769,7 @@ export class MiracleParticles3DEngine {
     }
 
     if (this.constellationGroup) this.constellationGroup.visible = stage === 'constellation' && !this.portraitSamples;
+    if (this.portraitDetailPoints) this.portraitDetailPoints.visible = stage === 'constellation';
     if (this.ornamentGroup) this.ornamentGroup.visible = stage === 'tree';
     if (this.treeAuraGroup) this.treeAuraGroup.visible = stage === 'tree';
     if (this.galaxyAuraSprite) this.galaxyAuraSprite.visible = stage === 'galaxy';
@@ -1930,6 +1983,7 @@ export class MiracleParticles3DEngine {
     this.composer.setSize(w, h);
     if (this.bloomPass) this.bloomPass.setSize(w, h);
     if (this.bodyMat) this.bodyMat.uniforms.uPixelRatio.value = dpr;
+    if (this.portraitDetailMat) this.portraitDetailMat.uniforms.uPixelRatio.value = dpr;
     if (this.sparkleMat) this.sparkleMat.uniforms.uPixelRatio.value = dpr;
   };
 
@@ -2070,6 +2124,12 @@ export class MiracleParticles3DEngine {
       };
       updateUniforms(this.bodyMat);
       updateUniforms(this.sparkleMat);
+      if (this.portraitDetailMat) {
+        this.portraitDetailMat.uniforms.uTime.value = this.elapsed;
+        this.portraitDetailMat.uniforms.uPortraitOpacity.value = this.currentStage === 'constellation'
+          ? Math.max(0, Math.min(1, (this.morphProgress - 0.35) / 0.65))
+          : 0;
+      }
 
       if (this.composer) {
         this.composer.render();
@@ -2137,6 +2197,8 @@ export class MiracleParticles3DEngine {
     this.ornamentSprites.clear();
 
     this.glowTex?.dispose();
+    this.portraitDetailGeo?.dispose();
+    this.portraitDetailMat?.dispose();
     this.treeHeartAuraMat?.dispose();
     this.treeStarAuraMat?.dispose();
     (this.galaxyAuraSprite?.material as THREE.Material | undefined)?.dispose();
