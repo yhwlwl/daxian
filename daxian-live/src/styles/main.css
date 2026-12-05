@@ -6752,3 +6752,164 @@ body {
   animation: v54-chat-appear .35s ease 1.5s both;
 }
 @keyframes v54-chat-appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ================= V5.4 POLISH ADDITIONS ================= */
+.v54-ritual-aura {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 78%;
+  height: 84%;
+  transform: translate(-50%, -50%) scale(0.9);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 138, 0.34) 0%, rgba(255, 186, 76, 0.14) 55%, rgba(255, 186, 76, 0) 76%);
+  opacity: 0.42;
+  transition: transform 0.45s ease, opacity 0.45s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+.v54-ritual-aura.is-charging {
+  opacity: 0.96;
+  transform: translate(-50%, -50%) scale(1.16);
+}
+.v54-ritual-actors img { z-index: 1; }
+.v54-burp-bubble { z-index: 2; }
+.v54-belly-swell {
+  animation: v54-belly-swell 0.85s ease-in-out infinite alternate;
+  transform-origin: 55% 68%;
+}
+@keyframes v54-belly-swell {
+  from { transform: scale(1, 1); }
+  to { transform: scale(1.07, 0.96); }
+}
+.v54-belly-bounce {
+  animation: v54-belly-bounce 0.46s cubic-bezier(.22, 1.35, .42, 1) 1;
+  transform-origin: 55% 68%;
+}
+@keyframes v54-belly-bounce {
+  0% { transform: scale(1, 1) translateY(0); }
+  35% { transform: scale(1.09, 0.93) translateY(4px); }
+  70% { transform: scale(0.97, 1.04) translateY(-5px); }
+  100% { transform: scale(1, 1) translateY(0); }
+}
+.v54-ritual-shake {
+  animation: v54-ritual-shake 0.36s ease-out 1;
+}
+@keyframes v54-ritual-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 3px); }
+  45% { transform: translate(4px, -3px); }
+  70% { transform: translate(-3px, 2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v54-belly-swell, .v54-belly-bounce, .v54-ritual-shake { animation: none; }
+}
+
+.v54-hold-btn {
+  position: relative;
+  overflow: hidden;
+}
+.v54-hold-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(255, 248, 214, 0.72), rgba(255, 194, 72, 0.84));
+  pointer-events: none;
+  transition: width 0.06s linear;
+  z-index: 0;
+}
+.v54-hold-label {
+  position: relative;
+  z-index: 1;
+}
+
+.v4-scene-top-pill.v4-wind-top-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  border-radius: 16px;
+  padding: 8px 12px;
+  width: calc(100% - 24px);
+  max-width: 560px;
+  align-self: center;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.v4-wind-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.v4-wind-top-row > span:first-child {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffe7b2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.v4-wind-lanes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+.v4-wind-lane-pill {
+  font-size: 11px;
+  line-height: 1.25;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 152, 0.24);
+  background: rgba(255, 240, 214, 0.10);
+  color: rgba(255, 240, 216, 0.76);
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+.v4-wind-lane-pill.active {
+  background: #f2c96d;
+  border-color: #ffe8b0;
+  color: #2a1810;
+  font-weight: 700;
+  transform: scale(1.03);
+}
+.v4-wind-progress {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.v4-wind-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffca6b, #fff0ba);
+  transition: width 0.08s linear;
+}
+@media (orientation: portrait) and (max-width: 420px) {
+  .v4-scene-top-pill.v4-wind-top-bar { padding: 7px 10px; gap: 5px; }
+  .v4-wind-top-row { gap: 5px; }
+  .v4-wind-lane-pill { font-size: 10px; padding: 2px 5px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .v4-act2-shell:has(.v4-wind-stage-wrap) .v4-scene-top-pill.v4-wind-top-bar {
+    top: 8px;
+    left: 10px;
+    transform: none;
+    width: min(460px, calc(100% - 20px));
+    padding: 6px 10px;
+    margin: 0;
+  }
+}
+
+.v54-ride-signal {
+  z-index: 4;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}

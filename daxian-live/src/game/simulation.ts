@@ -187,6 +187,9 @@ export interface SimCallbacks {
       | 'pig_win'
       | 'pig_miss'
       | 'christmas'
+      | 'burp'
+      | 'pop'
+      | 'sneeze'
   ) => void;
 }
 

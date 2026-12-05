@@ -216,4 +216,51 @@ export class SoundEngine {
       this.playTone(freq * 2, 0.25, 'triangle', 0.035, undefined, times[i]);
     });
   }
+
+  public playBurp(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    // Comical rounded penguin belly burp wobble
+    this.playTone(135, 0.14, 'sawtooth', 0.08, 195, 0);
+    this.playTone(180, 0.16, 'triangle', 0.11, 108, 0.07);
+  }
+
+  public playPop(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    this.playTone(460, 0.07, 'sine', 0.15, 920, 0);
+    this.playTone(920, 0.045, 'triangle', 0.08, 220, 0.02);
+  }
+
+  public playSneeze(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    try {
+      const len = Math.floor(this.ctx.sampleRate * 0.18);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.3);
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1850;
+      filter.Q.value = 1.2;
+      const gain = this.ctx.createGain();
+      const now = this.ctx.currentTime + 0.04;
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(now);
+      this.playTone(480, 0.08, 'triangle', 0.07, 740, 0);
+    } catch {}
+  }
 }

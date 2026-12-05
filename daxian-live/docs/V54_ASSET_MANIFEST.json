@@ -140,7 +140,7 @@
       ],
       "transparent": true,
       "acceptance": "样片，需逐镜头验收",
-      "notes": "伸懒腰只有 4 个独立姿态，重复补至 8 帧"
+      "notes": "已重建渐进 8 帧拉伸曲线、统一躯干质心 X=192 与脚底基线（清除重复静态帧与重影）"
     },
     {
       "assetId": "penguin_sunglasses",
@@ -420,7 +420,7 @@
       ],
       "transparent": true,
       "acceptance": "样片，需逐镜头验收",
-      "notes": "伸懒腰只有 4 个独立姿态，重复补至 8 帧"
+      "notes": "已重建渐进 8 帧拉伸曲线、统一躯干质心 X=192 与脚底基线（清除重复静态帧与重影）"
     },
     {
       "assetId": "rabbit_sunglasses",
@@ -476,7 +476,35 @@
       ],
       "transparent": true,
       "acceptance": "样片，需逐镜头验收",
-      "notes": ""
+      "notes": "已完成躯干质心 X=192 与脚底基线稳定化处理"
+    },
+    {
+      "assetId": "rabbit_walk_left",
+      "files": [
+        "public/assets/v54/rabbit_walk_left/01.webp",
+        "public/assets/v54/rabbit_walk_left/02.webp",
+        "public/assets/v54/rabbit_walk_left/03.webp",
+        "public/assets/v54/rabbit_walk_left/04.webp",
+        "public/assets/v54/rabbit_walk_left/05.webp",
+        "public/assets/v54/rabbit_walk_left/06.webp",
+        "public/assets/v54/rabbit_walk_left/07.webp",
+        "public/assets/v54/rabbit_walk_left/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / rabbit_walk",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 8,
+      "anchorNormalized": [
+        0.5,
+        0.97
+      ],
+      "transparent": true,
+      "acceptance": "已接入；左向步态保留帽牌正向「大仙」字样",
+      "notes": "由 rabbit_walk 水平镜像并保留黑色帽牌正向「大仙」文字重建，避免文字镜像反转"
     },
     {
       "assetId": "coast",
@@ -1136,14 +1164,15 @@
         "public/assets/v54/prop_glasses_rabbit.webp"
       ],
       "dimensions": [
-        384,
-        252
+        400,
+        215
       ],
       "reference": "对应的角色、道具或场景参考；详见提示词记录",
       "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
       "frames": 1,
       "transparent": true,
-      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收",
+      "notes": "已清除底部游离蓝色伞尖碎块并裁正边界（400x215），解决试镜时大仙下巴蓝点瑕疵"
     },
     {
       "assetId": "prop_glasses_rack",

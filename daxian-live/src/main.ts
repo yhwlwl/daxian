@@ -532,6 +532,9 @@ class DaxianLiveApp {
       case 'pig_win': this.sound.playPiggyOink(true); break;
       case 'pig_miss': this.sound.playPiggyOink(false); break;
       case 'christmas': this.sound.playChristmasChime(); break;
+      case 'burp': this.sound.playBurp(); break;
+      case 'pop': this.sound.playPop(); break;
+      case 'sneeze': this.sound.playSneeze(); break;
     }
   }
 

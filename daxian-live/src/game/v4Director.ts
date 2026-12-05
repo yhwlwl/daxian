@@ -64,6 +64,9 @@ export interface V4DirectorHost {
       | 'coin'
       | 'wood'
       | 'rocket'
+      | 'burp'
+      | 'pop'
+      | 'sneeze'
   ) => void;
   onProgressPersisted: (progress: V4StoryProgress) => void;
   onTalismanAdded: (dataUrl: string, label: string) => void;

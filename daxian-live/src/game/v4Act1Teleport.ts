@@ -1,5 +1,6 @@
 import { ASSETS } from './assets';
 import { TalismanDrawer } from './talisman';
+import { drawSmoothSprite } from './v54Animator';
 import {
   BroadcastChronicle,
   BroadcastStats,
@@ -8,7 +9,7 @@ import {
 } from '../types';
 
 export interface V4Act1Callbacks {
-  onSound?: (sfx: 'shaker' | 'glint' | 'magic' | 'christmas' | 'stamp' | 'mic' | 'boing') => void;
+  onSound?: (sfx: 'shaker' | 'glint' | 'magic' | 'christmas' | 'stamp' | 'mic' | 'boing' | 'burp') => void;
   onProgressChange: (patch: Partial<V4StoryProgress>) => void;
   onTalismanAdded: (dataUrl: string, label: string) => void;
   onMoment: (moment: string) => void;
@@ -278,9 +279,10 @@ export class V4Act1Overlay {
           : '';
     this.root.innerHTML = `
       <div class="v4-act1-backdrop"></div>
-      <div class="v54-ritual-scene" style="background-image:linear-gradient(180deg,rgba(30,15,10,.27),rgba(25,13,10,.62)),url('./assets/studio_bg_cutout.png')">
+      <div class="v54-ritual-scene" id="v54RitualScene" style="background-image:linear-gradient(180deg,rgba(30,15,10,.27),rgba(25,13,10,.62)),url('./assets/studio_bg_cutout.png')">
         <div class="v54-ritual-head">直播间 · 传送准备</div>
-        <div class="v54-ritual-actors" aria-label="大仙与谭企鹅准备传送">
+        <div class="v54-ritual-actors ${step === 'eyes' ? 'is-chanting' : ''}" id="v54RitualActors" aria-label="大仙与谭企鹅准备传送">
+          <div class="v54-ritual-aura" id="v54RitualAura"></div>
           <img id="v54RitualRabbit" class="v54-ritual-rabbit" src="./assets/v54/rabbit_act/${rabbitFrame}.webp" alt="大仙" />
           ${showPenguin ? `<img id="v54RitualPenguin" class="v54-ritual-penguin ${step === 'summon' ? 'v54-ritual-emerge' : ''}" src="./assets/v54/penguin_act/${penguinFrame}.webp" alt="谭企鹅" />` : ''}
           ${step === 'burp' ? '<div id="v54BurpBubble" class="v54-burp-bubble" hidden>嗝——！</div>' : ''}
@@ -290,31 +292,78 @@ export class V4Act1Overlay {
         ${step === 'mantra' ? '<button type="button" class="btn-gold v54-ritual-action" id="v54BecomeGod">默念：我要做神</button>' : ''}
       </div>
     `;
-    this.root.querySelector('#v54CloseEyes')?.addEventListener('click', () => this.setRitualStep('summon'));
-    this.root.querySelector('#v54BecomeGod')?.addEventListener('click', () => this.setRitualStep('burp'));
+
+    const closeBtn = this.root.querySelector('#v54CloseEyes') as HTMLButtonElement | null;
+    if (closeBtn) {
+      let holdTimer = 0;
+      let triggered = false;
+      const fireEyes = () => {
+        if (triggered) return;
+        triggered = true;
+        window.clearTimeout(holdTimer);
+        this.cb.onSound?.('magic');
+        this.setRitualStep('summon');
+      };
+      closeBtn.addEventListener('pointerdown', () => {
+        this.root.querySelector('#v54RitualAura')?.classList.add('is-charging');
+        holdTimer = window.setTimeout(fireEyes, 850);
+      });
+      closeBtn.addEventListener('pointercancel', () => {
+        window.clearTimeout(holdTimer);
+        this.root.querySelector('#v54RitualAura')?.classList.remove('is-charging');
+      });
+      closeBtn.addEventListener('click', fireEyes);
+    }
+
+    this.root.querySelector('#v54BecomeGod')?.addEventListener('click', () => {
+      this.cb.onSound?.('glint');
+      this.setRitualStep('burp');
+    });
 
     if (step === 'summon') {
-      this.later(2400, () => {
+      const penguinEl = this.root.querySelector('#v54RitualPenguin') as HTMLImageElement | null;
+      let bellyTapped = false;
+      penguinEl?.addEventListener('click', () => {
+        if (bellyTapped || !penguinEl) return;
+        bellyTapped = true;
+        this.cb.onSound?.('boing');
+        penguinEl.classList.remove('v54-belly-bounce');
+        void penguinEl.offsetWidth;
+        penguinEl.classList.add('v54-belly-bounce');
+      });
+      this.later(2200, () => {
         const rabbit = this.root.querySelector('#v54RitualRabbit') as HTMLImageElement | null;
         if (rabbit) rabbit.src = './assets/v54/rabbit_act/06.webp';
       });
-      this.later(4500, () => this.setRitualStep('mantra'));
+      this.later(4200, () => this.setRitualStep('mantra'));
     } else if (step === 'burp') {
-      const frames = ['02', '03', '04', '05', '01'];
-      frames.forEach((frame, i) => this.later(500 + i * 420, () => {
-        const penguin = this.root.querySelector('#v54RitualPenguin') as HTMLImageElement | null;
-        if (penguin) penguin.src = `./assets/v54/penguin_act/${frame}.webp`;
-        if (i === 2) {
-          const bubble = this.root.querySelector('#v54BurpBubble') as HTMLElement | null;
-          if (bubble) bubble.hidden = false;
-          this.cb.onSound?.('boing');
-        }
-      }));
-      this.later(2200, () => {
+      const penguinEl = this.root.querySelector('#v54RitualPenguin') as HTMLImageElement | null;
+      const sceneEl = this.root.querySelector('#v54RitualScene') as HTMLElement | null;
+      // 1. Belly swell inhale (0..0.55s)
+      this.later(150, () => {
+        penguinEl?.classList.add('v54-belly-swell');
+        if (penguinEl) penguinEl.src = './assets/v54/penguin_act/02.webp';
+      });
+      // 2. Comedic silence hold -> crisp burp! (0.95s)
+      this.later(950, () => {
+        if (penguinEl) penguinEl.src = './assets/v54/penguin_act/04.webp';
+        penguinEl?.classList.remove('v54-belly-swell');
+        penguinEl?.classList.add('v54-belly-bounce');
+        sceneEl?.classList.add('v54-ritual-shake');
+        const bubble = this.root.querySelector('#v54BurpBubble') as HTMLElement | null;
+        if (bubble) bubble.hidden = false;
+        this.cb.onSound?.('burp');
+      });
+      // 3. Smug return pose -> Daxian deadpan half-beat -> delighted smile
+      this.later(1550, () => {
+        if (penguinEl) penguinEl.src = './assets/v54/penguin_act/05.webp';
+      });
+      this.later(1850, () => {
         const rabbit = this.root.querySelector('#v54RitualRabbit') as HTMLImageElement | null;
         if (rabbit) rabbit.src = './assets/v54/rabbit_act/07.webp';
+        if (penguinEl) penguinEl.src = './assets/v54/penguin_act/01.webp';
       });
-      this.later(3400, () => this.setRitualStep('cast'));
+      this.later(3150, () => this.setRitualStep('cast'));
     }
   }
 
@@ -374,7 +423,7 @@ export class V4Act1Overlay {
     this.root.querySelector('.v4-cast-talisman-img')?.addEventListener('click', cast);
   }
 
-  /** Real Canvas spiral spatial distortion & light-refraction warp out of the live studio */
+  /** Smooth Canvas spatial portal opening & 60 FPS three-traveler entry into LA coast */
   private async runSpatialWarpTransition(): Promise<void> {
     this.warping = true;
     const button = this.root.querySelector('#act1CastWarpBtn') as HTMLButtonElement | null;
@@ -429,105 +478,129 @@ export class V4Act1Overlay {
 
     let elapsed = 0;
     let last = performance.now();
-    const duration = 3700;
+    const duration = 3900;
 
     const frame = (now: number) => {
       if (document.hidden) { last = now; this.rafId = requestAnimationFrame(frame); return; }
       elapsed += Math.min(200, Math.max(0, now - last));
       last = now;
       const t = Math.min(1, elapsed / duration);
-      const ease = t * t * (3 - 2 * t);
+      const portalT = Math.max(0, Math.min(1, (t - 0.14) / 0.86));
+      const ease = portalT * portalT * (3 - 2 * portalT);
 
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, w, h);
 
-      // Retain the studio under the opening portal instead of cutting to a blank screen.
+      // Retain studio interior beneath the opening portal
       const studioScale = Math.max(w / studio.naturalWidth, h / studio.naturalHeight);
       const sw = studio.naturalWidth * studioScale, sh = studio.naturalHeight * studioScale;
       ctx.drawImage(studio, (w - sw) / 2, (h - sh) / 2, sw, sh);
 
-      // Deep indigo-amber vortex wash
       const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 10, w * 0.5, h * 0.48, h * 0.72);
-      bgGrad.addColorStop(0, `rgba(255, 232, 165, ${0.25 + ease * 0.75})`);
-      bgGrad.addColorStop(0.45, `rgba(220, 125, 45, ${0.42 + ease * 0.45})`);
-      bgGrad.addColorStop(1, `rgba(18, 11, 24, ${0.75 + ease * 0.25})`);
-      ctx.globalAlpha = Math.min(.92, .16 + ease * .76);
+      bgGrad.addColorStop(0, `rgba(255, 232, 165, ${0.20 + ease * 0.65})`);
+      bgGrad.addColorStop(0.45, `rgba(220, 125, 45, ${0.32 + ease * 0.48})`);
+      bgGrad.addColorStop(1, `rgba(18, 11, 24, ${0.55 + ease * 0.35})`);
+      ctx.globalAlpha = Math.min(0.88, 0.14 + ease * 0.74);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
       ctx.globalAlpha = 1;
 
-      // Spiraling spatial distortion rings
-      ctx.translate(w * 0.5, h * 0.48);
-      const opening = Math.max(w, h) * (0.025 + ease * .72);
+      const cx = w * 0.5;
+      const cy = h * 0.48;
+      const opening = Math.max(8, Math.max(w, h) * (0.02 + ease * 0.78));
+
+      // Coast preview visible inside portal circle (aligned to landing left side)
       ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, opening, 0, Math.PI * 2); ctx.clip();
-      const coastScale = Math.max(opening * 2 / coast.naturalWidth, opening * 2 / coast.naturalHeight);
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      ctx.arc(0, 0, opening, 0, Math.PI * 2);
+      ctx.clip();
+      const coastScale = Math.max(h / coast.naturalHeight, (opening * 2) / coast.naturalHeight);
       const cw = coast.naturalWidth * coastScale, ch = coast.naturalHeight * coastScale;
-      ctx.drawImage(coast, -cw * .5, -ch * .5, cw, ch);
+      ctx.drawImage(coast, -w * 0.5, -h * 0.48, cw, ch);
       ctx.restore();
-      for (let i = 0; i < 16; i++) {
-        const ringPhase = (i / 16 + t * 1.8) % 1;
-        const radius = (1 - ringPhase) * Math.max(w, h) * 0.72 + 12;
+
+      // Spiraling light rings framing the portal edge
+      ctx.save();
+      ctx.translate(cx, cy);
+      for (let i = 0; i < 14; i++) {
+        const ringPhase = (i / 14 + t * 1.9) % 1;
+        const radius = opening * (0.88 + ringPhase * 0.35);
         ctx.save();
-        ctx.rotate(t * 5.2 + i * 0.42);
+        ctx.rotate(t * 4.8 + i * 0.45);
         ctx.strokeStyle = i % 2 === 0
-          ? `rgba(255, 224, 130, ${ringPhase * 0.7})`
-          : `rgba(120, 225, 255, ${ringPhase * 0.48})`;
-        ctx.lineWidth = 2 + ringPhase * 4;
+          ? `rgba(255, 224, 130, ${(1 - ringPhase) * 0.75})`
+          : `rgba(120, 225, 255, ${(1 - ringPhase) * 0.52})`;
+        ctx.lineWidth = 2 + (1 - ringPhase) * 3.5;
         ctx.beginPath();
-        ctx.arc(0, 0, radius, 0, Math.PI * 1.45);
+        ctx.arc(0, 0, radius, 0, Math.PI * 1.35);
         ctx.stroke();
         ctx.restore();
       }
+      ctx.restore();
 
-      // Three independently animated travelers step into the same opening.
-      if (t >= .25 && t < .93) {
-        const enter = Math.max(0, Math.min(1, (t - .25) / .62));
-        const frameIndex = Math.floor(elapsed / 120) % 8;
+      // Three travelers walk smoothly WITH velocity-driven 60fps strides right INTO the portal
+      if (t >= 0.22 && t < 0.94) {
+        const enter = Math.max(0, Math.min(1, (t - 0.22) / 0.64));
         const unit = Math.min(w / 390, h / 650, 1.5);
+        const stride = (elapsed * 0.009) * 8;
         const specs = [
-          { x: -w * .31, y: h * .30, size: 145, foot: .97 },
-          { x: w * .27, y: h * .31, size: 110, foot: .95 },
-          { x: -w * .43, y: h * .34, size: 90, foot: .84 },
+          { x0: w * 0.22, y0: h * 0.80, size: 148, foot: 0.97, delay: 0.0 },
+          { x0: w * 0.74, y0: h * 0.81, size: 112, foot: 0.95, delay: 0.08 },
+          { x0: w * 0.14, y0: h * 0.84, size: 92, foot: 0.84, delay: 0.15 },
         ];
-        travelers.forEach((frames, i) => {
-          const img = frames[frameIndex];
-          const p = Math.max(0, Math.min(1, (enter - i * .09) / (1 - i * .09)));
-          const size = specs[i].size * unit * (1 - .65 * p);
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, Math.min(1, (1 - p) * 4));
-          ctx.drawImage(img, specs[i].x * (1 - p) - size / 2,
-            specs[i].y * (1 - p) - size * specs[i].foot, size, size);
-          ctx.restore();
+        // Clip characters into expanding portal after crossing portal plane
+        specs.forEach((sp, i) => {
+          const p = Math.max(0, Math.min(1, (enter - sp.delay) / (1 - sp.delay)));
+          const pe = p * p * (3 - 2 * p);
+          const ax = sp.x0 + (cx + (i - 1) * 16 * (1 - pe) - sp.x0) * pe;
+          const ay = sp.y0 + (cy + 36 * (1 - pe) - sp.y0) * pe;
+          const sz = sp.size * unit * (1 - 0.62 * pe);
+          const alpha = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
+          drawSmoothSprite(ctx, travelers[i], stride + i * 1.7, ax, ay, sz, sp.foot, {
+            alpha,
+            stepBounceAmp: 5 * unit * (1 - pe * 0.5),
+            stridePhase: stride + i * 1.7,
+            breathPhase: elapsed * 0.003 + i,
+            drawShadow: pe < 0.55,
+          });
         });
       }
 
-      // Spinning glowing talisman zooming into warp core
-      if (talUrl && talImg.complete && talImg.naturalWidth > 0) {
-        const scale = Math.max(0.08, (1 - ease * 0.85) * 0.55);
+      // Floating glowing talisman rising to ignite portal then dissolving into sparkles
+      const talT = Math.min(1, t / 0.34);
+      const talEase = talT * talT * (3 - 2 * talT);
+      const talFade = t < 0.30 ? 1 : Math.max(0, 1 - (t - 0.30) / 0.22);
+      if (talFade > 0.01) {
+        const ty = h * 0.72 + (cy - h * 0.72) * talEase;
+        const scale = 0.56 - talEase * 0.24;
         ctx.save();
-        ctx.rotate(ease * Math.PI * 3.4);
-        ctx.globalAlpha = Math.max(0, 1 - ease * 1.15);
-        const tw = 160 * scale;
-        const th = 240 * scale;
-        ctx.drawImage(talImg, -tw * 0.5, -th * 0.5, tw, th);
+        ctx.translate(cx, ty);
+        ctx.rotate(t * Math.PI * 1.6);
+        ctx.globalAlpha = talFade;
+        ctx.shadowColor = 'rgba(255, 214, 110, 0.85)';
+        ctx.shadowBlur = 18;
+        const tw = 150 * scale;
+        const th = 225 * scale;
+        if (talUrl && talImg.complete && talImg.naturalWidth > 0) {
+          ctx.drawImage(talImg, -tw * 0.5, -th * 0.5, tw, th);
+        } else {
+          ctx.fillStyle = '#f2ce70';
+          ctx.fillRect(-tw * 0.5, -th * 0.5, tw, th);
+        }
         ctx.restore();
       }
 
       // Caption near bottom
-      ctx.restore();
-      ctx.save();
-      ctx.scale(dpr, dpr);
       ctx.font = '800 15px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = `rgba(255, 250, 232, ${Math.min(1, t * 2.4)})`;
-      ctx.fillText(t < 0.65 ? '空间扭曲中 · 切入户外特别直播' : '即将抵达 · 洛杉矶海滨', w * 0.5, h * 0.82);
+      ctx.fillText(t < 0.58 ? '空间扭曲中 · 切入户外特别直播' : '即将抵达 · 洛杉矶海滨', w * 0.5, h * 0.84);
 
-      // A restrained warm transition keeps the coast visible through the opening.
-      if (t > 0.76) {
-        const flash = (t - 0.76) / 0.24;
-        ctx.fillStyle = `rgba(255, 205, 135, ${flash * 0.18})`;
+      if (t > 0.78) {
+        const flash = (t - 0.78) / 0.22;
+        ctx.fillStyle = `rgba(255, 210, 145, ${flash * 0.24})`;
         ctx.fillRect(0, 0, w, h);
       }
       ctx.restore();
