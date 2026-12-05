@@ -1,0 +1,1269 @@
+{
+  "version": "V5.4-dev",
+  "description": "生成资产清单；31 个手册组的覆盖和缺口见 V54_ASSET_AUDIT.md。",
+  "assets": [
+    {
+      "assetId": "penguin_act",
+      "files": [
+        "public/assets/v54/penguin_act/01.webp",
+        "public/assets/v54/penguin_act/02.webp",
+        "public/assets/v54/penguin_act/03.webp",
+        "public/assets/v54/penguin_act/04.webp",
+        "public/assets/v54/penguin_act/05.webp",
+        "public/assets/v54/penguin_act/06.webp",
+        "public/assets/v54/penguin_act/07.webp",
+        "public/assets/v54/penguin_act/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.95
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "penguin_recall",
+      "files": [
+        "public/assets/v54/penguin_recall/01.webp",
+        "public/assets/v54/penguin_recall/02.webp",
+        "public/assets/v54/penguin_recall/03.webp",
+        "public/assets/v54/penguin_recall/04.webp",
+        "public/assets/v54/penguin_recall/05.webp",
+        "public/assets/v54/penguin_recall/06.webp",
+        "public/assets/v54/penguin_recall/07.webp",
+        "public/assets/v54/penguin_recall/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.95
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "penguin_sit",
+      "files": [
+        "public/assets/v54/penguin_sit/01.webp",
+        "public/assets/v54/penguin_sit/02.webp",
+        "public/assets/v54/penguin_sit/03.webp",
+        "public/assets/v54/penguin_sit/04.webp",
+        "public/assets/v54/penguin_sit/05.webp",
+        "public/assets/v54/penguin_sit/06.webp",
+        "public/assets/v54/penguin_sit/07.webp",
+        "public/assets/v54/penguin_sit/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.88
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "penguin_slide",
+      "files": [
+        "public/assets/v54/penguin_slide/01.webp",
+        "public/assets/v54/penguin_slide/02.webp",
+        "public/assets/v54/penguin_slide/03.webp",
+        "public/assets/v54/penguin_slide/04.webp",
+        "public/assets/v54/penguin_slide/05.webp",
+        "public/assets/v54/penguin_slide/06.webp",
+        "public/assets/v54/penguin_slide/07.webp",
+        "public/assets/v54/penguin_slide/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.95
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "penguin_stretch",
+      "files": [
+        "public/assets/v54/penguin_stretch/01.webp",
+        "public/assets/v54/penguin_stretch/02.webp",
+        "public/assets/v54/penguin_stretch/03.webp",
+        "public/assets/v54/penguin_stretch/04.webp",
+        "public/assets/v54/penguin_stretch/05.webp",
+        "public/assets/v54/penguin_stretch/06.webp",
+        "public/assets/v54/penguin_stretch/07.webp",
+        "public/assets/v54/penguin_stretch/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.95
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": "伸懒腰只有 4 个独立姿态，重复补至 8 帧"
+    },
+    {
+      "assetId": "penguin_sunglasses",
+      "files": [
+        "public/assets/v54/penguin_sunglasses/01.webp",
+        "public/assets/v54/penguin_sunglasses/02.webp",
+        "public/assets/v54/penguin_sunglasses/03.webp",
+        "public/assets/v54/penguin_sunglasses/04.webp",
+        "public/assets/v54/penguin_sunglasses/05.webp",
+        "public/assets/v54/penguin_sunglasses/06.webp",
+        "public/assets/v54/penguin_sunglasses/07.webp",
+        "public/assets/v54/penguin_sunglasses/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.95
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "penguin_walk",
+      "files": [
+        "public/assets/v54/penguin_walk/01.webp",
+        "public/assets/v54/penguin_walk/02.webp",
+        "public/assets/v54/penguin_walk/03.webp",
+        "public/assets/v54/penguin_walk/04.webp",
+        "public/assets/v54/penguin_walk/05.webp",
+        "public/assets/v54/penguin_walk/06.webp",
+        "public/assets/v54/penguin_walk/07.webp",
+        "public/assets/v54/penguin_walk/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 8,
+      "anchorNormalized": [
+        0.5,
+        0.95
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "pig_confetti",
+      "files": [
+        "public/assets/v54/pig_confetti/01.webp",
+        "public/assets/v54/pig_confetti/02.webp",
+        "public/assets/v54/pig_confetti/03.webp",
+        "public/assets/v54/pig_confetti/04.webp",
+        "public/assets/v54/pig_confetti/05.webp",
+        "public/assets/v54/pig_confetti/06.webp",
+        "public/assets/v54/pig_confetti/07.webp",
+        "public/assets/v54/pig_confetti/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R2 / 本轮小红猪动作图",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.84
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "pig_run",
+      "files": [
+        "public/assets/v54/pig_run/01.webp",
+        "public/assets/v54/pig_run/02.webp",
+        "public/assets/v54/pig_run/03.webp",
+        "public/assets/v54/pig_run/04.webp",
+        "public/assets/v54/pig_run/05.webp",
+        "public/assets/v54/pig_run/06.webp",
+        "public/assets/v54/pig_run/07.webp",
+        "public/assets/v54/pig_run/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R2 / 本轮小红猪动作图",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 8,
+      "anchorNormalized": [
+        0.5,
+        0.84
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "pig_sit",
+      "files": [
+        "public/assets/v54/pig_sit/01.webp",
+        "public/assets/v54/pig_sit/02.webp",
+        "public/assets/v54/pig_sit/03.webp",
+        "public/assets/v54/pig_sit/04.webp",
+        "public/assets/v54/pig_sit/05.webp",
+        "public/assets/v54/pig_sit/06.webp",
+        "public/assets/v54/pig_sit/07.webp",
+        "public/assets/v54/pig_sit/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R2 / 本轮小红猪动作图",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.82
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "pig_sniff",
+      "files": [
+        "public/assets/v54/pig_sniff/01.webp",
+        "public/assets/v54/pig_sniff/02.webp",
+        "public/assets/v54/pig_sniff/03.webp",
+        "public/assets/v54/pig_sniff/04.webp",
+        "public/assets/v54/pig_sniff/05.webp",
+        "public/assets/v54/pig_sniff/06.webp",
+        "public/assets/v54/pig_sniff/07.webp",
+        "public/assets/v54/pig_sniff/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R2 / 本轮小红猪动作图",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.84
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "rabbit_act",
+      "files": [
+        "public/assets/v54/rabbit_act/01.webp",
+        "public/assets/v54/rabbit_act/02.webp",
+        "public/assets/v54/rabbit_act/03.webp",
+        "public/assets/v54/rabbit_act/04.webp",
+        "public/assets/v54/rabbit_act/05.webp",
+        "public/assets/v54/rabbit_act/06.webp",
+        "public/assets/v54/rabbit_act/07.webp",
+        "public/assets/v54/rabbit_act/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.97
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "rabbit_catch",
+      "files": [
+        "public/assets/v54/rabbit_catch/01.webp",
+        "public/assets/v54/rabbit_catch/02.webp",
+        "public/assets/v54/rabbit_catch/03.webp",
+        "public/assets/v54/rabbit_catch/04.webp",
+        "public/assets/v54/rabbit_catch/05.webp",
+        "public/assets/v54/rabbit_catch/06.webp",
+        "public/assets/v54/rabbit_catch/07.webp",
+        "public/assets/v54/rabbit_catch/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.97
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "rabbit_sit",
+      "files": [
+        "public/assets/v54/rabbit_sit/01.webp",
+        "public/assets/v54/rabbit_sit/02.webp",
+        "public/assets/v54/rabbit_sit/03.webp",
+        "public/assets/v54/rabbit_sit/04.webp",
+        "public/assets/v54/rabbit_sit/05.webp",
+        "public/assets/v54/rabbit_sit/06.webp",
+        "public/assets/v54/rabbit_sit/07.webp",
+        "public/assets/v54/rabbit_sit/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.9
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "rabbit_stretch",
+      "files": [
+        "public/assets/v54/rabbit_stretch/01.webp",
+        "public/assets/v54/rabbit_stretch/02.webp",
+        "public/assets/v54/rabbit_stretch/03.webp",
+        "public/assets/v54/rabbit_stretch/04.webp",
+        "public/assets/v54/rabbit_stretch/05.webp",
+        "public/assets/v54/rabbit_stretch/06.webp",
+        "public/assets/v54/rabbit_stretch/07.webp",
+        "public/assets/v54/rabbit_stretch/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.97
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": "伸懒腰只有 4 个独立姿态，重复补至 8 帧"
+    },
+    {
+      "assetId": "rabbit_sunglasses",
+      "files": [
+        "public/assets/v54/rabbit_sunglasses/01.webp",
+        "public/assets/v54/rabbit_sunglasses/02.webp",
+        "public/assets/v54/rabbit_sunglasses/03.webp",
+        "public/assets/v54/rabbit_sunglasses/04.webp",
+        "public/assets/v54/rabbit_sunglasses/05.webp",
+        "public/assets/v54/rabbit_sunglasses/06.webp",
+        "public/assets/v54/rabbit_sunglasses/07.webp",
+        "public/assets/v54/rabbit_sunglasses/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 2,
+      "anchorNormalized": [
+        0.5,
+        0.97
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "rabbit_walk",
+      "files": [
+        "public/assets/v54/rabbit_walk/01.webp",
+        "public/assets/v54/rabbit_walk/02.webp",
+        "public/assets/v54/rabbit_walk/03.webp",
+        "public/assets/v54/rabbit_walk/04.webp",
+        "public/assets/v54/rabbit_walk/05.webp",
+        "public/assets/v54/rabbit_walk/06.webp",
+        "public/assets/v54/rabbit_walk/07.webp",
+        "public/assets/v54/rabbit_walk/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 8,
+      "anchorNormalized": [
+        0.5,
+        0.97
+      ],
+      "transparent": true,
+      "acceptance": "样片，需逐镜头验收",
+      "notes": ""
+    },
+    {
+      "assetId": "coast",
+      "files": [
+        "public/assets/v54/coast.webp"
+      ],
+      "dimensions": [
+        2172,
+        724
+      ],
+      "reference": "本轮海滨或仓库海滨背景",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "fps": null,
+      "anchorNormalized": null,
+      "transparent": false,
+      "acceptance": "样片，尚未完成全部分层验收"
+    },
+    {
+      "assetId": "coast_aerial",
+      "files": [
+        "public/assets/v54/coast_aerial.webp"
+      ],
+      "dimensions": [
+        1672,
+        941
+      ],
+      "reference": "本轮海滨或仓库海滨背景",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "fps": null,
+      "anchorNormalized": null,
+      "transparent": false,
+      "acceptance": "样片，尚未完成全部分层验收"
+    },
+    {
+      "assetId": "coast_aerial_portrait",
+      "files": [
+        "public/assets/v54/coast_aerial_portrait.webp"
+      ],
+      "dimensions": [
+        941,
+        1672
+      ],
+      "reference": "本轮海滨或仓库海滨背景",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "fps": null,
+      "anchorNormalized": null,
+      "transparent": false,
+      "acceptance": "样片，尚未完成全部分层验收"
+    },
+    {
+      "assetId": "sunset_red",
+      "files": [
+        "public/assets/v54/sunset_red.webp"
+      ],
+      "dimensions": [
+        941,
+        1670
+      ],
+      "reference": "本轮海滨或仓库海滨背景",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "fps": null,
+      "anchorNormalized": null,
+      "transparent": false,
+      "acceptance": "样片，尚未完成全部分层验收"
+    },
+    {
+      "assetId": "wheel_cabin",
+      "files": [
+        "public/assets/v54/wheel_cabin.webp"
+      ],
+      "dimensions": [
+        1672,
+        941
+      ],
+      "reference": "本轮海滨或仓库海滨背景",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "fps": null,
+      "anchorNormalized": null,
+      "transparent": false,
+      "acceptance": "样片，尚未完成全部分层验收"
+    },
+    {
+      "assetId": "wheel_entry",
+      "files": [
+        "public/assets/v54/wheel_entry.webp"
+      ],
+      "dimensions": [
+        1672,
+        941
+      ],
+      "reference": "本轮海滨或仓库海滨背景",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "fps": null,
+      "anchorNormalized": null,
+      "transparent": false,
+      "acceptance": "样片，尚未完成全部分层验收"
+    },
+    {
+      "assetId": "wheel_overlay",
+      "files": [
+        "public/assets/v54/wheel_overlay.webp"
+      ],
+      "dimensions": [
+        1672,
+        941
+      ],
+      "reference": "本轮海滨或仓库海滨背景",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "fps": null,
+      "anchorNormalized": null,
+      "transparent": true,
+      "acceptance": "样片，尚未完成全部分层验收"
+    },
+    {
+      "assetId": "rabbit_landing",
+      "files": [
+        "public/assets/v54/rabbit_landing/01.webp",
+        "public/assets/v54/rabbit_landing/02.webp",
+        "public/assets/v54/rabbit_landing/03.webp",
+        "public/assets/v54/rabbit_landing/04.webp",
+        "public/assets/v54/rabbit_landing/05.webp",
+        "public/assets/v54/rabbit_landing/06.webp",
+        "public/assets/v54/rabbit_landing/07.webp",
+        "public/assets/v54/rabbit_landing/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 1.75,
+      "anchorNormalized": [
+        0.5,
+        0.97
+      ],
+      "transparent": true,
+      "acceptance": "样片，已进行手机模拟视口截图检查；完整连续动作与接地待继续验收",
+      "notes": "首次海滨落地序列；原图逐帧裁切并统一脚底锚点"
+    },
+    {
+      "assetId": "penguin_landing",
+      "files": [
+        "public/assets/v54/penguin_landing/01.webp",
+        "public/assets/v54/penguin_landing/02.webp",
+        "public/assets/v54/penguin_landing/03.webp",
+        "public/assets/v54/penguin_landing/04.webp",
+        "public/assets/v54/penguin_landing/05.webp",
+        "public/assets/v54/penguin_landing/06.webp",
+        "public/assets/v54/penguin_landing/07.webp",
+        "public/assets/v54/penguin_landing/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 1.75,
+      "anchorNormalized": [
+        0.5,
+        0.95
+      ],
+      "transparent": true,
+      "acceptance": "样片，已进行手机模拟视口截图检查；完整连续动作与接地待继续验收",
+      "notes": "首次海滨落地序列；原图逐帧裁切并统一脚底锚点"
+    },
+    {
+      "assetId": "pig_landing",
+      "files": [
+        "public/assets/v54/pig_landing/01.webp",
+        "public/assets/v54/pig_landing/02.webp",
+        "public/assets/v54/pig_landing/03.webp",
+        "public/assets/v54/pig_landing/04.webp",
+        "public/assets/v54/pig_landing/05.webp",
+        "public/assets/v54/pig_landing/06.webp",
+        "public/assets/v54/pig_landing/07.webp",
+        "public/assets/v54/pig_landing/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R2 原海报小猪",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 1.75,
+      "anchorNormalized": [
+        0.5,
+        0.84
+      ],
+      "transparent": true,
+      "acceptance": "样片，已进行手机模拟视口截图检查；完整连续动作与接地待继续验收",
+      "notes": "首次海滨落地序列；原图逐帧裁切并统一脚底锚点"
+    },
+    {
+      "assetId": "penguin_food",
+      "files": [
+        "public/assets/v54/penguin_food/01.webp",
+        "public/assets/v54/penguin_food/02.webp",
+        "public/assets/v54/penguin_food/03.webp",
+        "public/assets/v54/penguin_food/04.webp",
+        "public/assets/v54/penguin_food/05.webp",
+        "public/assets/v54/penguin_food/06.webp",
+        "public/assets/v54/penguin_food/07.webp",
+        "public/assets/v54/penguin_food/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "rabbit_pickup",
+      "files": [
+        "public/assets/v54/rabbit_pickup/01.webp",
+        "public/assets/v54/rabbit_pickup/02.webp",
+        "public/assets/v54/rabbit_pickup/03.webp",
+        "public/assets/v54/rabbit_pickup/04.webp",
+        "public/assets/v54/rabbit_pickup/05.webp",
+        "public/assets/v54/rabbit_pickup/06.webp",
+        "public/assets/v54/rabbit_pickup/07.webp",
+        "public/assets/v54/rabbit_pickup/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "pig_food",
+      "files": [
+        "public/assets/v54/pig_food/01.webp",
+        "public/assets/v54/pig_food/02.webp",
+        "public/assets/v54/pig_food/03.webp",
+        "public/assets/v54/pig_food/04.webp",
+        "public/assets/v54/pig_food/05.webp",
+        "public/assets/v54/pig_food/06.webp",
+        "public/assets/v54/pig_food/07.webp",
+        "public/assets/v54/pig_food/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "penguin_glasses_empty",
+      "files": [
+        "public/assets/v54/penguin_glasses_empty/01.webp",
+        "public/assets/v54/penguin_glasses_empty/02.webp",
+        "public/assets/v54/penguin_glasses_empty/03.webp",
+        "public/assets/v54/penguin_glasses_empty/04.webp",
+        "public/assets/v54/penguin_glasses_empty/05.webp",
+        "public/assets/v54/penguin_glasses_empty/06.webp",
+        "public/assets/v54/penguin_glasses_empty/07.webp",
+        "public/assets/v54/penguin_glasses_empty/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "rabbit_glasses_empty",
+      "files": [
+        "public/assets/v54/rabbit_glasses_empty/01.webp",
+        "public/assets/v54/rabbit_glasses_empty/02.webp",
+        "public/assets/v54/rabbit_glasses_empty/03.webp",
+        "public/assets/v54/rabbit_glasses_empty/04.webp",
+        "public/assets/v54/rabbit_glasses_empty/05.webp",
+        "public/assets/v54/rabbit_glasses_empty/06.webp",
+        "public/assets/v54/rabbit_glasses_empty/07.webp",
+        "public/assets/v54/rabbit_glasses_empty/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "penguin_slide_v2",
+      "files": [
+        "public/assets/v54/penguin_slide_v2/01.webp",
+        "public/assets/v54/penguin_slide_v2/02.webp",
+        "public/assets/v54/penguin_slide_v2/03.webp",
+        "public/assets/v54/penguin_slide_v2/04.webp",
+        "public/assets/v54/penguin_slide_v2/05.webp",
+        "public/assets/v54/penguin_slide_v2/06.webp",
+        "public/assets/v54/penguin_slide_v2/07.webp",
+        "public/assets/v54/penguin_slide_v2/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "pig_ribbon",
+      "files": [
+        "public/assets/v54/pig_ribbon/01.webp",
+        "public/assets/v54/pig_ribbon/02.webp",
+        "public/assets/v54/pig_ribbon/03.webp",
+        "public/assets/v54/pig_ribbon/04.webp",
+        "public/assets/v54/pig_ribbon/05.webp",
+        "public/assets/v54/pig_ribbon/06.webp",
+        "public/assets/v54/pig_ribbon/07.webp",
+        "public/assets/v54/pig_ribbon/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "rabbit_rain",
+      "files": [
+        "public/assets/v54/rabbit_rain/01.webp",
+        "public/assets/v54/rabbit_rain/02.webp",
+        "public/assets/v54/rabbit_rain/03.webp",
+        "public/assets/v54/rabbit_rain/04.webp",
+        "public/assets/v54/rabbit_rain/05.webp",
+        "public/assets/v54/rabbit_rain/06.webp",
+        "public/assets/v54/rabbit_rain/07.webp",
+        "public/assets/v54/rabbit_rain/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "penguin_rain",
+      "files": [
+        "public/assets/v54/penguin_rain/01.webp",
+        "public/assets/v54/penguin_rain/02.webp",
+        "public/assets/v54/penguin_rain/03.webp",
+        "public/assets/v54/penguin_rain/04.webp",
+        "public/assets/v54/penguin_rain/05.webp",
+        "public/assets/v54/penguin_rain/06.webp",
+        "public/assets/v54/penguin_rain/07.webp",
+        "public/assets/v54/penguin_rain/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "penguin_rain_hand",
+      "files": [
+        "public/assets/v54/penguin_rain_hand/01.webp",
+        "public/assets/v54/penguin_rain_hand/02.webp",
+        "public/assets/v54/penguin_rain_hand/03.webp",
+        "public/assets/v54/penguin_rain_hand/04.webp",
+        "public/assets/v54/penguin_rain_hand/05.webp",
+        "public/assets/v54/penguin_rain_hand/06.webp",
+        "public/assets/v54/penguin_rain_hand/07.webp",
+        "public/assets/v54/penguin_rain_hand/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "pig_london",
+      "files": [
+        "public/assets/v54/pig_london/01.webp",
+        "public/assets/v54/pig_london/02.webp",
+        "public/assets/v54/pig_london/03.webp",
+        "public/assets/v54/pig_london/04.webp",
+        "public/assets/v54/pig_london/05.webp",
+        "public/assets/v54/pig_london/06.webp",
+        "public/assets/v54/pig_london/07.webp",
+        "public/assets/v54/pig_london/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "rabbit_unfold",
+      "files": [
+        "public/assets/v54/rabbit_unfold/01.webp",
+        "public/assets/v54/rabbit_unfold/02.webp",
+        "public/assets/v54/rabbit_unfold/03.webp",
+        "public/assets/v54/rabbit_unfold/04.webp",
+        "public/assets/v54/rabbit_unfold/05.webp",
+        "public/assets/v54/rabbit_unfold/06.webp",
+        "public/assets/v54/rabbit_unfold/07.webp",
+        "public/assets/v54/rabbit_unfold/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "penguin_point",
+      "files": [
+        "public/assets/v54/penguin_point/01.webp",
+        "public/assets/v54/penguin_point/02.webp",
+        "public/assets/v54/penguin_point/03.webp",
+        "public/assets/v54/penguin_point/04.webp",
+        "public/assets/v54/penguin_point/05.webp",
+        "public/assets/v54/penguin_point/06.webp",
+        "public/assets/v54/penguin_point/07.webp",
+        "public/assets/v54/penguin_point/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "pig_window",
+      "files": [
+        "public/assets/v54/pig_window/01.webp",
+        "public/assets/v54/pig_window/02.webp",
+        "public/assets/v54/pig_window/03.webp",
+        "public/assets/v54/pig_window/04.webp",
+        "public/assets/v54/pig_window/05.webp",
+        "public/assets/v54/pig_window/06.webp",
+        "public/assets/v54/pig_window/07.webp",
+        "public/assets/v54/pig_window/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "rabbit_beach",
+      "files": [
+        "public/assets/v54/rabbit_beach/01.webp",
+        "public/assets/v54/rabbit_beach/02.webp",
+        "public/assets/v54/rabbit_beach/03.webp",
+        "public/assets/v54/rabbit_beach/04.webp",
+        "public/assets/v54/rabbit_beach/05.webp",
+        "public/assets/v54/rabbit_beach/06.webp",
+        "public/assets/v54/rabbit_beach/07.webp",
+        "public/assets/v54/rabbit_beach/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "pig_sand",
+      "files": [
+        "public/assets/v54/pig_sand/01.webp",
+        "public/assets/v54/pig_sand/02.webp",
+        "public/assets/v54/pig_sand/03.webp",
+        "public/assets/v54/pig_sand/04.webp",
+        "public/assets/v54/pig_sand/05.webp",
+        "public/assets/v54/pig_sand/06.webp",
+        "public/assets/v54/pig_sand/07.webp",
+        "public/assets/v54/pig_sand/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "penguin_wipe",
+      "files": [
+        "public/assets/v54/penguin_wipe/01.webp",
+        "public/assets/v54/penguin_wipe/02.webp",
+        "public/assets/v54/penguin_wipe/03.webp",
+        "public/assets/v54/penguin_wipe/04.webp",
+        "public/assets/v54/penguin_wipe/05.webp",
+        "public/assets/v54/penguin_wipe/06.webp",
+        "public/assets/v54/penguin_wipe/07.webp",
+        "public/assets/v54/penguin_wipe/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R1 / R2 / R3，详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "transparent": true,
+      "acceptance": "已裁切并接入；逐动作实机质量以导演审计表为准"
+    },
+    {
+      "assetId": "prop_balloons",
+      "files": [
+        "public/assets/v54/prop_balloons.webp"
+      ],
+      "dimensions": [
+        349,
+        512
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_beach_chair",
+      "files": [
+        "public/assets/v54/prop_beach_chair.webp"
+      ],
+      "dimensions": [
+        512,
+        418
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_fake_talisman",
+      "files": [
+        "public/assets/v54/prop_fake_talisman.webp"
+      ],
+      "dimensions": [
+        464,
+        493
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_fish_chips",
+      "files": [
+        "public/assets/v54/prop_fish_chips.webp"
+      ],
+      "dimensions": [
+        512,
+        381
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_glasses_penguin",
+      "files": [
+        "public/assets/v54/prop_glasses_penguin.webp"
+      ],
+      "dimensions": [
+        384,
+        205
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_glasses_rabbit",
+      "files": [
+        "public/assets/v54/prop_glasses_rabbit.webp"
+      ],
+      "dimensions": [
+        384,
+        252
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_glasses_rack",
+      "files": [
+        "public/assets/v54/prop_glasses_rack.webp"
+      ],
+      "dimensions": [
+        512,
+        447
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_hotdog",
+      "files": [
+        "public/assets/v54/prop_hotdog.webp"
+      ],
+      "dimensions": [
+        384,
+        234
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_sandcastle",
+      "files": [
+        "public/assets/v54/prop_sandcastle.webp"
+      ],
+      "dimensions": [
+        512,
+        410
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_sauce",
+      "files": [
+        "public/assets/v54/prop_sauce.webp"
+      ],
+      "dimensions": [
+        476,
+        310
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_seagull",
+      "files": [
+        "public/assets/v54/prop_seagull.webp"
+      ],
+      "dimensions": [
+        405,
+        432
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_tissue",
+      "files": [
+        "public/assets/v54/prop_tissue.webp"
+      ],
+      "dimensions": [
+        384,
+        278
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "prop_umbrella",
+      "files": [
+        "public/assets/v54/prop_umbrella.webp"
+      ],
+      "dimensions": [
+        384,
+        310
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "london_rain",
+      "files": [
+        "public/assets/v54/london_rain.webp"
+      ],
+      "dimensions": [
+        1672,
+        941
+      ],
+      "reference": "对应的角色、道具或场景参考；详见提示词记录",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": false,
+      "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    }
+  ]
+}

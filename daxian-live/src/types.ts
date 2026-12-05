@@ -440,10 +440,15 @@ export type SunsetKind = 'peach' | 'gold' | 'violet';
 export interface LaPostcardData {
   dataUrl: string;
   sunsetActual: SunsetKind;
-  sunsetGuessed: SunsetKind;
-  hit: boolean;
+  sunsetGuessed?: SunsetKind;
+  hit?: boolean;
   caption: string;
   createdAt: number;
+  /** State actually present in the captured frame (V5.4 and later). */
+  talismanOutcome?: LaTalismanOutcome;
+  expression?: 'pleased' | 'excuse' | 'relaxed';
+  pigPose?: number;
+  cameraOffset?: number;
 }
 
 export interface SnowglobeDesign {
@@ -466,6 +471,10 @@ export interface V4StoryProgress {
   /** Act 1 sub-step */
   act1Step: 'self_divine' | 'tan_call' | 'talisman_cast' | 'done';
   act1DivinationLine?: string;
+  /** The selected V5.4 fortune ID; older saves may only contain the old line. */
+  act1FortuneId?: 'fortune_1' | 'fortune_2' | 'fortune_3';
+  /** Stable checkpoints inside the V5.4 teleport ritual; absent in older saves. */
+  act1RitualStep?: 'eyes' | 'summon' | 'mantra' | 'burp' | 'cast';
   /** Act 2 LA sub-state */
   laLanded: boolean;
   laExploredSpots: string[];
@@ -478,6 +487,27 @@ export interface V4StoryProgress {
   laFerrisDone: boolean;
   laLondonCameoDone: boolean;
   laDaxianX: number;
+  /** V5.4 coast checkpoints live in the existing director save. */
+  laV54WorldX?: number;
+  laV54WorldY?: number;
+  laV54ShopSeen?: boolean;
+  laV54ShopBeat?: 'intro' | 'offer' | 'try';
+  laV54ShopAge?: number;
+  laV54RecallComplete?: boolean;
+  /** Resumable beats for the hotdog / recall / chase lead-in sequence. */
+  laV54HotdogBeat?: 'approach' | 'call' | 'shout' | 'returning' | 'after_return' | 'pig_cue' | 'chase';
+  laV54HotdogAge?: number;
+  laV54HotdogAnchorX?: number;
+  laV54PenguinX?: number;
+  laV54PigX?: number;
+  /** In-progress chase ending, so reload cannot skip its final performance. */
+  laV54WindEnding?: { outcome: LaTalismanOutcome; elapsed: number; x: number; y: number; angle: number };
+  laV54WheelReached?: boolean;
+  laV54GuessRevealed?: boolean;
+  laV54DepartureReady?: boolean;
+  laV54PoseSnapshot?: { rabbitX: number; penguinX: number; pigX: number; baselineY: number; cameraOffset: number; sunset: SunsetKind };
+  laV54LondonBeat?: 'arrival' | 'portal';
+  laV54LondonAge?: number;
   /** Act 3 Swiss sub-state */
   swissLanded: boolean;
   swissMarketSpots: string[];

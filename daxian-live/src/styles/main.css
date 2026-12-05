@@ -3924,7 +3924,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 38px;
+  color: #fff4df;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
   animation: gentleBob 2.2s ease-in-out infinite;
 }
@@ -6562,3 +6564,191 @@ body {
   font-size: 13px;
 }
 
+
+/* V5.4 ritual: full figures and one primary action at a time. */
+.v54-ritual-scene {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 560px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid rgba(240, 195, 109, .38);
+  border-radius: 22px;
+  background-color: #1f120e;
+  background-position: center;
+  background-size: cover;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .55);
+}
+.v54-ritual-head {
+  align-self: flex-start;
+  color: #eac584;
+  font-size: 12px;
+  letter-spacing: .08em;
+}
+.v54-ritual-actors {
+  position: relative;
+  width: 100%;
+  height: min(45vh, 360px);
+  min-height: 145px;
+}
+.v54-ritual-actors img { position: absolute; bottom: 0; object-fit: contain; object-position: center bottom; }
+.v54-ritual-rabbit { left: -5%; width: 75%; height: 100%; }
+.v54-ritual-rabbit:only-child { left: 10%; width: 80%; }
+.v54-ritual-penguin { right: -4%; width: 65%; height: 76%; }
+.v54-ritual-emerge { animation: v54-ritual-emerge 1.4s ease-out both; }
+@keyframes v54-ritual-emerge {
+  0% { opacity: 0; filter: brightness(0); }
+  35% { opacity: .85; filter: brightness(0); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+.v54-burp-bubble {
+  position: absolute; right: 5%; top: 17%; padding: 5px 10px;
+  border-radius: 14px; background: rgba(255, 244, 220, .94); color: #362017;
+  font-size: 15px; font-weight: 700;
+}
+.talisman-actions { flex-wrap: wrap; }
+.v54-ritual-dialog {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(15, 9, 8, .58);
+  color: #fff4df;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.v54-ritual-action { width: 100%; min-height: 46px; }
+@media (max-height: 500px) {
+  .v54-ritual-scene { gap: 5px; padding: 10px 14px; }
+  .v54-ritual-actors { height: 32vh; min-height: 90px; }
+  .v54-ritual-dialog { min-height: 0; padding: 8px 12px; font-size: 13px; }
+  .v54-ritual-action { min-height: 38px; }
+}
+
+/* Give the travel scenes room in short landscape viewports. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .live-shell:has(.v4-act1-overlay),
+  .live-shell:has(.v4-act2-shell) {
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 0;
+  }
+  .v4-act2-shell:has(.v4-wind-stage-wrap) .v4-wind-stage-wrap {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+  }
+  .v4-act2-shell:has(.v4-wind-stage-wrap) .v4-scene-top-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+  }
+  .v4-act2-shell:has(.v4-wind-stage-wrap) .v4-scene-bottom-dock {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: min(320px, 43vw);
+    max-height: 65%;
+    overflow: auto;
+    padding: 0;
+  }
+  .v4-act2-shell:has(.v4-wind-stage-wrap) .v4-mini-danmaku { display: none; }
+}
+
+.v54-coast { position: relative; width: 100%; height: 100%; overflow: hidden; background: #a96f55; }
+.v54-coast-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.v54-coast-signal {
+  position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px;
+  padding: 6px 10px; border-radius: 999px; background: rgba(18, 15, 21, .72);
+  color: #fff4e4; font-size: 11px; pointer-events: none;
+}
+.v54-coast-signal.offline { background: rgba(116, 30, 33, .88); }
+.v54-coast-chats {
+  position: absolute; top: max(54px, calc(env(safe-area-inset-top) + 42px)); left: 12px;
+  max-width: min(75%, 390px); padding: 5px 9px; border-radius: 10px;
+  color: #fff4df; background: rgba(22, 17, 20, .55); font-size: 12px; line-height: 1.4;
+  pointer-events: none;
+}
+.v54-coast-chats:empty, .v54-coast-note:empty { display: none; }
+.v54-coast-note {
+  position: absolute; left: 50%; bottom: max(92px, calc(env(safe-area-inset-bottom) + 72px));
+  transform: translateX(-50%); width: max-content; max-width: min(90%, 480px);
+  padding: 9px 13px; border-radius: 12px; background: rgba(24, 16, 17, .78);
+  color: #fff5e8; font-size: 13px; line-height: 1.45; text-align: center; pointer-events: none;
+}
+.v54-coast-hud {
+  position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  width: max-content; max-width: 92%;
+}
+.v54-world-button, .v54-world-alt {
+  min-height: 44px; padding: 10px 16px; border-radius: 13px; font: inherit; font-size: 13px;
+  border: 1px solid #eac783; color: #291912; background: #f1c76f; cursor: pointer;
+}
+.v54-world-alt { color: #fff5e8; background: rgba(35, 24, 25, .90); }
+.v54-world-button:disabled, .v54-world-alt:disabled { opacity: .55; cursor: default; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .v54-coast-note { bottom: 65px; }
+  .v54-coast-hud { bottom: 12px; }
+}
+
+.v54-ride { position: relative; width: 100%; height: 100%; overflow: hidden; background: #9b6859; }
+.v54-ride-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.v54-ride-ui { position: absolute; inset: 0; pointer-events: none; }
+.v54-ride-note, .v54-ride-panel {
+  position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(92%, 480px); padding: 12px 15px; border-radius: 15px; background: rgba(32, 22, 23, .82);
+  color: #fff4e4; font-size: 13px; line-height: 1.55; pointer-events: auto;
+}
+.v54-ride-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+@media (orientation: portrait) { .v54-ride-panel { bottom: auto; top: max(86px, env(safe-area-inset-top)); } }
+.v54-ride-actions button, .v54-photo-preview button, .v54-photo-preview a {
+  flex: 1; min-height: 43px; padding: 9px 12px; border: 1px solid #e9cb91; border-radius: 11px;
+  color: #291914; background: #f3d08a; font: inherit; text-align: center; text-decoration: none; cursor: pointer;
+}
+.v54-ride-text { margin-top: 8px; padding: 4px 0; border: 0; background: transparent; color: #f3d9ad; font: inherit; cursor: pointer; }
+.v54-photo-preview {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  gap: 12px; padding: 18px; background: rgba(17, 11, 14, .91); pointer-events: auto;
+}
+.v54-photo-preview img { max-width: min(82%, 380px); max-height: 70%; object-fit: contain; }
+.v54-photo-preview > div { display: flex; gap: 8px; width: min(100%, 420px); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .v54-ride-note, .v54-ride-panel { left: auto; right: 12px; bottom: 12px; transform: none; width: min(320px, 40%); }
+  .v54-photo-preview { flex-direction: row; }
+  .v54-photo-preview img { max-width: 52%; max-height: 94%; }
+  .v54-photo-preview > div { flex-direction: column; width: auto; min-width: 120px; }
+}
+
+.v54-london-pose, .v54-london-rain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.v54-london-pose { z-index: 2; }
+.v54-london-rain { z-index: 3; opacity: .45; background: repeating-linear-gradient(106deg, transparent 0 20px, rgba(193, 219, 235, .48) 21px 22px, transparent 23px 35px); background-size: 70px 150px; animation: v54-rain-fall .5s linear infinite; }
+@keyframes v54-rain-fall { to { background-position: -35px 150px; } }
+@media (prefers-reduced-motion: reduce) { .v54-london-rain { animation: none; } }
+.v54-london-dialog-quiet { opacity: 0; pointer-events: none; }
+.v54-photo-warning { color: #ffd9a6; font-size: 12px; line-height: 1.4; }
+
+/* London is a staged scene; dialogue does not cover the characters. */
+.v54-london { position: relative; width: 100%; height: 100%; overflow: hidden; background: #293746; }
+.v54-london-canvas, .v54-london-ui { position: absolute; inset: 0; width: 100%; height: 100%; }
+.v54-london-canvas { display: block; }
+.v54-london-ui { z-index: 4; pointer-events: none; }
+.v54-london-note { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92%, 460px); padding: 11px 14px; border-radius: 14px; background: rgba(19, 24, 32, .86); color: #fff2dc; line-height: 1.55; font-size: 13px; pointer-events: auto; }
+.v54-london-note button { width: 100%; min-height: 44px; margin-top: 9px; padding: 8px 14px; border: 1px solid #eacb91; border-radius: 10px; background: #f4d28d; color: #302016; font: inherit; cursor: pointer; }
+@media (orientation: landscape) and (max-height: 500px) { .v54-london-note { left: auto; right: 12px; bottom: 12px; width: min(320px, 40%); transform: none; } }
+
+/* Stagger the two written chat messages without animating the characters. */
+.v4-act1-card .v4-live-danmaku-mini > div:nth-child(2),
+.v4-wind-stage-wrap ~ .v4-scene-bottom-dock .v4-mini-danmaku > div:nth-child(2) {
+  animation: v54-chat-appear .35s ease 1.5s both;
+}
+@keyframes v54-chat-appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }

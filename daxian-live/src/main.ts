@@ -818,7 +818,8 @@ class DaxianLiveApp {
 
   private renderCueBanner(card: CueCard, persistent: boolean, narrowForPiP: boolean): void {
     const elapsedMs = card.createdAt ? Date.now() - card.createdAt : 0;
-    const showEscalated = Boolean(card.escalatedText && elapsedMs >= 18000);
+    const escalationMs = card.id === 'guide-act8-finale' ? 5000 : 18000;
+    const showEscalated = Boolean(card.escalatedText && elapsedMs >= escalationMs);
     const displayText = showEscalated && card.escalatedText ? card.escalatedText : card.text;
 
     this.topBannerSlot.innerHTML = `
@@ -826,7 +827,7 @@ class DaxianLiveApp {
       narrowForPiP ? 'has-pip' : ''
     }" id="cueBannerCard" data-cue-id="${this.escapeHtml(card.id)}">
         <div class="tb-info">
-          <div class="tb-head">🎙️ ${this.escapeHtml(card.from)}</div>
+          <div class="tb-head">${card.id === 'guide-act8-finale' ? '' : '🎙️ '}${this.escapeHtml(card.from)}</div>
           <div class="tb-text">${this.escapeHtml(displayText)}</div>
         </div>
         <div class="tb-btns">
@@ -865,7 +866,7 @@ class DaxianLiveApp {
         if (this.currentCue?.id === card.id) {
           this.renderTopBanner();
         }
-      }, Math.max(1000, 18000 - elapsedMs));
+      }, Math.max(1000, escalationMs - elapsedMs));
     } else if (!persistent) {
       this.bannerHideTimer = window.setTimeout(() => {
         if (this.currentCue?.id === card.id) {
@@ -1441,6 +1442,7 @@ class DaxianLiveApp {
       onTalismanAdded: (url, lbl) => this.sim.recordTalismanDirect(url, lbl),
       onAddCoins: (delta, note) => this.sim.addVulgarCoins(delta, note),
       onPostcardSaved: (card) => this.sim.recordLaPostcard(card),
+      onSouvenir: (souvenir) => this.sim.recordJourneySouvenir(souvenir),
       onSnowglobeSaved: (sg) => this.sim.recordSnowglobe(sg),
       onTrainPhotoSaved: (url) => this.sim.recordTrainPhoto(url),
       onTreePhotoSaved: (url) => this.sim.recordTreePhoto(url),

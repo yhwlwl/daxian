@@ -623,7 +623,7 @@ export class BroadcastSimulation {
         stopId: 'la',
         city: '洛杉矶 · 圣莫尼卡',
         caption: card.caption,
-        blessing: card.hit ? '晚霞猜中，顺风顺水。' : '晚霞挺好看，明天继续发财。',
+        blessing: card.hit === undefined ? '在海边看了很久晚霞。' : card.hit ? '晚霞猜中，顺风顺水。' : '晚霞挺好看，明天继续发财。',
       },
     ];
     this.saveSnapshot();
@@ -1179,14 +1179,14 @@ export class BroadcastSimulation {
       this.ensureCallerQueued('tandaoyou', announce);
       if (announce && !this.tan.isMuted() && !f.tanFinaleQueued) {
         f.tanFinaleQueued = true;
-        this.tan.say(`雪下起来了。${this.tan.callDaxian()}，替别人算了一晚上，接个麦给自己算一卦吧？`);
+        this.tan.say('替大家算了一晚上，压轴这卦该给自己算了吧——今晚咱们飞出去看看？');
       }
       this.setPersistentGuide({
         id: 'guide-act8-finale',
         from: '谭道友',
-        text: '替大家算了一晚上，压轴这一卦给自己算吧——咱们飞过去看看。',
-        escalatedText: '点右侧「压轴自算」接谭道友上麦。',
-        actionLabel: '🎄 压轴自算',
+        text: '替大家算了一晚上，压轴这卦该给自己算了吧——今晚咱们飞出去看看？',
+        escalatedText: '点右侧「压轴自算」，先给自己摇一卦。',
+        actionLabel: '压轴自算',
         persistent: true,
         onAction: () => this.acceptCaller('tandaoyou'),
       });

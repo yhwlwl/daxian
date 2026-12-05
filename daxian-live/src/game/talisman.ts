@@ -27,14 +27,17 @@ export class TalismanDrawer {
   private armedAt = 0;
   private onComplete: (result: TalismanResult) => void;
   private onCancel: () => void;
+  private onUseBlank?: () => void;
 
   constructor(
     container: HTMLElement,
     onComplete: (result: TalismanResult) => void,
-    onCancel: () => void
+    onCancel: () => void,
+    options?: { onUseBlank?: () => void }
   ) {
     this.onComplete = onComplete;
     this.onCancel = onCancel;
+    this.onUseBlank = options?.onUseBlank;
     this.armedAt = performance.now() + 360;
 
     this.overlay = document.createElement('div');
@@ -42,7 +45,7 @@ export class TalismanDrawer {
     this.overlay.innerHTML = `
       <div class="talisman-card">
         <div class="talisman-head">
-          <div class="talisman-title">🖌️ 大仙亲自执笔写符</div>
+          <div class="talisman-title">大仙亲自执笔写符</div>
           <button type="button" class="icon-close-btn" data-action="close" aria-label="关闭">✕</button>
         </div>
         <div class="talisman-presets">
@@ -53,11 +56,12 @@ export class TalismanDrawer {
         </div>
         <div class="talisman-stage">
           <canvas width="320" height="480" class="talisman-canvas"></canvas>
-          <div class="talisman-hint">用手指或鼠标在黄符上挥毫泼墨（字越狂越灵！）</div>
+          <div class="talisman-hint" aria-live="polite">用手指或鼠标在黄符上挥毫泼墨，字越狂越灵。</div>
         </div>
         <div class="talisman-actions">
           <button type="button" class="btn-ghost" data-action="clear">重写一张</button>
-          <button type="button" class="btn-gold" data-action="stamp">🔴 盖「大仙印」亮给镜头！</button>
+          <button type="button" class="btn-gold" data-action="stamp">盖「大仙印」出发</button>
+          ${this.onUseBlank ? '<button type="button" class="btn-ghost" data-action="blank">先用空白黄符</button>' : ''}
         </div>
       </div>
     `;
@@ -153,6 +157,11 @@ export class TalismanDrawer {
       this.drawing = true;
       this.lastPt = this.getCanvasPoint(e);
       this.strokeCount++;
+      // A tap is a real ink mark too; never count an invisible pointer event as handwriting.
+      this.ctx.fillStyle = '#c1121f';
+      this.ctx.beginPath();
+      this.ctx.arc(this.lastPt.x, this.lastPt.y, 4.5, 0, Math.PI * 2);
+      this.ctx.fill();
       const hint = this.overlay.querySelector('.talisman-hint') as HTMLElement | null;
       if (hint) hint.style.opacity = '0';
     };
@@ -211,6 +220,10 @@ export class TalismanDrawer {
         this.drawBasePaper();
       } else if (action === 'stamp') {
         this.stampAndFinish();
+      } else if (action === 'blank' && this.onUseBlank) {
+        const onUseBlank = this.onUseBlank;
+        this.destroy();
+        onUseBlank();
       } else if (target.classList.contains('preset-pill')) {
         this.overlay.querySelectorAll('.preset-pill').forEach((el) => el.classList.remove('active'));
         target.classList.add('active');
@@ -223,18 +236,16 @@ export class TalismanDrawer {
   }
 
   private stampAndFinish(): void {
-    // If player didn't draw anything, auto-flourish a cheeky spiral dragon glyph!
+    // Never fabricate handwriting on an untouched talisman.
     if (this.strokeCount === 0) {
-      const ctx = this.ctx;
-      ctx.strokeStyle = '#c1121f';
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(160, 128);
-      ctx.bezierCurveTo(255, 165, 65, 225, 235, 278);
-      ctx.bezierCurveTo(75, 320, 245, 355, 160, 395);
-      ctx.stroke();
-      this.strokeCount = 1;
+      const hint = this.overlay.querySelector('.talisman-hint') as HTMLElement | null;
+      if (hint) {
+        hint.style.opacity = '1';
+        hint.textContent = this.onUseBlank
+          ? '还没落笔呢，随便划两笔，或者点下方直接用空白黄符。'
+          : '还没落笔呢，随便划两笔。';
+      }
+      return;
     }
 
     // Stamp authentic square cinnabar seal 「大仙印」 at bottom-right!

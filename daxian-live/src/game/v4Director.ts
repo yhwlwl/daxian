@@ -69,6 +69,7 @@ export interface V4DirectorHost {
   onTalismanAdded: (dataUrl: string, label: string) => void;
   onAddCoins: (delta: number, note: string) => void;
   onPostcardSaved: (card: LaPostcardData) => void;
+  onSouvenir: (souvenir: import('../types').ChronicleSouvenir) => void;
   onSnowglobeSaved: (sg: SnowglobeDesign) => void;
   onTrainPhotoSaved: (dataUrl: string) => void;
   onTreePhotoSaved: (dataUrl: string) => void;
@@ -165,6 +166,7 @@ export class V4StoryDirector {
           onProgressChange: (p) => this.patchProgress(p),
           onAddCoins: (d, note) => this.host.onAddCoins(d, note),
           onPostcardSaved: (card) => this.host.onPostcardSaved(card),
+          onSouvenir: (souvenir) => this.host.onSouvenir(souvenir),
           onMoment: (m) => this.host.onMoment(m),
           onComplete: () => this.advanceTo('act3_swiss'),
         }

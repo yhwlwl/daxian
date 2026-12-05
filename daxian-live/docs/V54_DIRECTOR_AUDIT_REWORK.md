@@ -1,0 +1,148 @@
+# V5.4 逐动作导演审计与返工台账
+
+依据：最新《V5_4_Act1_La_London_Copy_Spec(1).md》、最新上传的洛杉矶导演分镜、V5.4 传送与洛杉矶完整执行手册，以及用户补充的热狗、动作与伦敦要求。
+
+本表保留第一轮对现有代码及资产的逐动作审计；末列记录本轮修改后状态。基线使用 Chromium 390×844 从压轴自算检查点实际操作到伦敦，含手绘符、试戴、轻点召回、无操作追符、猜霞和合照；录像与 14 张截图保留在工作区 audit_baseline/。这是模拟视口与检查点实玩，不等同真实手机或前半程完整通关。“部分实现”绝不代表满足正式质量标准。标记“已验证”仅指该行明确指出的行为在所述测试中发生，不代表整镜导演质量通过。截图与录屏文件名对应单独的证据包。伦敦范围以用户本轮明确要求为准，后续瑞士及其他章节仅保留兼容接口。
+
+| 镜头 | 文档要求（动作级） | 返工前实际/代码观察 | 返工前状态 | 代码与资产依据 | 具体修复措施 | 返工后状态与证据 |
+|---|---|---|---|---|---|---|
+| 第一幕 | 压轴引导与 5 秒提示 | 旧提示文案；计时机制需复核 | 实现错误 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分验证：定稿文字静态命中；未从前半程逐条触发六组行规。 |
+| 第一幕 | 自算文案与三条签文 | 已有三种随机签，但文字不符新版 | 实现错误 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分验证：定稿文字静态命中；未从前半程逐条触发六组行规。 |
+| 第一幕 | 两条弹幕顺序与接麦按钮 | 已有两条固定弹幕，部分文字不符 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分验证：定稿文字静态命中；未从前半程逐条触发六组行规。 |
+| 第一幕 | 连麦固定四句 | 已有但文字不符新版 | 实现错误 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分验证：定稿文字静态命中；未从前半程逐条触发六组行规。 |
+| 第一幕 | 六种行规回扣 | 六种分支已有，文字不符新版 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分验证：定稿文字静态命中；未从前半程逐条触发六组行规。 |
+| 第一幕 | 大仙闭眼 | 有兔子闭眼帧，缺逐帧连续演出验证 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分实现：有对应动作/过渡，实玩见 full/03-summon.png 与录屏；连续节奏及静音可读性未完全达标。 |
+| 第一幕 | 企鹅剪影浮现 | 企鹅直接出现，无剪影转实体 | 完全缺失 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分实现：有对应动作/过渡，实玩见 full/03-summon.png 与录屏；连续节奏及静音可读性未完全达标。 |
+| 第一幕 | 企鹅实体登场 | 有静态帧，但无完整登场动作 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分实现：有对应动作/过渡，实玩见 full/03-summon.png 与录屏；连续节奏及静音可读性未完全达标。 |
+| 第一幕 | 两次默念、按钮及台词 | 有两步，文字与定稿不一致 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分验证：定稿文字静态命中；未从前半程逐条触发六组行规。 |
+| 第一幕 | 鼓肚、停顿与打嗝 | 已有表情帧切换；鼓肚连续性和音画同步不足 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分实现：有对应动作/过渡，实玩见 full/03-summon.png 与录屏；连续节奏及静音可读性未完全达标。 |
+| 第一幕 | 大仙猫式无语后兔式笑开 | 无对应连续动作与节拍 | 完全缺失 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分实现：有对应动作/过渡，实玩见 full/03-summon.png 与录屏；连续节奏及静音可读性未完全达标。 |
+| 第一幕 | 手绘符继承 | 可使用真实笔迹，需检验刷新与前半程数据 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分验证：整段实玩有 1 张手绘符与合照；独立手绘后刷新，存档仍保留 1 张含数据的符；未逐像素比对全部帧。 |
+| 第一幕 | 空画布盖印校验 | 零笔画自动补图，违反定稿 | 实现错误 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 已验证：空画布盖印提示且笔迹数保持零；talisman-empty.png。 |
+| 第一幕 | 显式使用空白符 | 施法页可选空白；画符面板未提供清晰空白出口 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 已验证：明确选择空白后到达海滨，没有伪造手绘存档；空白测试日志。 |
+| 第一幕 | 传送门与三角色穿门 | 有圆环和背景，无三角色穿门动画 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分实现：有对应动作/过渡，实玩见 full/03-summon.png 与录屏；连续节奏及静音可读性未完全达标。 |
+| 第一幕 | 空间扭曲及落地连续转场 | 有画面特效；与海滨角色落地非无缝演出 | 部分实现 | v4Act1Teleport.ts；talisman.ts | 按定稿替换台词，按动作状态机完成演出并保留旧存档 | 部分实现：有对应动作/过渡，实玩见 full/03-summon.png 与录屏；连续节奏及静音可读性未完全达标。 |
+| S2-01 | 传送门在沙滩低空开启 | 落地只有角色帧，没有与传送门同屏 | 完全缺失 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分实现：新增低空门与淡出；需检查入画和角色穿门的接触连续性。 |
+| S2-01 | 三只低空落地 | 有 8 帧落地素材，接入自动播放 | 部分实现 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分实现：8 帧落地已接入；独立动作与落地因果仍需逐秒验收，full/05-beach.png。 |
+| S2-01 | 大仙扶正眼镜 | 兔子落地帧含扶镜；需观察清晰度 | 部分实现 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分实现：8 帧落地已接入；独立动作与落地因果仍需逐秒验收，full/05-beach.png。 |
+| S2-01 | 大仙环顾海面与兔式开心 | 落地帧有抬头；缺明确看海演出 | 部分实现 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分实现：8 帧落地已接入；独立动作与落地因果仍需逐秒验收，full/05-beach.png。 |
+| S2-01 | 企鹅挺肚站定并挥翅指海 | 落地帧含挺肚、挥翅；需验证时序 | 部分实现 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分实现：8 帧落地已接入；独立动作与落地因果仍需逐秒验收，full/05-beach.png。 |
+| S2-01 | 小红猪嗅沙并撒欢跑 | 落地帧含嗅沙；缺自主跑两步 | 部分实现 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分实现：8 帧落地已接入；独立动作与落地因果仍需逐秒验收，full/05-beach.png。 |
+| S2-01 | 两句落地对白解释热点与小猪 | 当前只有“海风到了”旁白 | 完全缺失 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分验证：整段实玩看到定稿对白与弹幕；顺序和持续时间仍需逐秒复核，full/05-beach.png。 |
+| S2-01 | 两条弹幕顺序飘过 | 海滨无该两条动态弹幕 | 完全缺失 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分验证：整段实玩看到定稿对白与弹幕；顺序和持续时间仍需逐秒复核，full/05-beach.png。 |
+| S2-01 | 局部纵深与自由移动 | 沙滩支持点地面及有限 Y 轴，仍需验证完整空间 | 部分实现 | v54CoastWorld.ts；rabbit_landing/、penguin_landing/、pig_landing/ | 补全可读的连续动作、对白和淡入弹幕 | 部分实现：沙滩支持 X/Y 移动；背景仍为单幅全景，空间遮挡与分层不足。 |
+| S2-02 | 兔脚印、企鹅蹼印、猪蹄印 | 均为程序椭圆，无三种造型 | 实现错误 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 部分实现：三种形状已区分；冲刷只按时间淡出，未做海浪真实接触。 |
+| S2-02 | 海浪周期冲淡近水脚印 | 只有按时间淡出，无波浪触发 | 完全缺失 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 部分实现：三种形状已区分；冲刷只按时间淡出，未做海浪真实接触。 |
+| S2-02 | 靠近海边提道袍边 | 无相应动作或条件 | 完全缺失 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 未完成：没有近海触发的提道袍动作。 |
+| S2-02 | 点击沙滩椅坐下与晃腿 | 无沙滩椅可点击对象与坐姿 | 完全缺失 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 部分实现：沙滩椅可点，兔坐姿、企鹅坐姿与猪拱沙已播放；脚部连续性待检，beach_chair.png。 |
+| S2-02 | 企鹅自主坐下晃脚 | 无自主坐下状态 | 完全缺失 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 部分实现：坐下互动时会显示坐姿帧；是否自然晃脚需继续优化，beach_chair.png。 |
+| S2-02 | 小红猪自主拱沙 | 无沙滩自主拱沙状态 | 完全缺失 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 部分实现：有猪拱沙图集和静置行为；自主动作丰富度与自然度尚未通过默片验收。 |
+| S2-02 | 海鸥歪头看猪与点击对白 | 无互动海鸥 | 完全缺失 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 部分实现：海鸥可点击并说定稿台词，beach_gull.png；海鸥缺动态转头序列。 |
+| S2-02 | 歪沙堡点击及玄学吐槽 | 无可点击沙堡 | 完全缺失 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 已验证交互与对白：beach_castle.png；视觉细节仍需导演验收。 |
+| S2-02 | 停手后自然自主活动 | 闲置使用固定起始帧 | 实现错误 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 部分实现：有猪拱沙图集和静置行为；自主动作丰富度与自然度尚未通过默片验收。 |
+| S2-02 | 沙滩互动全部可选 | 当前无这些互动，不能据此视为通过 | 完全缺失 | v54CoastWorld.ts::loop/draw | 真实实现环境层、可选命中交互和可中断自主状态 | 部分验证：上述互动可选，完整主线测试未要求全部交互；海浪与提袍仍缺。 |
+| S2-03 | 企鹅主动走到墨镜架 | 按位置触发，企鹅没有独立靠近架子的寻路 | 完全缺失 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 伸翅拿墨镜 | 动作帧含手举镜，但道具未独立绑定 | 部分实现 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 墨镜戴到脸上 | 部分帧烘焙镜片，非实体道具 | 部分实现 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 昂头等待夸奖 | 有对应姿势帧，台词缺失 | 部分实现 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 大仙停顿、半眯侧目 | 有单帧表情，无完整对视停顿链 | 部分实现 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 大仙扶眼镜 | 未在商店表演中呈现连续扶镜 | 完全缺失 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 大仙转身离开 | 无转身专用动作 | 完全缺失 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 企鹅尴尬摘镜并放回架 | 无独立实体道具归位动作 | 完全缺失 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 企鹅小碎步追上 | 关闭商店即恢复跟随，无专门追赶演出 | 部分实现 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-03 | 可跳过试戴并前进 | 点地面可离开商店 | 部分实现 | v54CoastWorld.ts::updateHud/draw；penguin_sunglasses/ | 独立道具与手翅锚点，按动作事件顺序推进 | 已验证：可不点试戴离开摊位；实际移动路径仍需进一步回归。 |
+| S2-04 | 大仙拿起另一副墨镜 | 有烘焙道具帧，不是可绑定实体 | 部分实现 | v54CoastWorld.ts::draw；rabbit_sunglasses/、penguin_sunglasses/ | 制作手部绑定墨镜、对视、笑场与假符触点 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-04 | 大仙戴上并扶正 | 有帧序列，需检查切换连贯与锚点 | 部分实现 | v54CoastWorld.ts::draw；rabbit_sunglasses/、penguin_sunglasses/ | 制作手部绑定墨镜、对视、笑场与假符触点 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-04 | 企鹅回敬同款侧目 | 翻转和单帧存在，无完整回头动作 | 部分实现 | v54CoastWorld.ts::draw；rabbit_sunglasses/、penguin_sunglasses/ | 制作手部绑定墨镜、对视、笑场与假符触点 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-04 | 两人对视一秒 | 显示了对视提示，未有精确可见眼神对位验收 | 部分实现 | v54CoastWorld.ts::draw；rabbit_sunglasses/、penguin_sunglasses/ | 制作手部绑定墨镜、对视、笑场与假符触点 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-04 | 两人同时笑场 | 现有帧未形成经验证的同步笑场 | 完全缺失 | v54CoastWorld.ts::draw；rabbit_sunglasses/、penguin_sunglasses/ | 制作手部绑定墨镜、对视、笑场与假符触点 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-04 | 墨镜归还架子 | 无独立道具及归还动作 | 完全缺失 | v54CoastWorld.ts::draw；rabbit_sunglasses/、penguin_sunglasses/ | 制作手部绑定墨镜、对视、笑场与假符触点 | 部分实现：实玩见 shop-reach.png、full/07-glasses.png 和录屏；镜片与翅膀/脸的连续接触、放回架及同步笑场尚不合格。 |
+| S2-04 | 假符可点击与靠近查看 | 无触点和道具 | 完全缺失 | v54CoastWorld.ts::draw；rabbit_sunglasses/、penguin_sunglasses/ | 制作手部绑定墨镜、对视、笑场与假符触点 | 部分实现：新增物件点击和定稿对白；尚未取得完整靠近、侧目实机证据。 |
+| S2-04 | 大仙猫式假符吐槽 | 对应对白未实装 | 完全缺失 | v54CoastWorld.ts::draw；rabbit_sunglasses/、penguin_sunglasses/ | 制作手部绑定墨镜、对视、笑场与假符触点 | 部分实现：新增物件点击和定稿对白；尚未取得完整靠近、侧目实机证据。 |
+| S2-05 | 企鹅闻香并注意力转移 | 角色直接进入 call 状态，没有闻香动作 | 完全缺失 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 企鹅转头看摊位 | 无看摊转头帧 | 完全缺失 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 企鹅脱离队伍并走到摊位 | 切到 call 后目标位置后移，未体现实际取物路径 | 实现错误 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 踮脚、伸脖盯烤肠 | 没有完整连续动作 | 完全缺失 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 伸翅拿起真实热狗 | 无热狗独立资产、绑定或拿取 | 完全缺失 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 持热狗表示想吃 | 没有实体道具或贪吃表演 | 完全缺失 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 大仙继续向前与距离拉开 | 触发后大仙立即停止，企鹅向后移动 | 实现错误 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 离队后断网和半秒卡顿 | 角标可变中断，无真实因果演出或微卡 | 部分实现 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：离队后状态切换已实测；没有可靠实现半秒卡顿演出。 |
+| S2-05 | 大仙停步回头发现企鹅 | 有单帧和文本，没有完整回头搜索 | 部分实现 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 普通喊话且企鹅不理 | 按钮和文本有，企鹅无专注热狗动作 | 部分实现 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 长按或轻点专属口令 | 长按和单击均可，文案不符定稿 | 部分实现 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 已验证交互：定稿两种入口；长按在热狗专项测试、轻点在完整流程中触发。 |
+| S2-05 | 声波扩散 | 没有召回声波圈 | 完全缺失 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 企鹅原地一激灵 | 没有原地惊跳连续动作 | 完全缺失 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 处理热狗并小跑回来 | 无道具处理；回归使用步态且缺完整表演 | 部分实现 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 返回后信号恢复 | 返回状态角标显示正常，时间需复核 | 部分实现 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 已验证状态：回到身边后恢复并保存；热狗专项测试日志。 |
+| S2-05 | 背翅吹口哨与大仙冷眼 | 无对应表演与定稿对白 | 完全缺失 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 部分实现：独立离队、闻香、持热狗、召回已实玩，01-sniff.png、04-holding.png、full/08-offline.png；拿取/归位及反应的接触连续性尚未通过。 |
+| S2-05 | 两个事件顺序互不撞车 | 召回后直接触发追符；缺第二拍铺垫 | 实现错误 | v54CoastWorld.ts::loop/updateHud/draw；penguin_recall/ | 独立企鹅状态机、热狗道具手翅绑定、顺序持久化 | 已验证顺序：先离队/两步召回，再进入猪和追符；完整流程录像。 |
+| S2-06 | 小红猪坐在热狗摊不肯走 | 无烤肠触点与坐死状态 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：接入坐猪、弯腰、符飞出及逐角色跑帧；拎起与手、衣襟的接触连续性不足，full/09-wind.png。 |
+| S2-06 | 大仙回头弯腰拎猪 | 无弯腰拎猪动作 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：接入坐猪、弯腰、符飞出及逐角色跑帧；拎起与手、衣襟的接触连续性不足，full/09-wind.png。 |
+| S2-06 | 亲笔符露出衣襟 | 无与角色身体绑定的符纸 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：接入坐猪、弯腰、符飞出及逐角色跑帧；拎起与手、衣襟的接触连续性不足，full/09-wind.png。 |
+| S2-06 | 风把符卷出衣襟 | 追符场景直接开始，无抽离动作 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：接入坐猪、弯腰、符飞出及逐角色跑帧；拎起与手、衣襟的接触连续性不足，full/09-wind.png。 |
+| S2-06 | 小猪窜出去追符 | 只有追逐步态，无起跑动作 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：接入坐猪、弯腰、符飞出及逐角色跑帧；拎起与手、衣襟的接触连续性不足，full/09-wind.png。 |
+| S2-06 | 三只分别奔跑 | 有各自 8 帧移动，跑姿和脚步一致性不足 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：接入坐猪、弯腰、符飞出及逐角色跑帧；拎起与手、衣襟的接触连续性不足，full/09-wind.png。 |
+| S2-06 | 三只急停、扑空与险些相撞 | 无完整动作链 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 未完成：三角色的急停、扑空、险碰尚缺完整连贯表演。 |
+| S2-06 | 手势改变符纸轨迹与风丝 | 指针可改变符纸速度并画轨迹 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 已验证交互：上划、下划、不操作分别触发三种结果；录屏及 branch-*.png。 |
+| S2-06 | 低、中、高三高度带判定 | 14 秒前后按符纸高度平均判定 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 已验证交互：上划、下划、不操作分别触发三种结果；录屏及 branch-*.png。 |
+| S2-06 | 起势、控风、收束节奏 | 有 18 秒时序，独立动作节拍不足 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：接入坐猪、弯腰、符飞出及逐角色跑帧；拎起与手、衣襟的接触连续性不足，full/09-wind.png。 |
+| S2-06 | 稳接：企鹅滑铲挺肚挡风 | 有滑铲帧，符与身体碰撞未真实对齐 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：滑铲与跃起帧已播放；符与手的精确接触及击掌不足，ending-none.png。 |
+| S2-06 | 稳接：符弹回、大仙跃起夹住 | 有接符帧和符纸位移，缺接触物理绑定 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：滑铲与跃起帧已播放；符与手的精确接触及击掌不足，ending-none.png。 |
+| S2-06 | 稳接：两人击掌 | 无击掌动作 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 未完成：没有可信的双人击掌接触动作。 |
+| S2-06 | 酱碟：符落实体酱碟 | 轨迹进入区域，但无独立实体酱碟 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：真实酱碟、猪嗅闻、企鹅擦拭帧和纸巾接入；位置/接触尚未达到要求，ending-down.png。 |
+| S2-06 | 酱碟：猪凑近狂嗅 | 有猪嗅觉帧，需验证与酱碟交互 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：真实酱碟、猪嗅闻、企鹅擦拭帧和纸巾接入；位置/接触尚未达到要求，ending-down.png。 |
+| S2-06 | 酱碟：企鹅拿纸巾擦拭形成红印 | 符纸绘制红印，无纸巾及擦拭 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：真实酱碟、猪嗅闻、企鹅擦拭帧和纸巾接入；位置/接触尚未达到要求，ending-down.png。 |
+| S2-06 | 气球：撞入独立气球并连续爆裂 | 背景烘焙气球；有程序彩屑，无连续爆裂 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：有独立气球、彩屑、红绳和猪动作；连续爆裂、头顶彩屑和追绳因果不足，ending-up.png。 |
+| S2-06 | 气球：三只顶彩屑面面相觑 | 有彩屑，无三只对应动作 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：有独立气球、彩屑、红绳和猪动作；连续爆裂、头顶彩屑和追绳因果不足，ending-up.png。 |
+| S2-06 | 气球：大仙抖耳，小猪追红绳 | 无耳朵动作与红绳实体 | 完全缺失 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分实现：有独立气球、彩屑、红绳和猪动作；连续爆裂、头顶彩屑和追绳因果不足，ending-up.png。 |
+| S2-06 | 三套结果文案及逐句对白 | 三种结果有不同提示，但不符合新版 | 实现错误 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 已验证文字与判定：三条通过划屏/不操作分别触发，branch-up/down/none.png。 |
+| S2-06 | 真实符痕迹跨章 | 有三种状态及纸张绘制；待检查实际显示与保存 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 部分验证：三结果状态持久化，照片可见本局笔迹及酱渍；后续章节实际回扣未实玩。 |
+| S2-06 | 无操作也能结束、无评分与失败 | 已有正常时钟无操作路径 | 部分实现 | v54CoastWorld.ts；v4Act2LA.ts；rabbit_catch/、penguin_slide/、pig_sniff/、pig_confetti/ | 独立过渡、逐角色动作与三套结果状态机，保留真实符及真实手势 | 已验证：不操作正常结束、无失败惩罚；branch-none.png。 |
+| S2-07 | 三只走进入口并钻舱 | 有步帧平移至入口，缺门体遮挡与走入 | 部分实现 | v54Ferris.ts::draw/loop | 制作登舱遮挡、角色进入座舱及猪扒窗动作 | 部分实现：角色向舱门行走；缺可靠门体遮挡、进舱与角标渐隐，full/11-boarding.png。 |
+| S2-07 | 猪扒上窗沿 | 座舱只有小猪坐姿序列 | 完全缺失 | v54Ferris.ts::draw/loop | 制作登舱遮挡、角色进入座舱及猪扒窗动作 | 部分实现：新增抬蹄扒窗姿势；真实接触窗沿和入舱连贯性待修。 |
+| S2-07 | 直播角标平滑消失 | 切入摩天轮时角标消失，无专门淡出 | 部分实现 | v54Ferris.ts::draw/loop | 制作登舱遮挡、角色进入座舱及猪扒窗动作 | 部分实现：角色向舱门行走；缺可靠门体遮挡、进舱与角标渐隐，full/11-boarding.png。 |
+| S2-07 | 登舱台词 | 只有说明式提示，非定稿对白 | 实现错误 | v54Ferris.ts::draw/loop | 制作登舱遮挡、角色进入座舱及猪扒窗动作 | 已验证文案：登舱出现定稿台词，full/11-boarding.png。 |
+| S2-08 | 座舱持续升空 | 外景单图位移缩放，缺真实轮体轨迹 | 部分实现 | v54Ferris.ts::draw；coast_aerial.webp | 建立真实一致的分层远近景、座舱轨迹和动作锚点 | 未通过：仍是远景缩放，未形成可信的轮体机械运动及与地面一致的多层空间。 |
+| S2-08 | 沙滩、纪念品摊、热狗摊保持可辨认的空间关系 | 有俯瞰图但非与地面完全对齐的多层空间 | 部分实现 | v54Ferris.ts::draw；coast_aerial.webp | 建立真实一致的分层远近景、座舱轨迹和动作锚点 | 未通过：仍是远景缩放，未形成可信的轮体机械运动及与地面一致的多层空间。 |
+| S2-08 | 大仙取出亲笔符、摊平、抚摸痕迹 | 符为叠加小图，无取出、摊平、抚摸动作 | 部分实现 | v54Ferris.ts::draw；coast_aerial.webp | 建立真实一致的分层远近景、座舱轨迹和动作锚点 | 部分实现：新增指向和摊符帧及玩家真实符；手、符的接触位置尚需精修。 |
+| S2-08 | 企鹅指向下方摊位 | 无座舱指向动作 | 完全缺失 | v54Ferris.ts::draw；coast_aerial.webp | 建立真实一致的分层远近景、座舱轨迹和动作锚点 | 部分实现：新增指向和摊符帧及玩家真实符；手、符的接触位置尚需精修。 |
+| S2-08 | 升空两句定稿对白 | 当前只有叙述性提示 | 完全缺失 | v54Ferris.ts::draw；coast_aerial.webp | 建立真实一致的分层远近景、座舱轨迹和动作锚点 | 部分验证：两句已接入定时显示；尚缺逐句实机录屏检查。 |
+| S2-09 | 大仙晃腿、企鹅靠坐、小猪扒窗 | 有坐姿动画；无窗沿扒住，细节需复核 | 部分实现 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 部分实现：坐姿和小猪抬蹄帧已接入；坐垫、窗沿的接触与连续性仍需精修，full/12-summit.png。 |
+| S2-09 | 最高点自由停留和左右看景 | 有无限停留及左右拖动 | 部分实现 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 部分验证：最高点没有自动离场；长时间待机仍需回归。 |
+| S2-09 | 三种晚霞与定稿问句 | 可猜三色；问句及结果对白不符定稿 | 部分实现 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 部分验证：三分支定稿对白和结果均实际触发；动作自然度未通过，wheel-*-answer.png。 |
+| S2-09 | 猜中两句及动作 | 只有大仙单句，企鹅缺席且混入舞台说明 | 实现错误 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 部分验证：三分支定稿对白和结果均实际触发；动作自然度未通过，wheel-*-answer.png。 |
+| S2-09 | 猜错两句及动作 | 只有大仙单句，企鹅缺席 | 部分实现 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 部分验证：三分支定稿对白和结果均实际触发；动作自然度未通过，wheel-*-answer.png。 |
+| S2-09 | 不猜静默并能继续 | 需点先看晚霞才出现离开按钮；提示文字不符 | 部分实现 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 已验证交互：不竞猜可拍照或直接出发；wheel-no-guess-initial.png 与测试日志。 |
+| S2-09 | 不猜时直接拍照或离开 | 按钮在选择之后才出现 | 实现错误 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 已验证交互：不竞猜可拍照或直接出发；wheel-no-guess-initial.png 与测试日志。 |
+| S2-09 | 拍照记录真实晚霞、表情、姿势和符痕 | 画布合成并记录状态；猪未扒窗 | 部分实现 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 部分验证：合成实际画布，保存了当前符迹、色板和姿势；小猪接触窗沿仍需精修，wheel-no-guess-photo.png。 |
+| S2-09 | 重拍、下载及继续赏景 | 均有操作；文案与规范有差异 | 部分实现 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 部分验证：照片预览与继续赏景已测试；重拍和下载尚需独立回归。 |
+| S2-09 | 存储不足提示 | 有提示，文案不符定稿 | 部分实现 | v54Ferris.ts；simulation.ts::recordLaPostcard | 实现自然坐姿、多分支对话与无门槛的拍照离开 | 部分实现：已替换提示；尚未实际模拟本机配额耗尽。 |
+| S2-10 | 离场对白 | 当前为说明文字，未使用定稿 | 实现错误 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 已验证文案：定稿台词和按钮已出现，full/14-london.png；旧导航弹窗已移除。 |
+| S2-10 | 晚霞下两角色同步伸懒腰 | 有各四个不同姿势复用成八帧 | 部分实现 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：伸懒腰、硬切雨街与小猪闻食物已实玩；姿态匹配、遮挡与默片可读性待精修，full/14-london.png。 |
+| S2-10 | 暖霞硬切伦敦暴雨并保持姿势 | 保存相对位置，接雨幕，但缺姿势精确对位及湿身 | 部分实现 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：伸懒腰、硬切雨街与小猪闻食物已实玩；姿态匹配、遮挡与默片可读性待精修，full/14-london.png。 |
+| S2-10 | 两只淋湿 | 无湿身资产 | 完全缺失 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：湿身、喷嚏和冷眼序列已接入；同步性及音画表现尚未逐帧通过。 |
+| S2-10 | 企鹅手忙脚乱拿迷你伞 | 无雨伞实体及拿取动作 | 完全缺失 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：伸懒腰、硬切雨街与小猪闻食物已实玩；姿态匹配、遮挡与默片可读性待精修，full/14-london.png。 |
+| S2-10 | 两人对视同时喷嚏 | 无同步对视或打喷嚏帧 | 完全缺失 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：湿身、喷嚏和冷眼序列已接入；同步性及音画表现尚未逐帧通过。 |
+| S2-10 | 大仙猫式冷眼 | 无新伦敦专用冷眼演出 | 完全缺失 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：湿身、喷嚏和冷眼序列已接入；同步性及音画表现尚未逐帧通过。 |
+| S2-10 | 两句定稿对白 | 仍是旧导航弹窗文字 | 实现错误 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 已验证文案：定稿台词和按钮已出现，full/14-london.png；旧导航弹窗已移除。 |
+| S2-10 | 重新开启传送门 | 现为按钮直接进入下一章 | 完全缺失 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：有传送门、行走与退场；挥符和穿门接触不完整。 |
+| S2-10 | 小红猪闻炸鱼薯条被落下 | 无食物道具与落队演出 | 完全缺失 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：伸懒腰、硬切雨街与小猪闻食物已实玩；姿态匹配、遮挡与默片可读性待精修，full/14-london.png。 |
+| S2-10 | 小猪抬头、低头、再抬头的无文字留白 | 无该段动作与 2–3 秒停留 | 完全缺失 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 部分实现：小猪使用低头、抬头、再低头、抬头帧且文字区为空；表情节拍仍需默片验收。 |
+| S2-10 | 离场后接既有瑞士入口 | 已有进入第三幕的回调 | 部分实现 | v54Ferris.ts；v4Act2LA.ts::renderLondonCameo | 按新确认范围重制衔接，结束后调用既有瑞士入口 | 已验证：整段实玩通过伦敦后进入现有瑞士入口，full 录屏。 |
+
+## 文案章节覆盖（返工前基线）
+
+返工后可可靠提取的 40 条对白/签文/行规静态检查见 `V54_COPY_AUDIT_REWORK.md`；这不等同于全量可见文案或运行时顺序 100% 一致。
+
+| MD 节次 | 覆盖范围 | 初始结论 |
+|---|---|---|
+| 01 | 压轴自算 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 02 | 谭道友连麦与六分支 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 03 | 传送仪式 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 04 | 亲笔符与转场 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 05 | 沙滩 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 06 | 纪念品摊 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 07 | 热狗摊两拍 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 08 | 追符三分支 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 09 | 摩天轮 | 旧文案与定稿不一致，待替换和逐字核验 |
+| 10 | 伦敦衔接 | 旧文案与定稿不一致，待替换和逐字核验 |
