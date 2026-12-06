@@ -6748,10 +6748,25 @@ body {
 
 /* Stagger the two written chat messages without animating the characters. */
 .v4-act1-card .v4-live-danmaku-mini > div:nth-child(2),
-.v4-wind-stage-wrap ~ .v4-scene-bottom-dock .v4-mini-danmaku > div:nth-child(2) {
-  animation: v54-chat-appear .35s ease 1.5s both;
+.v4-wind-stage-wrap ~ .v4-scene-bottom-dock .v4-mini-danmaku:not(.v4-mini-danmaku-done) > div:nth-child(2) {
+  animation: v54-chat-appear .35s ease .85s both;
 }
 @keyframes v54-chat-appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.v4-outcome-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.v4-outcome-trace {
+  font-size: 11px;
+  color: rgba(255, 226, 168, 0.88);
+  background: rgba(255, 232, 178, 0.10);
+  border: 1px solid rgba(255, 224, 152, 0.28);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
 
 /* ================= V5.4 POLISH ADDITIONS ================= */
 .v54-ritual-aura {

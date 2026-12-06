@@ -493,9 +493,11 @@ export class V4Act1Overlay {
       ctx.clearRect(0, 0, w, h);
 
       // Retain studio interior beneath the opening portal
-      const studioScale = Math.max(w / studio.naturalWidth, h / studio.naturalHeight);
-      const sw = studio.naturalWidth * studioScale, sh = studio.naturalHeight * studioScale;
-      ctx.drawImage(studio, (w - sw) / 2, (h - sh) / 2, sw, sh);
+      if (studio.complete && studio.naturalWidth > 0) {
+        const studioScale = Math.max(w / studio.naturalWidth, h / studio.naturalHeight);
+        const sw = studio.naturalWidth * studioScale, sh = studio.naturalHeight * studioScale;
+        ctx.drawImage(studio, (w - sw) / 2, (h - sh) / 2, sw, sh);
+      }
 
       const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 10, w * 0.5, h * 0.48, h * 0.72);
       bgGrad.addColorStop(0, `rgba(255, 232, 165, ${0.20 + ease * 0.65})`);
@@ -516,9 +518,11 @@ export class V4Act1Overlay {
       ctx.beginPath();
       ctx.arc(0, 0, opening, 0, Math.PI * 2);
       ctx.clip();
-      const coastScale = Math.max(h / coast.naturalHeight, (opening * 2) / coast.naturalHeight);
-      const cw = coast.naturalWidth * coastScale, ch = coast.naturalHeight * coastScale;
-      ctx.drawImage(coast, -w * 0.5, -h * 0.48, cw, ch);
+      if (coast.complete && coast.naturalWidth > 0) {
+        const coastScale = Math.max(h / coast.naturalHeight, (opening * 2) / coast.naturalHeight);
+        const cw = coast.naturalWidth * coastScale, ch = coast.naturalHeight * coastScale;
+        ctx.drawImage(coast, -w * 0.5, -h * 0.48, cw, ch);
+      }
       ctx.restore();
 
       // Spiraling light rings framing the portal edge

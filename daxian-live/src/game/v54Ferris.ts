@@ -154,14 +154,16 @@ export class V54Ferris {
 
   private loop = (now: number): void => {
     if (this.destroyed) return;
-    const dt = document.hidden ? 0 : Math.min(0.045, Math.max(0, (now - this.last) / 1000));
+    const elapsedDt = document.hidden ? 0 : Math.min(0.25, Math.max(0, (now - this.last) / 1000));
+    const dt = Math.min(0.045, elapsedDt);
     this.last = now;
-    this.age += dt;
-    this.phaseAge += dt;
+    this.age += elapsedDt;
+    this.phaseAge += elapsedDt;
 
     if (this.progress.laV54GuessRevealed && this.sunsetBlend < 1) {
-      this.sunsetBlend = Math.min(1, this.sunsetBlend + dt / 1.8);
+      this.sunsetBlend = Math.min(1, this.sunsetBlend + elapsedDt / 1.8);
     }
+    void dt;
 
     // Fade outdoor broadcast badge cleanly during second half of boarding -> hidden aloft
     if (this.phase === 'boarding') {
@@ -306,9 +308,9 @@ export class V54Ferris {
           c.restore();
         };
 
-        drawBoarder(this.frames.pig_run, 92, 0.84, 0.12, 0.04, 0.01);
-        drawBoarder(this.frames.penguin_walk, 108, 0.95, 0.06, 0.0, 0.005);
-        drawBoarder(this.frames.rabbit_walk, 144, 0.97, 0.0, -0.05, 0.0);
+        drawBoarder(this.frames.rabbit_walk, 144, 0.97, 0.0, 0.04, -0.01);
+        drawBoarder(this.frames.penguin_walk, 108, 0.95, 0.14, -0.04, 0.01);
+        drawBoarder(this.frames.pig_run, 92, 0.84, 0.24, -0.10, 0.025);
       } else if (this.coast.complete && this.coast.naturalWidth) {
         this.cover(this.coast, 0, 0, w, h, 1, -0.35);
       }
@@ -404,7 +406,7 @@ export class V54Ferris {
     const pigFrame =
       this.phase === 'ascent' ? Math.min(7, this.phaseAge * 0.85) : 4 + ((this.age * 1.2) % 4);
 
-    const baseline = h * 0.82;
+    const baseline = h * 0.88;
     const groupCenter = (w > h * 1.2 ? w * 0.30 : w * 0.52) + cabinSwayX;
     const rabbitX = groupCenter - 98 * unit;
     const penguinX = groupCenter + 18 * unit;

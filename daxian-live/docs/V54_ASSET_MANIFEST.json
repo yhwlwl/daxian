@@ -623,7 +623,7 @@
       "fps": null,
       "anchorNormalized": null,
       "transparent": true,
-      "acceptance": "样片，尚未完成全部分层验收"
+      "acceptance": "已修复截断损坏：从 wheel_cabin.webp 对称抠出主窗透明区并经 Pillow 与 Chromium 双端校验解码正常，座舱窗框与蓝沙发已在竖屏/横屏渲染验收"
     },
     {
       "assetId": "rabbit_landing",

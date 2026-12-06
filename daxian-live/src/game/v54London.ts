@@ -129,9 +129,10 @@ export class V54London {
 
   private loop = (now: number): void => {
     if (this.destroyed) return;
-    const dt = document.hidden ? 0 : Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    const elapsedDt = document.hidden ? 0 : Math.min(0.25, Math.max(0, (now - this.last) / 1000));
+    const dt = Math.min(0.05, elapsedDt);
     this.last = now;
-    this.beatAge += dt;
+    this.beatAge += elapsedDt;
 
     // Step 60 FPS rain streaks & puddle ripples
     for (const d of this.raindrops) {
@@ -376,8 +377,8 @@ export class V54London {
         // Elastic umbrella pop-open from behind wing up to raised flipper
         const up = Math.min(1, (t - 2.15) / 0.45);
         const popScale = up < 0.7 ? (up / 0.7) * 1.12 : 1.12 - ((up - 0.7) / 0.3) * 0.12;
-        const ux = px + (28 + (1 - up) * -22) * unit;
-        const uy = base - (106 - (1 - up) * 32) * unit + sneezeBounce * 0.5;
+        const ux = px + (38 + (1 - up) * -22) * unit;
+        const uy = base - (98 - (1 - up) * 30) * unit + sneezeBounce * 0.5;
         prop('umbrella', ux, uy, 88 * unit, Math.max(0.1, popScale), (1 - up) * 0.35);
       }
 

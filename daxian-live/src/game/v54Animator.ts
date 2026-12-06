@@ -199,11 +199,11 @@ export function drawSmoothSprite(
     ctx.restore();
   }
 
-  // Boundary-only micro-crossfade: stays razor sharp during holds, glides across transitions
-  const bw = opts.blendWindow ?? 0.30;
+  // Crisp single-frame draw by default (zero double-outline ghosting); opt-in crossfade via blendWindow
+  const bw = opts.blendWindow ?? 0;
   const edgeStart = Math.max(0.05, 1 - bw);
   let blend = 0;
-  if (imB && imB !== imA && frac > edgeStart) {
+  if (bw > 0 && imB && imB !== imA && frac > edgeStart) {
     const t = Math.min(1, (frac - edgeStart) / (1 - edgeStart));
     blend = t * t * (3 - 2 * t);
   }

@@ -315,21 +315,27 @@ export class V4Act2LAOverlay {
   private renderWindRescue(): void {
     this.loadWindAssets();
     const outcome = this.endingActive ? null : this.rescueOutcome;
-    const outcomeCopy: Record<LaTalismanOutcome, { badge: string; title: string; daxian: string; penguin: string }> = {
+    const outcomeCopy: Record<
+      LaTalismanOutcome,
+      { badge: string; trace: string; title: string; daxian: string; penguin: string }
+    > = {
       caught_clean: {
         badge: '稳稳接住',
+        trace: '金色海风折痕',
         title: '谭企鹅挡风助攻，灵符完好落回手里',
         daxian: '可以啊，关键时刻真靠得住。',
         penguin: '那是，金牌导游兼职接符专员。',
       },
       hotdog_sauce: {
         badge: '热狗摊限定款',
+        trace: '番茄酱渍',
         title: '灵符一头扎进酱碟，角上盖了个番茄酱印',
         daxian: '……这下成辣味开光符了。',
         penguin: '行，这叫洛杉矶热狗联名限定符，也算隐藏景点了。',
       },
       balloon_chaos: {
         badge: '气球大乱斗',
+        trace: '彩色碎屑',
         title: '灵符撞爆一串彩球，三只顶了满头彩屑',
         daxian: '好歹把符抢回来了，还白捡一截红绳。',
         penguin: '气氛组直接拉满，不亏。',
@@ -341,7 +347,10 @@ export class V4Act2LAOverlay {
         ? ''
         : `
         <div class="v4-outcome-card">
-          <div class="v4-outcome-badge">${outcomeCopy[outcome].badge}</div>
+          <div class="v4-outcome-head">
+            <div class="v4-outcome-badge">${outcomeCopy[outcome].badge}</div>
+            <div class="v4-outcome-trace">符纸新痕迹：${outcomeCopy[outcome].trace}</div>
+          </div>
           <div class="v4-outcome-title">${outcomeCopy[outcome].title}</div>
           <div class="v4-outcome-sub"><b>大仙：</b>${outcomeCopy[outcome].daxian}</div>
           <div class="v4-outcome-sub"><b>谭企鹅：</b>${outcomeCopy[outcome].penguin}</div>
@@ -350,6 +359,7 @@ export class V4Act2LAOverlay {
       `;
 
     this.lastLaneBadge = '';
+    const danmakuCls = this.rescueResolved && !this.endingActive ? 'v4-mini-danmaku v4-mini-danmaku-done' : 'v4-mini-danmaku';
     this.stageHost.innerHTML = `
       <div class="v4-scene-top-pill v4-wind-top-bar">
         <div class="v4-wind-top-row">
@@ -366,7 +376,7 @@ export class V4Act2LAOverlay {
         <canvas class="v4-wind-canvas" id="act2WindCanvas" tabindex="0" aria-label="划动屏幕改变风向；键盘可使用方向键"></canvas>
       </div>
       <div class="v4-scene-bottom-dock">
-        <div class="v4-mini-danmaku" id="act2Danmaku">
+        <div class="${danmakuCls}" id="act2Danmaku">
           <div><b>两点还不睡：</b>大仙刚逛一半，符被加州海风吹走了哈哈</div>
           <div><b>爱吃香菜的雪人：</b>小红猪怎么跑得比企鹅还快！</div>
         </div>
@@ -380,14 +390,10 @@ export class V4Act2LAOverlay {
       if (ctx) {
         this.wCtx = ctx;
         this.sizeWindCanvas();
-        if (!this.rescueResolved || this.endingActive) {
-          if (!this.rescueResolved) this.bindWindCanvasEvents(this.wCanvas);
-          this.lastTime = performance.now();
-          this.loopWindPhysics();
-        } else {
-          this.updateWindTopHud();
-          this.drawWindFrame(0.016);
-        }
+        if (!this.rescueResolved) this.bindWindCanvasEvents(this.wCanvas);
+        this.lastTime = performance.now();
+        this.updateWindTopHud();
+        this.loopWindPhysics();
       }
     }
 
@@ -490,7 +496,17 @@ export class V4Act2LAOverlay {
         : Math.min(100, (this.rescueElapsed / 18.2) * 100);
       fill.style.width = `${pct.toFixed(1)}%`;
     }
-    const lane: ChaseLane = this.talY < 0.36 ? 'high' : this.talY > 0.64 ? 'low' : 'mid';
+    const lane: ChaseLane = this.rescueOutcome
+      ? this.rescueOutcome === 'balloon_chaos'
+        ? 'high'
+        : this.rescueOutcome === 'hotdog_sauce'
+          ? 'low'
+          : 'mid'
+      : this.talY < 0.36
+        ? 'high'
+        : this.talY > 0.64
+          ? 'low'
+          : 'mid';
     if (lane !== this.lastLaneBadge) {
       this.lastLaneBadge = lane;
       this.stageHost.querySelectorAll<HTMLElement>('.v4-wind-lane-pill').forEach((el) => {
@@ -583,6 +599,7 @@ export class V4Act2LAOverlay {
           this.talY = 0.72;
           this.talAngle = 0;
           this.renderWindRescue();
+          return;
         }
       }
     }
@@ -598,9 +615,7 @@ export class V4Act2LAOverlay {
 
     this.updateWindTopHud();
     this.drawWindFrame(dt);
-    if (!this.rescueResolved || this.endingActive || this.confetti.length > 0 || this.sparkles.length > 0) {
-      this.rafId = requestAnimationFrame(this.loopWindPhysics);
-    }
+    this.rafId = requestAnimationFrame(this.loopWindPhysics);
   };
 
   private stepWindPhysics(dt: number): void {
@@ -721,6 +736,7 @@ export class V4Act2LAOverlay {
     this.rescueOutcome = outcome;
     this.endingActive = true;
     this.endingElapsed = 0;
+    this.windTrails = [];
 
     this.progress.laLanded = true;
     this.progress.laTalismanOutcome = outcome;
@@ -940,18 +956,19 @@ export class V4Act2LAOverlay {
       ctx.arc(bx, by, 7 * scale, 0, Math.PI * 2);
       ctx.fill();
 
-      // Readable pill caption inside canvas
+      // Readable pill caption inside canvas (below top bar in landscape!)
       const tipText = '划动屏幕引导海风，把黄符带回大仙手里。';
+      const tipY = w > h * 1.2 ? Math.max(82, h * 0.27) : h * 0.14;
       ctx.font = `600 ${Math.round(12.5 * scale)}px "PingFang SC", sans-serif`;
       const tw = ctx.measureText(tipText).width + 26;
       ctx.fillStyle = 'rgba(18, 12, 14, 0.72)';
       ctx.beginPath();
-      ctx.roundRect(w * 0.5 - tw * 0.5, h * 0.14 - 16, tw, 32, 999);
+      ctx.roundRect(w * 0.5 - tw * 0.5, tipY - 16, tw, 32, 999);
       ctx.fill();
       ctx.fillStyle = '#fff3da';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(tipText, w * 0.5, h * 0.14);
+      ctx.fillText(tipText, w * 0.5, tipY);
       ctx.restore();
     }
 
@@ -1166,9 +1183,10 @@ export class V4Act2LAOverlay {
           lean: this.animPenguin.lean + brakeBob,
           breathPhase: this.animPenguin.breathPhase,
           squash: this.animPenguin.squash,
-          stepBounceAmp: 4.5 * scale,
+          stepBounceAmp: this.rescueResolved ? 0 : 4.5 * scale,
           stridePhase: this.animPenguin.stridePhase,
-        }
+        },
+        this.actionFrames.penguin_act
       );
       drawSmoothSprite(
         ctx,
@@ -1182,9 +1200,10 @@ export class V4Act2LAOverlay {
           lean: this.animPig.lean,
           breathPhase: this.animPig.breathPhase,
           squash: this.animPig.squash,
-          stepBounceAmp: 5.5 * scale,
+          stepBounceAmp: this.rescueResolved ? 0 : 5.5 * scale,
           stridePhase: this.animPig.stridePhase,
-        }
+        },
+        this.actionFrames.pig_sniff
       );
     }
 

@@ -1113,8 +1113,7 @@ export class V54CoastWorld {
       penguinSet = 'penguin_food';
       tFloat = 4 + ((Math.sin(this.eventAge * 2.6) + 1) * 0.5);
       rabbitSet = 'rabbit_glasses_empty';
-      rFloat = 1;
-      rFlip = true;
+      rFloat = 0;
     } else if (this.event === 'returning') {
       if (this.eventAge < 1.15) {
         penguinSet = 'penguin_food';
@@ -1125,8 +1124,7 @@ export class V54CoastWorld {
         tFlip = false;
       }
       rabbitSet = 'rabbit_glasses_empty';
-      rFloat = 1;
-      rFlip = true;
+      rFloat = 0;
     } else if (this.event === 'after_return') {
       penguinSet = 'penguin_act';
       tFloat = 5;
