@@ -535,6 +535,23 @@ export interface V4StoryProgress {
   swissTrackPhase: 'dispatch_crew' | 'piggy_sabotage' | 'depart_ready' | 'departed';
   swissTrainDone: boolean;
   swissDaxianX: number;
+  /** V5.5 Swiss Christmas Market & Snow Country Train checkpoints */
+  swissV55Stage?: 'market' | 'train';
+  swissV55MarketPhase?: 'arrive' | 'order' | 'reject' | 'translate' | 'guess' | 'handoff' | 'board_walk';
+  swissV55PaymentRejected?: boolean;
+  swissV55GuessHistory?: Array<'sausage' | 'scarf' | 'nutcracker'>;
+  swissV55MarketResolved?: boolean;
+  swissV55CakeBoxAcquired?: boolean;
+  swissV55HotDrinksCount?: number;
+  swissV55TalismanMarked?: boolean;
+  swissV55TrainBoarded?: boolean;
+  swissV55TrainPhase?: 'board' | 'depart' | 'free_view' | 'approach' | 'tunnel' | 'pig_reveal' | 'pig_rescue' | 'cabin_handoff';
+  swissV55TrainChatDone?: boolean;
+  swissV55QuietForeshadowDone?: boolean;
+  swissV55TunnelApproachRequested?: boolean;
+  swissV55LampOn?: boolean;
+  swissV55PigPresent?: boolean;
+  swissV55LondonTicketAcquired?: boolean;
   /** Act 4 Alps Cabin sub-state */
   cabinDoorOpened: boolean;
   cabinFireplaceLit: boolean;
@@ -582,6 +599,12 @@ export interface BroadcastChronicle {
   bloomPhotoUrl?: string;
   cabinPlacements?: CabinPlacement[];
   annualAwards?: Array<{ title: string; reason: string }>;
+  /** V5.5 Swiss Market & Snow Country Train persistent keepsake flags */
+  swissCakeBoxUnopened?: boolean;
+  swissHotDrinksCount?: number;
+  swissTalismanMarked?: boolean;
+  swissLondonTicketAcquired?: boolean;
+  swissPigReunited?: boolean;
 }
 
 /**

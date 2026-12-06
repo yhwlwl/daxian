@@ -8,6 +8,11 @@ export class SoundEngine {
   private rainGain: GainNode | null = null;
   private rainSource: AudioBufferSourceNode | null = null;
   private rainPlaying = false;
+  private sceneAmbMode: 'none' | 'market' | 'train' | 'train_tunnel' = 'none';
+  private sceneAmbGain: GainNode | null = null;
+  private sceneAmbFilter: BiquadFilterNode | null = null;
+  private sceneAmbSource: AudioBufferSourceNode | null = null;
+  private trainRailTimer = 0;
 
   public unlock(): void {
     if (!this.ctx) {
@@ -25,6 +30,10 @@ export class SoundEngine {
     this.muted = muted;
     if (this.rainGain && this.ctx) {
       this.rainGain.gain.setTargetAtTime(muted ? 0 : 0.045, this.ctx.currentTime, 0.2);
+    }
+    if (this.sceneAmbGain && this.ctx) {
+      const target = muted ? 0 : this.sceneAmbMode === 'market' ? 0.028 : this.sceneAmbMode === 'train_tunnel' ? 0.04 : 0.032;
+      this.sceneAmbGain.gain.setTargetAtTime(this.sceneAmbMode === 'none' ? 0 : target, this.ctx.currentTime, 0.18);
     }
   }
 
@@ -262,5 +271,137 @@ export class SoundEngine {
       src.start(now);
       this.playTone(480, 0.08, 'triangle', 0.07, 740, 0);
     } catch {}
+  }
+
+  public playPaperSlap(): void {
+    this.playTone(230, 0.065, 'triangle', 0.14, 95, 0);
+    this.playTone(960, 0.035, 'sine', 0.06, 420, 0.01);
+  }
+
+  public playCupClink(): void {
+    this.playTone(1760, 0.11, 'sine', 0.09, 1680, 0);
+    this.playTone(2640, 0.16, 'triangle', 0.055, 2520, 0.02);
+  }
+
+  public playTrainWhistle(): void {
+    // Deep warm two-tone Alpine steam horn ("呜——")
+    this.playTone(277.18, 1.15, 'triangle', 0.11, 268, 0);
+    this.playTone(349.23, 1.15, 'triangle', 0.095, 338, 0.04);
+    this.playTone(554.37, 0.95, 'sine', 0.035, 540, 0.06);
+  }
+
+  public playWindowSlap(): void {
+    // Comical dull-glass thud ("啪!") when Piggy slams into the exterior pane
+    this.playTone(155, 0.11, 'sine', 0.18, 68, 0);
+    this.playTone(410, 0.05, 'triangle', 0.09, 190, 0);
+  }
+
+  public playSwitchClick(): void {
+    this.playTone(1240, 0.032, 'square', 0.055, 620, 0);
+    this.playTone(1860, 0.025, 'triangle', 0.04, 980, 0.018);
+  }
+
+  public playTicketSlap(): void {
+    this.playTone(280, 0.055, 'sine', 0.13, 120, 0);
+    this.playTone(720, 0.04, 'triangle', 0.05, 340, 0.008);
+  }
+
+  public setSceneAmbience(mode: 'none' | 'market' | 'train' | 'train_tunnel'): void {
+    if (mode === this.sceneAmbMode) return;
+    this.sceneAmbMode = mode;
+
+    if (mode === 'none') {
+      if (this.trainRailTimer) {
+        window.clearInterval(this.trainRailTimer);
+        this.trainRailTimer = 0;
+      }
+      if (this.sceneAmbGain && this.ctx) {
+        try {
+          this.sceneAmbGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.35);
+          const oldSrc = this.sceneAmbSource;
+          setTimeout(() => {
+            try {
+              oldSrc?.stop();
+            } catch {}
+          }, 900);
+        } catch {}
+      }
+      this.sceneAmbSource = null;
+      this.sceneAmbGain = null;
+      this.sceneAmbFilter = null;
+      return;
+    }
+
+    this.unlock();
+    if (!this.ctx) return;
+
+    try {
+      if (!this.sceneAmbSource) {
+        const bufferSize = this.ctx.sampleRate * 2;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let b0 = 0;
+        let b1 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.994 * b0 + white * 0.035;
+          b1 = 0.96 * b1 + white * 0.045;
+          data[i] = (b0 + b1) * 0.45;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = mode === 'market' ? 920 : mode === 'train_tunnel' ? 280 : 620;
+        filter.Q.value = 0.8;
+
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.0001;
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start();
+        this.sceneAmbSource = src;
+        this.sceneAmbFilter = filter;
+        this.sceneAmbGain = gain;
+      }
+
+      if (this.sceneAmbFilter) {
+        const targetFreq = mode === 'market' ? 920 : mode === 'train_tunnel' ? 250 : 620;
+        this.sceneAmbFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.25);
+      }
+      if (this.sceneAmbGain) {
+        const targetGain = this.muted
+          ? 0
+          : mode === 'market'
+            ? 0.028
+            : mode === 'train_tunnel'
+              ? 0.042
+              : 0.032;
+        this.sceneAmbGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.25);
+      }
+
+      if (mode === 'train' || mode === 'train_tunnel') {
+        if (!this.trainRailTimer) {
+          this.trainRailTimer = window.setInterval(() => {
+            if (this.muted || (this.sceneAmbMode !== 'train' && this.sceneAmbMode !== 'train_tunnel')) return;
+            const inTunnel = this.sceneAmbMode === 'train_tunnel';
+            const f1 = inTunnel ? 86 : 118;
+            const f2 = inTunnel ? 74 : 98;
+            const vol = inTunnel ? 0.042 : 0.028;
+            this.playTone(f1, 0.06, 'sine', vol, 55, 0);
+            this.playTone(f2, 0.055, 'sine', vol * 0.85, 50, 0.14);
+          }, 860);
+        }
+      } else if (this.trainRailTimer) {
+        window.clearInterval(this.trainRailTimer);
+        this.trainRailTimer = 0;
+      }
+    } catch {
+      // Ignore WebAudio restrictions in headless environments
+    }
   }
 }

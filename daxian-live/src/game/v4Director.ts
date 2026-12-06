@@ -67,7 +67,17 @@ export interface V4DirectorHost {
       | 'burp'
       | 'pop'
       | 'sneeze'
+      | 'paper_slap'
+      | 'cup_clink'
+      | 'train_whistle'
+      | 'window_slap'
+      | 'switch_click'
+      | 'ticket_slap'
   ) => void;
+  onAmbience?: (mode: 'none' | 'market' | 'train' | 'train_tunnel') => void;
+  isMuted?: () => boolean;
+  onToggleMute?: () => boolean;
+  onChroniclePatch?: (patch: Partial<BroadcastChronicle>) => void;
   onProgressPersisted: (progress: V4StoryProgress) => void;
   onTalismanAdded: (dataUrl: string, label: string) => void;
   onAddCoins: (delta: number, note: string) => void;
@@ -128,6 +138,7 @@ export class V4StoryDirector {
   }
 
   private advanceTo(nextAct: V4ActId): void {
+    this.host.onAmbience?.('none');
     this.activeOverlay?.destroy();
     this.activeOverlay = null;
     this.progress.act = nextAct;
@@ -181,11 +192,16 @@ export class V4StoryDirector {
       this.activeOverlay = new V4Act3SwissOverlay(
         this.container,
         this.progress,
+        this.host.getStats(),
         this.host.getTan(),
         this.host.getChronicle(),
         {
           onSound: (sfx) => this.host.onSound(sfx),
+          onAmbience: (mode) => this.host.onAmbience?.(mode),
+          isMuted: () => this.host.isMuted?.() ?? false,
+          onToggleMute: () => this.host.onToggleMute?.() ?? false,
           onProgressChange: (p) => this.patchProgress(p),
+          onChroniclePatch: (patch) => this.host.onChroniclePatch?.(patch),
           onSpendOrGiftCoins: (d, note) => this.host.onAddCoins(d, note),
           onSnowglobeSaved: (sg) => this.host.onSnowglobeSaved(sg),
           onTrainPhotoSaved: (url) => this.host.onTrainPhotoSaved(url),
@@ -264,6 +280,7 @@ export class V4StoryDirector {
   }
 
   public destroy(): void {
+    this.host.onAmbience?.('none');
     this.activeOverlay?.destroy();
     this.activeOverlay = null;
   }

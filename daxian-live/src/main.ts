@@ -535,6 +535,12 @@ class DaxianLiveApp {
       case 'burp': this.sound.playBurp(); break;
       case 'pop': this.sound.playPop(); break;
       case 'sneeze': this.sound.playSneeze(); break;
+      case 'paper_slap': this.sound.playPaperSlap(); break;
+      case 'cup_clink': this.sound.playCupClink(); break;
+      case 'train_whistle': this.sound.playTrainWhistle(); break;
+      case 'window_slap': this.sound.playWindowSlap(); break;
+      case 'switch_click': this.sound.playSwitchClick(); break;
+      case 'ticket_slap': this.sound.playTicketSlap(); break;
     }
   }
 
@@ -1441,6 +1447,15 @@ class DaxianLiveApp {
       getTan: () => this.sim.getTanState(),
       getChronicle: () => structuredClone(this.sim.chronicle),
       onSound: (sfx) => this.playSfx(sfx),
+      onAmbience: (mode) => this.sound.setSceneAmbience(mode),
+      isMuted: () => this.sound.isMuted(),
+      onToggleMute: () => {
+        const next = !this.sound.isMuted();
+        this.sound.setMuted(next);
+        this.muteBtn.textContent = next ? '🔇' : '🔊';
+        return next;
+      },
+      onChroniclePatch: (patch) => this.sim.patchChronicle(patch),
       onProgressPersisted: (next) => this.sim.setV4Progress(next),
       onTalismanAdded: (url, lbl) => this.sim.recordTalismanDirect(url, lbl),
       onAddCoins: (delta, note) => this.sim.addVulgarCoins(delta, note),

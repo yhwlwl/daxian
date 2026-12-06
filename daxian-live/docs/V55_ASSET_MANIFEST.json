@@ -1,0 +1,52 @@
+{
+  "present": [
+    "props/prop_talisman_swiss_overlay.webp",
+    "npc_sausage/01.webp",
+    "npc_sausage/02.webp",
+    "npc_sausage/03.webp",
+    "npc_sausage/04.webp",
+    "npc_nutcracker/01.webp",
+    "npc_nutcracker/02.webp",
+    "npc_nutcracker/03.webp",
+    "npc_nutcracker/04.webp"
+  ],
+  "missing": [
+    "v55_market_street_bg",
+    "v55_train_platform_board",
+    "v55_train_bg_far_peaks",
+    "v55_train_mid_town",
+    "v55_train_mid_viaduct",
+    "v55_train_mid_alps",
+    "v55_train_tunnel_mouth",
+    "v55_train_exterior_night",
+    "v55_market_counter_fg",
+    "v55_market_eaves_fg",
+    "v55_train_table_fg",
+    "v55_train_window_sash",
+    "v55_train_fg_trees",
+    "v55_prop_london_ticket",
+    "v55_train_cabin_lit",
+    "v55_market_props",
+    "v55_vendor_sheet_a",
+    "v55_vendor_sheet_b",
+    "v55_npc_scarf",
+    "v55_rabbit_market_a",
+    "v55_rabbit_market_b",
+    "v55_penguin_market_a",
+    "v55_penguin_market_b",
+    "v55_rabbit_train_a",
+    "v55_rabbit_train_b",
+    "v55_penguin_train_a",
+    "v55_penguin_train_b",
+    "v55_pig_return_a",
+    "v55_pig_return_b"
+  ],
+  "trainWindowRect": {
+    "x": 0.16,
+    "y": 0.08,
+    "w": 0.68,
+    "h": 0.5
+  },
+  "totalWebpCount": 9,
+  "corruptErrors": []
+}

@@ -190,6 +190,12 @@ export interface SimCallbacks {
       | 'burp'
       | 'pop'
       | 'sneeze'
+      | 'paper_slap'
+      | 'cup_clink'
+      | 'train_whistle'
+      | 'window_slap'
+      | 'switch_click'
+      | 'ticket_slap'
   ) => void;
 }
 
@@ -608,6 +614,11 @@ export class BroadcastSimulation {
     if (progress.cabinCakeOutcome) {
       this.chronicle.cabinCakeOutcome = progress.cabinCakeOutcome;
     }
+    this.saveSnapshot();
+  }
+
+  public patchChronicle(patch: Partial<BroadcastChronicle>): void {
+    Object.assign(this.chronicle, structuredClone(patch));
     this.saveSnapshot();
   }
 
