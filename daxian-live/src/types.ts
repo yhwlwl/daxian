@@ -500,8 +500,27 @@ export interface V4StoryProgress {
   laV54HotdogAnchorX?: number;
   laV54PenguinX?: number;
   laV54PigX?: number;
-  /** In-progress chase ending, so reload cannot skip its final performance. */
-  laV54WindEnding?: { outcome: LaTalismanOutcome; elapsed: number; x: number; y: number; angle: number };
+  /** Accident badges from 海风救符 2.0 (allows Hidden Dual Combo ketchup+balloon cleanly while keeping LaTalismanOutcome) */
+  laV54FlightAccidents?: { ketchup: boolean; balloon: boolean };
+  /** In-progress Flight 2.0 flight/ending snapshot so reload never loses accident state or skips finale. */
+  laV54WindEnding?: {
+    outcome: LaTalismanOutcome;
+    elapsed: number;
+    x: number;
+    y: number;
+    angle: number;
+    phase?: 'flying' | 'ending';
+    hitKetchup?: boolean;
+    hitBalloon?: boolean;
+    penX?: number;
+    penY?: number;
+    penVx?: number;
+    penVy?: number;
+    rabbitX?: number;
+    pigX?: number;
+    cameraOffset?: number;
+    chaseTime?: number;
+  };
   laV54WheelReached?: boolean;
   laV54GuessRevealed?: boolean;
   laV54DepartureReady?: boolean;

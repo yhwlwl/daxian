@@ -41,3 +41,13 @@
 - `public/assets/v54/<动作名>/01.webp` 至 `08.webp` 为 384 × 384 透明 WebP；本轮对全部角色动作序列完成了质心 X 与脚底 `footY` 离线对齐，清除了 `pig_sand` 与 `rabbit_glasses_empty` 的边缘蓝雾，重构了 `rabbit_stretch`、`penguin_stretch` 与 `prop_glasses_rabbit.webp`，新增不镜像帽子文字的 `rabbit_walk_left/01–08.webp`，并修复了原截断损坏的 `wheel_overlay.webp`。
 - 运行时由 `src/game/v54Animator.ts` 驱动：速度耦合步频 + 60 FPS 持续位移、呼吸、前倾、脚步弧与弹簧缩放，默认单帧清晰绘制（零双影残影）。
 - 全目录 WebP 经 Pillow 逐文件校验：0 个损坏文件；Chromium 端到端实测：0 个断图、0 个页面异常。
+
+
+---
+
+## 海风救符 2.0 与纪念品墨镜专项增补审核
+
+- **全目录资产校验**：当前 `public/assets/v54/**/*.webp` 共 **353** 个文件（新增 `penguin_takeoff/01–08`、`penguin_fly/01–08`、`penguin_catch_dive/01–08` 共 24 帧，以及 `prop_balloon_hat.webp`、`prop_ketchup_bottle.webp`、`prop_ketchup_jet.webp`、`prop_ketchup_splat.webp` 共 4 件立体道具），经 Pillow 逐一 `verify()` 检验全部解码正常（0 损坏）。
+- **墨镜穿帮根因修复**：废弃商店阶段旧版 2D 悬空眼镜图叠加方式，改为直接驱动 `penguin_sunglasses/01–08` 与 `rabbit_sunglasses/01–08` 原生 3D 戴镜动画（完成高度归一化 `<=364px`、alpha 质心 `cx=192` 与脚底 `footY` 对齐），调整镜架位置至 `x=1355` 并将角色站位清晰拉开，彻底消除双层叠镜、悬空偏位及遮挡木架问题。
+- **绿色抠像与质心规范**：3 组新企鹅飞行图集通过 `#00FF00` 色键与封闭系带孔隙清理、连通域去噪，并将 `penguin_takeoff/01–04` 锚定于地面 `footY=362`、`05–08` 及 `penguin_fly`、`penguin_catch_dive` 统一对齐质心 `cy=196`（`footRatio=0.51`），确保起跳离地帧、俯冲切滑行与气球悬垂之间零跳帧。
+- **实景融合处理**：追符背景改为基于 3:1 全景 `coast.webp`（`2172×724`）单程左向右平滑推进（消除横屏翻转拼接产生的镜像双摩天轮）；热狗酱障碍盘托及气球桩柱均改用贴地木质造型与 3D 道具组合，清理所有违和的 2D 泥色底条与方盒。

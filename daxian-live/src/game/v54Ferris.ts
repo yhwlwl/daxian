@@ -500,13 +500,13 @@ export class V54Ferris {
         c.fillStyle = '#f3d481';
         c.fillRect(-tw / 2, -th / 2, tw, th);
       }
-      if (this.progress.laTalismanOutcome === 'hotdog_sauce') {
+      if (this.progress.laTalismanOutcome === 'hotdog_sauce' || this.progress.laV54FlightAccidents?.ketchup) {
         c.fillStyle = '#c93121';
         c.beginPath();
         c.ellipse(tw * 0.25, th * 0.27, 4 * unit, 3 * unit, 0.3, 0, Math.PI * 2);
         c.fill();
       }
-      if (this.progress.laTalismanOutcome === 'balloon_chaos') {
+      if (this.progress.laTalismanOutcome === 'balloon_chaos' || this.progress.laV54FlightAccidents?.balloon) {
         for (let i = 0; i < 4; i++) {
           c.fillStyle = ['#ffce4a', '#e95e77', '#75caca', '#f2f2ed'][i];
           c.fillRect(-tw * 0.35 + i * 4 * unit, th * 0.25, 2 * unit, 3 * unit);

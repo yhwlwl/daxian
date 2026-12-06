@@ -56,8 +56,9 @@ const FRAME_FOLDERS = [
   'pig_run',
   'rabbit_act',
   'penguin_act',
-  'rabbit_glasses_empty',
-  'penguin_glasses_empty',
+  'rabbit_sunglasses',
+  'penguin_sunglasses',
+  'penguin_takeoff',
   'penguin_recall',
   'penguin_food',
   'rabbit_pickup',
@@ -161,7 +162,7 @@ export class V54CoastWorld {
   ) {
     this.progress = progress;
     this.cb = cb;
-    this.shopSeen = Boolean(progress.laV54ShopSeen);
+    this.shopSeen = Boolean(progress.laV54ShopSeen || progress.laV54RecallComplete || progress.laTalismanOutcome);
     this.recallDone = Boolean(progress.laV54RecallComplete);
 
     if (progress.laTalismanOutcome) {
@@ -489,12 +490,7 @@ export class V54CoastWorld {
     } else if (this.event === 'after_return') {
       line = '谭企鹅：咳，我只是去帮你侦察一下晚饭。';
     } else if (this.event === 'pig_cue') {
-      line =
-        t < 2.9
-          ? '大仙：祖宗，走了！这烤肠比你脸都长——'
-          : t < 5.2
-            ? '大仙：诶我符！！'
-            : '谭企鹅：别慌！猪也追上去了！快顺着风捞回来！';
+      line = t < 2.7 ? '大仙：祖宗，走了！这烤肠比你脸都长——' : '大仙：诶我符！！';
     }
 
     if (line !== this.displayedText) {
@@ -641,7 +637,7 @@ export class V54CoastWorld {
       if (this.eventAge < 2.2 && this.x > 2525) {
         this.x = Math.max(2525, this.x - 165 * dt);
       }
-      if (this.eventAge >= 8.2) {
+      if (this.eventAge >= 5.4) {
         this.checkpoint({ laV54RecallComplete: true, laV54HotdogBeat: 'chase', laV54HotdogAge: 0 });
         this.cb.onStartChase();
         return;
@@ -663,17 +659,23 @@ export class V54CoastWorld {
       }
     }
 
+    if (this.event === 'glasses') {
+      const clampedX = Math.max(1465, Math.min(1525, this.x));
+      this.x += (clampedX - this.x) * Math.min(1, dt * 4.5);
+      this.targetX = this.x;
+    }
+
     // Companion targets & vertical depth interpolation
     let tanTargetX = this.x - 155;
     let tanTargetY = this.y + 0.014;
     if (this.event === 'beach_gull') {
       tanTargetX = this.x + 145;
     } else if (this.event === 'shop_intro') {
-      tanTargetX = this.eventAge < 8.3 ? 1560 : this.x - 140;
-      tanTargetY = this.eventAge < 8.3 ? 0.765 : this.y + 0.014;
+      tanTargetX = this.eventAge < 1.3 ? 1425 : this.eventAge < 8.3 ? 1600 : this.x - 140;
+      tanTargetY = this.eventAge < 8.3 ? 0.775 : this.y + 0.014;
     } else if (this.event === 'glasses') {
-      tanTargetX = 1580;
-      tanTargetY = 0.775;
+      tanTargetX = this.x + 150;
+      tanTargetY = 0.78;
     } else if (this.event === 'approach') {
       if (this.eventAge < 0.85) {
         tanTargetX = 2245;
@@ -694,7 +696,7 @@ export class V54CoastWorld {
         tanTargetY = this.y + 0.014;
       }
     } else if (this.event === 'pig_cue') {
-      tanTargetX = this.eventAge > 5.4 ? this.x + 190 : this.x - 150;
+      tanTargetX = this.eventAge >= 4.5 ? this.x - 125 : this.x - 150;
       tanTargetY = this.y + 0.012;
     } else if (this.event === 'walk_to_wheel') {
       const p = Math.max(0, Math.min(1, (this.eventAge - 0.85) / 1.85));
@@ -713,18 +715,18 @@ export class V54CoastWorld {
     } else if (this.event === 'beach_chair') {
       pigTargetX = this.x - 160;
     } else if (this.event === 'shop_intro' || this.event === 'shop' || this.event === 'glasses') {
-      pigTargetX = this.x - 130;
+      pigTargetX = this.x - 135;
     } else if (this.event === 'approach' || this.event === 'call' || this.event === 'shout' || this.event === 'returning' || this.event === 'after_return') {
       pigTargetX = this.x - 110;
     } else if (this.event === 'pig_cue') {
-      pigTargetX = this.eventAge > 5.2 ? this.x + 340 : 2445;
-      pigTargetY = this.eventAge > 5.2 ? 0.79 : 0.725;
+      pigTargetX = this.eventAge > 2.8 ? this.x + 340 : 2445;
+      pigTargetY = this.eventAge > 2.8 ? 0.79 : 0.725;
     } else if (this.event === 'walk_to_wheel') {
       const p = Math.max(0, Math.min(1, (this.eventAge - 0.85) / 1.85));
       pigTargetX = this.x + 70 * (1 - p * 0.72);
       pigTargetY = Math.min(0.80, this.y + 0.03 * (1 - p * 0.5));
     }
-    const pigSpeedFactor = this.event === 'pig_cue' && this.eventAge > 5.2 ? 5.0 : 4.0;
+    const pigSpeedFactor = this.event === 'pig_cue' && this.eventAge > 2.8 ? 5.2 : 4.0;
     this.pigX += (pigTargetX - this.pigX) * Math.min(1, dt * pigSpeedFactor);
     this.pigY += (pigTargetY - this.pigY) * Math.min(1, dt * pigSpeedFactor);
 
@@ -754,10 +756,10 @@ export class V54CoastWorld {
     if (this.event === 'call' || this.event === 'shout' || this.event === 'returning' || this.event === 'after_return') {
       rFace = -1; // Look left toward hotdog stall / returning penguin
     } else if (this.event === 'shop_intro' && this.eventAge >= 3.2 && this.eventAge < 7.2) {
-      rFace = 1; // Facing slightly toward right/outward while side-eyeing penguin
+      rFace = 1;
     }
     let tFace: 1 | -1 = Math.abs(vxTan) > 12 ? (vxTan > 0 ? 1 : -1) : 1;
-    if (this.event === 'glasses' && this.eventAge >= 2.6) {
+    if (this.event === 'glasses' && this.eventAge >= 2.2) {
       tFace = -1; // Penguin turns left toward Daxian for the synchronized stare-down
     } else if (this.event === 'approach' && this.eventAge < 2.8) {
       tFace = vxTan < -5 ? -1 : 1;
@@ -790,8 +792,8 @@ export class V54CoastWorld {
     let zoomTarget = 1;
     let camFocusX = this.x;
     if (this.event === 'shop_intro' || this.event === 'shop' || this.event === 'glasses') {
-      zoomTarget = 1.24;
-      camFocusX = 1485;
+      zoomTarget = this.event === 'glasses' ? 1.20 : 1.24;
+      camFocusX = this.event === 'glasses' ? this.x + 45 : 1485;
     } else if (this.event === 'call' || this.event === 'shout' || (this.event === 'returning' && this.eventAge < 2.2)) {
       zoomTarget = 1;
       camFocusX = (this.x + this.tanX) * 0.5;
@@ -934,9 +936,9 @@ export class V54CoastWorld {
       }
     }
 
-    // 4. Beach Props & Souvenir Props (rack is ON shopfront behind walkway, NEVER under feet!)
+    // 4. Beach Props & Souvenir Props (rack is ON shopfront left edge, NEVER overlapping heads or feet!)
     if (this.glassesRack.complete && this.glassesRack.naturalWidth) {
-      const rackX = toScreen(1485);
+      const rackX = toScreen(1355);
       if (rackX > -120 && rackX < w + 120) {
         const rw = 74 * scale;
         const rh = (rw * this.glassesRack.naturalHeight) / this.glassesRack.naturalWidth;
@@ -1059,41 +1061,46 @@ export class V54CoastWorld {
         penguinSet = 'penguin_walk';
         tFloat = this.animPenguin.stridePhase;
       } else {
-        penguinSet = 'penguin_glasses_empty';
-        tFloat = Math.min(6.4, ((this.eventAge - 1.3) / 7.0) * 6.4);
+        penguinSet = 'penguin_sunglasses';
+        tFloat =
+          this.eventAge < 2.2
+            ? (this.eventAge - 1.3) / 0.9
+            : this.eventAge < 3.0
+              ? 2
+              : this.eventAge < 5.5
+                ? 3
+                : this.eventAge < 6.8
+                  ? 4
+                  : 5 + Math.min(1, (this.eventAge - 6.8) / 1.2);
       }
       if (this.eventAge >= 7.2) {
         rabbitSet = 'rabbit_walk';
         rFloat = this.animRabbit.stridePhase;
       } else {
-        rabbitSet = 'rabbit_glasses_empty';
-        rFloat = this.eventAge < 5.3 ? 0 : 1;
+        rabbitSet = 'rabbit_sunglasses';
+        rFloat = this.eventAge < 3.2 ? 1 : 0;
       }
     } else if (this.event === 'glasses') {
-      rabbitSet = 'rabbit_glasses_empty';
-      penguinSet = 'penguin_glasses_empty';
+      rabbitSet = 'rabbit_sunglasses';
+      penguinSet = 'penguin_sunglasses';
       rFloat =
-        this.eventAge < 1.2
-          ? 2 + (this.eventAge / 1.2)
-          : this.eventAge < 4.5
-            ? 4
-            : this.eventAge < 6.4
-              ? 5
-              : 6 + Math.min(1, this.eventAge - 6.4);
-      tFloat =
-        this.eventAge < 1.3
-          ? 1
-          : this.eventAge < 2.8
-            ? 2
-            : this.eventAge < 5.8
-              ? 3
-              : 7;
-      if (this.eventAge >= 6.4) {
-        penguinSet = 'penguin_act';
-        tFloat = 3 + ((this.eventAge - 6.4) * 3) % 1;
-      }
-      // Face each other cleanly during stare & synchronized laugh!
-      if (this.eventAge >= 2.6) {
+        this.eventAge < 0.9
+          ? 2
+          : this.eventAge < 1.7
+            ? 3
+            : this.eventAge < 2.6
+              ? 4
+              : this.eventAge < 4.0
+                ? 5
+                : this.eventAge < 5.2
+                  ? 6
+                  : this.eventAge < 7.1
+                    ? 7
+                    : this.eventAge < 7.8
+                      ? 3
+                      : Math.max(0, 2 - (this.eventAge - 7.8) * 2.5);
+      tFloat = this.eventAge < 2.2 ? 0 : this.eventAge < 5.2 ? 6 : 7;
+      if (this.eventAge >= 2.2) {
         tFlip = true;
       }
     } else if (this.event === 'approach') {
@@ -1107,13 +1114,13 @@ export class V54CoastWorld {
         penguinSet = 'penguin_food';
         tFloat = 3 + ((this.eventAge - 2.65) * 1.4) % 2.4;
       }
-      rabbitSet = rMoving ? 'rabbit_walk' : 'rabbit_glasses_empty';
+      rabbitSet = rMoving ? 'rabbit_walk' : 'rabbit_act';
       rFloat = rMoving ? this.animRabbit.stridePhase : 0;
     } else if (this.event === 'call' || this.event === 'shout') {
       penguinSet = 'penguin_food';
       tFloat = 4 + ((Math.sin(this.eventAge * 2.6) + 1) * 0.5);
-      rabbitSet = 'rabbit_glasses_empty';
-      rFloat = 0;
+      rabbitSet = 'rabbit_act';
+      rFloat = 4;
     } else if (this.event === 'returning') {
       if (this.eventAge < 1.15) {
         penguinSet = 'penguin_food';
@@ -1123,8 +1130,8 @@ export class V54CoastWorld {
         tFloat = this.animPenguin.stridePhase;
         tFlip = false;
       }
-      rabbitSet = 'rabbit_glasses_empty';
-      rFloat = 0;
+      rabbitSet = 'rabbit_act';
+      rFloat = 4;
     } else if (this.event === 'after_return') {
       penguinSet = 'penguin_act';
       tFloat = 5;
@@ -1132,12 +1139,25 @@ export class V54CoastWorld {
       rabbitSet = 'rabbit_act';
       rFloat = 0;
     } else if (this.event === 'pig_cue') {
-      rabbitSet = 'rabbit_pickup';
-      rFloat = Math.min(7, this.eventAge * 1.6);
-      pigSet = 'pig_food';
-      pigFloat = this.eventAge < 3.4 ? Math.min(5, 3 + (this.eventAge / 3.4) * 2) : this.eventAge < 5.2 ? 6 : 7;
-      penguinSet = this.eventAge > 5.2 ? 'penguin_walk' : 'penguin_act';
-      tFloat = this.eventAge > 5.2 ? this.animPenguin.stridePhase : 0;
+      if (this.eventAge < 2.8) {
+        rabbitSet = 'rabbit_pickup';
+        rFloat = Math.min(6, this.eventAge * 2.2);
+      } else {
+        rabbitSet = 'rabbit_catch';
+        rFloat = 1;
+      }
+      pigSet = this.eventAge < 2.8 ? 'pig_food' : 'pig_run';
+      pigFloat = this.eventAge < 2.8 ? Math.min(5, 3 + (this.eventAge / 2.8) * 2) : (this.eventAge * 9) % 8;
+      if (this.eventAge < 2.8) {
+        penguinSet = 'penguin_act';
+        tFloat = 0;
+      } else if (this.eventAge < 4.5) {
+        penguinSet = 'penguin_act';
+        tFloat = 5;
+      } else {
+        penguinSet = 'penguin_takeoff';
+        tFloat = Math.min(1.8, ((this.eventAge - 4.5) / 0.9) * 1.8);
+      }
     } else if (this.event === 'walk_to_wheel') {
       rabbitSet = 'rabbit_walk';
       penguinSet = 'penguin_walk';
@@ -1173,8 +1193,8 @@ export class V54CoastWorld {
     const inWetSand = this.x < 880 && this.y < 0.755 && this.event === 'walk';
     const wetBob = inWetSand ? Math.abs(Math.sin(this.age * 5.2)) * 5 * scale : 0;
     const pigLift =
-      this.event === 'pig_cue' && this.eventAge > 2.2 && this.eventAge < 4.5
-        ? Math.sin(((this.eventAge - 2.2) / 2.3) * Math.PI) * 0.045 * h
+      this.event === 'pig_cue' && this.eventAge > 1.8 && this.eventAge < 2.8
+        ? Math.sin(((this.eventAge - 1.8) / 1.0) * Math.PI) * 0.032 * h
         : 0;
     const penguinStartle =
       this.event === 'returning' && this.eventAge < 0.5
@@ -1274,7 +1294,7 @@ export class V54CoastWorld {
       c.restore();
     }
 
-    // 9. Calibrated Prop Attachments (cleaned sunglasses, counter-picked hotdog, lapel talisman!)
+    // 9. Calibrated Prop Attachments (counter-picked hotdog, lapel talisman — zero floating double sunglasses!)
     const drawProp = (img: HTMLImageElement, x: number, y: number, width: number, rotation = 0) => {
       if (!img.complete || !img.naturalWidth) return;
       const height = (width * img.naturalHeight) / img.naturalWidth;
@@ -1284,64 +1304,6 @@ export class V54CoastWorld {
       c.drawImage(img, -width / 2, -height / 2, width, height);
       c.restore();
     };
-
-    if (this.event === 'shop_intro' && this.eventAge >= 1.3 && this.eventAge < 8.4) {
-      const rackPx = toScreen(1485);
-      const rackPy = toScreenY(0.658) - 28 * scale;
-      const sx = toScreen(this.tanX);
-      const sy = toScreenY(this.tanY);
-      const faceX = sx + penguinSize * 0.02;
-      const faceY = sy - penguinSize * 0.72;
-      let gx = faceX;
-      let gy = faceY;
-      let gRot = 0;
-      if (this.eventAge < 2.5) {
-        const p = Math.min(1, (this.eventAge - 1.3) / 1.2);
-        const ep = p * p * (3 - 2 * p);
-        gx = rackPx + (faceX - rackPx) * ep;
-        gy = rackPy + (faceY - rackPy) * ep;
-        gRot = -0.15 * (1 - ep);
-      } else if (this.eventAge >= 7.0) {
-        const p = Math.min(1, (this.eventAge - 7.0) / 1.4);
-        const ep = p * p * (3 - 2 * p);
-        gx = faceX + (rackPx - faceX) * ep;
-        gy = faceY + (rackPy - faceY) * ep;
-        gRot = 0.14 * ep;
-      }
-      drawProp(this.penguinGlasses, gx, gy, penguinSize * 0.44, gRot);
-    }
-
-    if (this.event === 'glasses') {
-      const rackPx = toScreen(1485);
-      const rackPy = toScreenY(0.658) - 28 * scale;
-      const rx = toScreen(this.x);
-      const ry = toScreenY(this.y);
-      const rFaceX = rx + rabbitSize * 0.03;
-      const rFaceY = ry - rabbitSize * 0.59;
-      let gx = rFaceX;
-      let gy = rFaceY;
-      let gRot = 0;
-      if (this.eventAge < 1.4) {
-        const p = Math.min(1, this.eventAge / 1.4);
-        const ep = p * p * (3 - 2 * p);
-        gx = rackPx + (rFaceX - rackPx) * ep;
-        gy = rackPy + (rFaceY - rackPy) * ep;
-        gRot = 0.14 * (1 - ep);
-      } else if (this.eventAge >= 7.4) {
-        const p = Math.min(1, (this.eventAge - 7.4) / 1.1);
-        const ep = p * p * (3 - 2 * p);
-        gx = rFaceX + (rackPx - rFaceX) * ep;
-        gy = rFaceY + (rackPy - rFaceY) * ep;
-        gRot = -0.14 * ep;
-      }
-      drawProp(this.rabbitGlasses, gx, gy, rabbitSize * 0.34, gRot);
-
-      if (this.eventAge < 7.2) {
-        const px = toScreen(this.tanX);
-        const py = toScreenY(this.tanY);
-        drawProp(this.penguinGlasses, px - penguinSize * 0.02, py - penguinSize * 0.72, penguinSize * 0.44);
-      }
-    }
 
     // Hotdog smoothly lifted from actual stall counter (2295, 0.562) -> eaten -> placed back before running!
     const atHotdogCounter = Math.abs(this.tanY - 0.665) < 0.035 && Math.abs(this.tanX - 2295) < 42;
@@ -1378,11 +1340,11 @@ export class V54CoastWorld {
       const ry = toScreenY(this.y);
       let tx = rx + rabbitSize * 0.08;
       let ty = ry - rabbitSize * 0.35;
-      if (this.eventAge >= 3.0) {
-        const flight = Math.min(1, (this.eventAge - 3.0) / 3.2);
+      if (this.eventAge >= 2.7) {
+        const flight = Math.min(1, (this.eventAge - 2.7) / 2.6);
         const fe = flight * flight * (3 - 2 * flight);
-        tx += w * 0.45 * fe;
-        ty -= h * 0.34 * this.zoom * Math.sin(fe * Math.PI * 0.55);
+        tx += w * 0.48 * fe;
+        ty -= h * 0.32 * this.zoom * Math.sin(fe * Math.PI * 0.52);
 
         // Wind ribbon sweeping talisman out
         c.save();

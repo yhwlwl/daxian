@@ -164,11 +164,11 @@
       "fps": 2,
       "anchorNormalized": [
         0.5,
-        0.95
+        0.943
       ],
       "transparent": true,
-      "acceptance": "样片，需逐镜头验收",
-      "notes": ""
+      "acceptance": "已接入并稳定脚底/质心（Chromium 模拟器核验）",
+      "notes": "已完成 alpha 质心 x=192 与 footY=362 离线对齐，取代旧版 2D 浮动墨镜叠加。"
     },
     {
       "assetId": "penguin_walk",
@@ -444,11 +444,11 @@
       "fps": 2,
       "anchorNormalized": [
         0.5,
-        0.97
+        0.974
       ],
       "transparent": true,
-      "acceptance": "样片，需逐镜头验收",
-      "notes": ""
+      "acceptance": "已接入并稳定脚底/质心（Chromium 模拟器核验）",
+      "notes": "已完成高度归一化（<=364px）、alpha 质心 x=192 与 footY=374 离线对齐，避免商店镜头重影或穿帮。"
     },
     {
       "assetId": "rabbit_walk",
@@ -1293,6 +1293,150 @@
       "frames": 1,
       "transparent": false,
       "acceptance": "已接入；接触与空间关系仍需逐镜头验收"
+    },
+    {
+      "assetId": "penguin_takeoff",
+      "files": [
+        "public/assets/v54/penguin_takeoff/01.webp",
+        "public/assets/v54/penguin_takeoff/02.webp",
+        "public/assets/v54/penguin_takeoff/03.webp",
+        "public/assets/v54/penguin_takeoff/04.webp",
+        "public/assets/v54/penguin_takeoff/05.webp",
+        "public/assets/v54/penguin_takeoff/06.webp",
+        "public/assets/v54/penguin_takeoff/07.webp",
+        "public/assets/v54/penguin_takeoff/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 4,
+      "anchorNormalized": [
+        0.5,
+        0.943
+      ],
+      "transparent": true,
+      "acceptance": "已接入 S01 起飞镜头（Chromium 模拟器核验）",
+      "notes": "01-04 为木栈道起跳接地帧（footY=362），05-08 为展翅升空帧（cy=196）；已清除封闭丝带绿幕孔隙。"
+    },
+    {
+      "assetId": "penguin_fly",
+      "files": [
+        "public/assets/v54/penguin_fly/01.webp",
+        "public/assets/v54/penguin_fly/02.webp",
+        "public/assets/v54/penguin_fly/03.webp",
+        "public/assets/v54/penguin_fly/04.webp",
+        "public/assets/v54/penguin_fly/05.webp",
+        "public/assets/v54/penguin_fly/06.webp",
+        "public/assets/v54/penguin_fly/07.webp",
+        "public/assets/v54/penguin_fly/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 10,
+      "anchorNormalized": [
+        0.5,
+        0.51
+      ],
+      "transparent": true,
+      "acceptance": "已接入 S02-S03 实时飞行追逐（Chromium 模拟器核验）",
+      "notes": "统一质心居中 cy=196，保留飘动红蓝围巾与双翅扑翼循环。"
+    },
+    {
+      "assetId": "penguin_catch_dive",
+      "files": [
+        "public/assets/v54/penguin_catch_dive/01.webp",
+        "public/assets/v54/penguin_catch_dive/02.webp",
+        "public/assets/v54/penguin_catch_dive/03.webp",
+        "public/assets/v54/penguin_catch_dive/04.webp",
+        "public/assets/v54/penguin_catch_dive/05.webp",
+        "public/assets/v54/penguin_catch_dive/06.webp",
+        "public/assets/v54/penguin_catch_dive/07.webp",
+        "public/assets/v54/penguin_catch_dive/08.webp"
+      ],
+      "dimensions": [
+        384,
+        384
+      ],
+      "reference": "R3",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 8,
+      "fps": 6,
+      "anchorNormalized": [
+        0.5,
+        0.51
+      ],
+      "transparent": true,
+      "acceptance": "已接入 S04 截符与 S05 俯冲/气球悬垂（Chromium 模拟器核验）",
+      "notes": "01-02 伸翅截符/拨符，03 受击失衡，04-06 前倾俯冲接肚皮滑行，07-08 气球套头竖直悬垂飘落。"
+    },
+    {
+      "assetId": "prop_balloon_hat",
+      "files": [
+        "public/assets/v54/prop_balloon_hat.webp"
+      ],
+      "dimensions": [
+        234,
+        231
+      ],
+      "reference": "public/assets/la/prop_balloon.png",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入气球套头与双重事故状态挂载（Chromium 模拟器核验）"
+    },
+    {
+      "assetId": "prop_ketchup_bottle",
+      "files": [
+        "public/assets/v54/prop_ketchup_bottle.webp"
+      ],
+      "dimensions": [
+        191,
+        232
+      ],
+      "reference": "SDF 3D Glossy Phong 管线构建",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入热狗摊盘托番茄酱挤压预告道具（Chromium 模拟器核验）"
+    },
+    {
+      "assetId": "prop_ketchup_jet",
+      "files": [
+        "public/assets/v54/prop_ketchup_jet.webp"
+      ],
+      "dimensions": [
+        213,
+        75
+      ],
+      "reference": "SDF 3D Glossy Phong 管线构建",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入番茄酱拋物线喷射弹道（Chromium 模拟器核验）"
+    },
+    {
+      "assetId": "prop_ketchup_splat",
+      "files": [
+        "public/assets/v54/prop_ketchup_splat.webp"
+      ],
+      "dimensions": [
+        192,
+        188
+      ],
+      "reference": "SDF 3D Glossy Phong 管线构建",
+      "promptDocument": "docs/V54_GENERATION_PROMPTS.md",
+      "frames": 1,
+      "transparent": true,
+      "acceptance": "已接入飞行/滑行/站立本地坐标污渍绑定与擦拭淡出（Chromium 模拟器核验）"
     }
   ]
 }
