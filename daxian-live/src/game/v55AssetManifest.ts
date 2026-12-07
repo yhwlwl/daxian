@@ -46,26 +46,26 @@ export const TRAIN_WINDOW_RECT: { x: number; y: number; w: number; h: number } =
 export const MARKET_LAYOUT = {
   /** Across-street stall pan coordinates (-1..+1) and world X ratios inside streetBg */
   stalls: {
-    sausage: { pan: -0.92, xNorm: 0.21, yNorm: 0.435 },
-    scarf: { pan: 0.0, xNorm: 0.495, yNorm: 0.43 },
-    nutcracker: { pan: 0.92, xNorm: 0.78, yNorm: 0.435 },
+    sausage: { pan: -0.92, xNorm: 0.185, yNorm: 0.495 },
+    scarf: { pan: 0.0, xNorm: 0.465, yNorm: 0.495 },
+    nutcracker: { pan: 0.85, xNorm: 0.72, yNorm: 0.495 },
   },
-  stationArchXNorm: 0.915,
+  stationArchXNorm: 0.92,
   counterLineYRatio: 0.675,
   heroBaselineRatio: 0.865,
 } as const;
 
 /** Normalized anchors inside the fixed-camera Snow Country Train cabin */
 export const TRAIN_LAYOUT = {
-  daxianSeat: { x: 0.23, y: 0.76 },
-  penguinSeat: { x: 0.77, y: 0.76 },
-  tableCenter: { x: 0.50, y: 0.755 },
-  cupDaxian: { x: 0.415, y: 0.715 },
-  cupPenguin: { x: 0.585, y: 0.715 },
-  cakeBox: { x: 0.50, y: 0.70 },
-  lightSwitch: { x: 0.895, y: 0.365 },
-  heaterVent: { x: 0.71, y: 0.875 },
-  ticketTable: { x: 0.465, y: 0.745 },
+  daxianSeat: { x: 0.215, y: 0.82 },
+  penguinSeat: { x: 0.785, y: 0.82 },
+  tableCenter: { x: 0.50, y: 0.74 },
+  cupDaxian: { x: 0.365, y: 0.675 },
+  cupPenguin: { x: 0.635, y: 0.675 },
+  cakeBox: { x: 0.50, y: 0.66 },
+  lightSwitch: { x: 0.833, y: 0.332 },
+  heaterVent: { x: 0.785, y: 0.885 },
+  ticketTable: { x: 0.435, y: 0.71 },
 } as const;
 
 export function loadV55Frames(

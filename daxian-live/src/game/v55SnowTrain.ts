@@ -319,8 +319,10 @@ export class V55SnowTrain {
       const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
 
       if (this.phase === 'pig_rescue' && !this.rescueStarted) {
-        const wr = TRAIN_WINDOW_RECT;
-        if (nx >= wr.x - 0.05 && nx <= wr.x + wr.w + 0.05 && ny >= wr.y - 0.05 && ny <= wr.y + wr.h + 0.08) {
+        const px = nx * this.w;
+        const py = ny * this.h;
+        const win = this.getWindowScreenRect();
+        if (px >= win.wx - 16 && px <= win.wx + win.ww + 16 && py >= win.wy - 16 && py <= win.wy + win.wh + 28) {
           this.triggerPigRescue();
         }
         return;
@@ -333,6 +335,9 @@ export class V55SnowTrain {
 
     this.stageEl.addEventListener('pointerup', onUp);
     this.stageEl.addEventListener('pointercancel', onUp);
+    this.imgCabinLit.addEventListener('load', () => {
+      this.lastHotspotsKey = '';
+    });
 
     this.canvas.addEventListener('keydown', (e) => {
       if (this.phase === 'depart' || this.phase === 'free_view') {
@@ -350,6 +355,71 @@ export class V55SnowTrain {
     });
   }
 
+  private computeCabinGeometry(): {
+    mode: 'cover' | 'strips';
+    natW: number;
+    natH: number;
+    ox: number;
+    oy: number;
+    cabW: number;
+    cabH: number;
+    topY: number;
+    h1: number;
+    bottomY: number;
+    h3: number;
+    gapH: number;
+  } {
+    const natW = this.imgCabinLit.naturalWidth || 1600;
+    const natH = this.imgCabinLit.naturalHeight || 900;
+    if (this.w / Math.max(1, this.h) >= 1.1) {
+      const s = Math.max(this.w / natW, this.h / natH);
+      const cabW = natW * s;
+      const cabH = natH * s;
+      const ox = (this.w - cabW) * 0.5;
+      const oy = (this.h - cabH) * 0.65;
+      return { mode: 'cover', natW, natH, ox, oy, cabW, cabH, topY: oy, h1: 0, bottomY: oy + cabH, h3: cabH, gapH: 0 };
+    }
+    const cabW = this.w * 1.18;
+    const ox = (this.w - cabW) * 0.5;
+    const s = cabW / natW;
+    const fullNatH = natH * s;
+    const h1 = 0.21 * fullNatH;
+    const h3 = 0.74 * fullNatH;
+    const topY = this.h * 0.05;
+    const bottomY = Math.min(this.h * 0.91, topY + h1 + this.h * 0.58 + h3);
+    const gapH = Math.max(4, bottomY - topY - h1 - h3);
+    return { mode: 'strips', natW, natH, ox, oy: topY, cabW, cabH: bottomY - topY, topY, h1, bottomY, h3, gapH };
+  }
+
+  private cabToScreen(nx: number, ny: number): { x: number; y: number } {
+    const g = this.computeCabinGeometry();
+    const x = g.ox + nx * g.cabW;
+    if (g.mode === 'cover') {
+      return { x, y: g.oy + ny * g.cabH };
+    }
+    if (ny <= 0.21) {
+      return { x, y: g.topY + (ny / 0.21) * g.h1 };
+    }
+    if (ny >= 0.26) {
+      const strip3Top = g.bottomY - g.h3;
+      return { x, y: strip3Top + ((ny - 0.26) / 0.74) * g.h3 };
+    }
+    const u = (ny - 0.21) / 0.05;
+    return { x, y: g.topY + g.h1 + u * g.gapH };
+  }
+
+  private getWindowScreenRect(): { wx: number; wy: number; ww: number; wh: number } {
+    const wr = TRAIN_WINDOW_RECT;
+    const p0 = this.cabToScreen(wr.x - 0.015, wr.y - 0.015);
+    const p1 = this.cabToScreen(wr.x + wr.w + 0.015, wr.y + wr.h + 0.015);
+    return {
+      wx: p0.x,
+      wy: p0.y,
+      ww: Math.max(20, p1.x - p0.x),
+      wh: Math.max(20, p1.y - p0.y),
+    };
+  }
+
   private adjustLookYaw(delta: number): void {
     this.targetLookYaw = Math.max(-1, Math.min(1, this.targetLookYaw + delta));
     this.lastWindowPanAt = this.totalAge;
@@ -364,21 +434,32 @@ export class V55SnowTrain {
   }
 
   private handleCanvasTapInFreeView(nx: number, ny: number): void {
-    if (this.dist(nx, ny, TRAIN_LAYOUT.cupDaxian.x, TRAIN_LAYOUT.cupDaxian.y) < 0.075) {
+    const px = nx * this.w;
+    const py = ny * this.h;
+    const g = this.computeCabinGeometry();
+    const hitR = Math.max(28, g.cabW * 0.075);
+
+    const cupPos = this.cabToScreen(TRAIN_LAYOUT.cupDaxian.x, TRAIN_LAYOUT.cupDaxian.y);
+    const cakePos = this.cabToScreen(TRAIN_LAYOUT.cakeBox.x, TRAIN_LAYOUT.cakeBox.y);
+    const penPos = this.cabToScreen(TRAIN_LAYOUT.penguinSeat.x, TRAIN_LAYOUT.penguinSeat.y - 0.14);
+    const swPos = this.cabToScreen(TRAIN_LAYOUT.lightSwitch.x, TRAIN_LAYOUT.lightSwitch.y);
+    const win = this.getWindowScreenRect();
+
+    if (this.dist(px, py, cupPos.x, cupPos.y) < hitR) {
       this.triggerInteraction('i1');
-    } else if (this.dist(nx, ny, TRAIN_LAYOUT.cakeBox.x, TRAIN_LAYOUT.cakeBox.y) < 0.08) {
+    } else if (this.dist(px, py, cakePos.x, cakePos.y) < hitR * 1.1) {
       this.triggerInteraction('i2');
-    } else if (this.dist(nx, ny, TRAIN_LAYOUT.penguinSeat.x, TRAIN_LAYOUT.penguinSeat.y - 0.09) < 0.12) {
+    } else if (this.dist(px, py, penPos.x, penPos.y) < hitR * 1.55) {
       this.triggerInteraction('i3');
-    } else if (this.dist(nx, ny, TRAIN_LAYOUT.lightSwitch.x, TRAIN_LAYOUT.lightSwitch.y) < 0.075) {
+    } else if (this.dist(px, py, swPos.x, swPos.y) < hitR * 0.95) {
       this.triggerInteraction('i4');
     } else if (
-      nx >= TRAIN_WINDOW_RECT.x &&
-      nx <= TRAIN_WINDOW_RECT.x + TRAIN_WINDOW_RECT.w &&
-      Math.abs(ny - (TRAIN_WINDOW_RECT.y + TRAIN_WINDOW_RECT.h)) < 0.065
+      px >= win.wx + win.ww * 0.1 &&
+      px <= win.wx + win.ww * 0.9 &&
+      Math.abs(py - (win.wy + win.wh)) < Math.max(24, hitR * 0.75)
     ) {
       this.triggerInteraction('i5');
-    } else if (ny >= TRAIN_WINDOW_RECT.y && ny <= TRAIN_WINDOW_RECT.y + TRAIN_WINDOW_RECT.h) {
+    } else if (py >= win.wy && py <= win.wy + win.wh) {
       // Clicking left or right window half smoothly shifts look direction
       this.adjustLookYaw(nx > 0.5 ? 0.35 : -0.35);
     }
@@ -395,6 +476,7 @@ export class V55SnowTrain {
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
+    this.lastHotspotsKey = '';
   };
 
   private setPhase(next: TrainPhase): void {
@@ -627,7 +709,7 @@ export class V55SnowTrain {
     }
 
     // Start one-time Natural Chat automatically in a clean gap once viaduct/Alps scenery begins
-    if (this.activeTrack === null && !this.trainChatDone && this.routeDist >= 1.35) {
+    if (this.activeTrack === null && !this.trainChatDone && this.routeDist >= 1.50) {
       this.activeTrack = 'chat';
       this.chatStep = 0;
       this.chatStepAge = 0;
@@ -723,9 +805,10 @@ export class V55SnowTrain {
       // Piggy trots to brass radiator vent & shakes off water droplets -> curls up warm
       this.sashOpenAmt = 0;
       if (t >= 2.25 && t < 2.8 && Math.random() < dt * 16) {
+        const hv = this.cabToScreen(TRAIN_LAYOUT.heaterVent.x, TRAIN_LAYOUT.heaterVent.y);
         this.droplets.push({
-          x: TRAIN_LAYOUT.heaterVent.x * this.w + (Math.random() - 0.5) * 18,
-          y: TRAIN_LAYOUT.heaterVent.y * this.h - 28,
+          x: hv.x + (Math.random() - 0.5) * 18,
+          y: hv.y - 28,
           vx: (Math.random() - 0.5) * 95,
           vy: -40 - Math.random() * 65,
           life: 0.45,
@@ -864,7 +947,9 @@ export class V55SnowTrain {
       loop: false,
     });
 
-    if (pAlpha > 0.1 && this.propCakeBox.complete && this.propCakeBox.naturalWidth > 0) {
+    const pHasCakeInSprite =
+      pWalk.frames === this.v55Frames.penguin_market_b && Math.floor(pWalk.idx) === 7;
+    if (pAlpha > 0.1 && !pHasCakeInSprite && this.propCakeBox.complete && this.propCakeBox.naturalWidth > 0) {
       const bw = 42 * unit;
       const bh = (bw * this.propCakeBox.naturalHeight) / this.propCakeBox.naturalWidth;
       c.save();
@@ -884,10 +969,60 @@ export class V55SnowTrain {
     c.restore();
   }
 
+  private drawCabinLayer(img: HTMLImageElement, g: ReturnType<V55SnowTrain['computeCabinGeometry']>, offsetY = 0, isTable = false, isSash = false): void {
+    if (!img.complete || img.naturalWidth === 0) return;
+    const c = this.ctx;
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    if (g.mode === 'cover') {
+      c.drawImage(img, g.ox, g.oy + offsetY, g.cabW, g.cabH);
+      return;
+    }
+    if (isTable) {
+      c.drawImage(img, 0, ih * 0.26, iw, ih * 0.74, g.ox, g.bottomY - g.h3 + offsetY, g.cabW, g.h3);
+      return;
+    }
+    // 3-strip vertical expansion preserving lamp, seat, table, switch & radiator geometry
+    if (!isSash) {
+      // Extend warm carriage ceiling & floor planks cleanly to fill top/bottom portrait margins
+      if (g.topY + offsetY > 0) {
+        c.drawImage(img, 0, 0, iw, ih * 0.04, g.ox, 0, g.cabW, g.topY + offsetY + 2);
+      }
+      const floorEdgeY = g.bottomY + offsetY;
+      if (floorEdgeY < this.h) {
+        const extH = this.h - floorEdgeY + 6;
+        c.save();
+        c.translate(0, floorEdgeY - 1);
+        c.scale(1, -1);
+        c.drawImage(img, 0, ih * 0.93, iw, ih * 0.07, g.ox, -extH, g.cabW, extH);
+        c.restore();
+        const floorFade = c.createLinearGradient(0, floorEdgeY - 10, 0, this.h);
+        floorFade.addColorStop(0, 'rgba(18, 9, 4, 0)');
+        floorFade.addColorStop(0.45, 'rgba(14, 7, 3, 0.55)');
+        floorFade.addColorStop(1, 'rgba(10, 5, 2, 0.92)');
+        c.fillStyle = floorFade;
+        c.fillRect(0, floorEdgeY - 10, this.w, this.h - floorEdgeY + 12);
+      }
+    }
+    const midSrcStart = isSash ? 0.26 : 0.21;
+    const midSrcSpan = isSash ? 0.08 : 0.05;
+    c.drawImage(img, 0, 0, iw, ih * 0.21, g.ox, g.topY + offsetY, g.cabW, g.h1);
+    c.drawImage(img, 0, ih * midSrcStart, iw, ih * midSrcSpan, g.ox, g.topY + g.h1 - 1 + offsetY, g.cabW, g.gapH + 2);
+    c.drawImage(img, 0, ih * 0.26, iw, ih * 0.74, g.ox, g.bottomY - g.h3 + offsetY, g.cabW, g.h3);
+  }
+
   private drawCabinInterior(unit: number): void {
     const c = this.ctx;
     const w = this.w;
     const h = this.h;
+    const g = this.computeCabinGeometry();
+
+    // Rich mahogany carriage backdrop behind extended vertical trim
+    const bgGrad = c.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(0, '#1f1009');
+    bgGrad.addColorStop(1, '#120804');
+    c.fillStyle = bgGrad;
+    c.fillRect(0, 0, w, h);
 
     // Subtle train vibration harmonic (zero nausea or UI shake!)
     const vibY = this.trainSpeed > 0.05 ? Math.sin(this.totalAge * 17) * 0.6 * this.trainSpeed : 0;
@@ -896,11 +1031,7 @@ export class V55SnowTrain {
     c.translate(0, vibY);
 
     // 1. Exterior 3-Layer Parallax Window World clipped to real window cutout
-    const wr = TRAIN_WINDOW_RECT;
-    const wx = w * (wr.x - 0.03);
-    const wy = h * (wr.y - 0.03);
-    const ww = w * (wr.w + 0.06);
-    const wh = h * (wr.h + 0.06);
+    const { wx, wy, ww, wh } = this.getWindowScreenRect();
 
     c.save();
     c.beginPath();
@@ -924,23 +1055,20 @@ export class V55SnowTrain {
     c.fillRect(wx, wy, ww, wh);
 
     // Sliding window sash (physically slides open in S5-06)
-    if (this.imgWindowSash.complete && this.imgWindowSash.naturalWidth > 0) {
-      c.drawImage(this.imgWindowSash, 0, -this.sashOpenAmt * wh * 0.46, w, h);
-    }
+    this.drawCabinLayer(this.imgWindowSash, g, -this.sashOpenAmt * wh * 0.46, false, true);
 
     c.restore();
 
     // 2. Cabin Interior Frame (lit vs dark crossfade)
     if (this.imgCabinLit.complete && this.imgCabinLit.naturalWidth > 0) {
-      c.drawImage(this.imgCabinLit, 0, 0, w, h);
+      this.drawCabinLayer(this.imgCabinLit, g);
       if (this.lampGlow < 0.99 && this.imgCabinDark.complete && this.imgCabinDark.naturalWidth > 0) {
         c.save();
         c.globalAlpha = 1 - this.lampGlow;
-        c.drawImage(this.imgCabinDark, 0, 0, w, h);
+        this.drawCabinLayer(this.imgCabinDark, g);
         c.restore();
       }
     } else {
-      // Minimal structural wood frame fallback if cabin PNG still pending
       c.strokeStyle = '#3f2213';
       c.lineWidth = 28 * unit;
       c.strokeRect(wx * 0.5, wy * 0.5, w - wx, h * 0.56);
@@ -961,11 +1089,12 @@ export class V55SnowTrain {
 
     // 4. Foreground Wooden Table + Two Independent Cups + Unopened Cake Box + Wet Ticket
     if (this.imgTableFg.complete && this.imgTableFg.naturalWidth > 0) {
-      c.drawImage(this.imgTableFg, 0, 0, w, h);
+      this.drawCabinLayer(this.imgTableFg, g, 0, true, false);
     } else {
+      const tb = this.cabToScreen(TRAIN_LAYOUT.tableCenter.x, TRAIN_LAYOUT.tableCenter.y);
       c.fillStyle = '#5e341c';
       c.beginPath();
-      c.roundRect(w * 0.34, h * TRAIN_LAYOUT.tableCenter.y - 12 * unit, w * 0.32, 54 * unit, 8);
+      c.roundRect(tb.x - w * 0.16, tb.y - 12 * unit, w * 0.32, 54 * unit, 8);
       c.fill();
     }
 
@@ -981,24 +1110,26 @@ export class V55SnowTrain {
       c.fillStyle = `rgba(6, 10, 20, ${tunnelAlpha})`;
       c.fillRect(0, 0, w, h);
     } else if (this.lampGlow < 0.85 && (this.phase === 'pig_reveal' || this.phase === 'pig_rescue')) {
-      // Starry cool fill so Piggy & ticket remain clearly readable even when player turned lamp off!
-      const starFill = c.createRadialGradient(w * 0.5, h * 0.36, 10, w * 0.5, h * 0.36, w * 0.62);
+      const starFill = c.createRadialGradient(w * 0.5, wy + wh * 0.5, 10, w * 0.5, wy + wh * 0.5, w * 0.65);
       starFill.addColorStop(0, 'rgba(182, 214, 255, 0.22)');
       starFill.addColorStop(1, 'rgba(120, 165, 225, 0)');
       c.fillStyle = starFill;
       c.fillRect(0, 0, w, h);
     }
 
-    // Subtle breathing glow on the 5 real interactive targets during FREE_VIEW (zero cluttered icon spam!)
+    // Subtle breathing glow on interactive targets during FREE_VIEW
     if (this.phase === 'free_view' && this.activeTrack === null) {
       const pulse = 0.22 + 0.16 * Math.sin(this.totalAge * 3.1);
       c.save();
       c.strokeStyle = `rgba(255, 224, 152, ${pulse})`;
       c.lineWidth = 1.6;
-      const pts = [
-        [w * TRAIN_LAYOUT.cupDaxian.x, h * TRAIN_LAYOUT.cupDaxian.y, 18 * unit],
-        [w * TRAIN_LAYOUT.cakeBox.x, h * TRAIN_LAYOUT.cakeBox.y, 24 * unit],
-        [w * TRAIN_LAYOUT.lightSwitch.x, h * TRAIN_LAYOUT.lightSwitch.y, 14 * unit],
+      const pCup = this.cabToScreen(TRAIN_LAYOUT.cupDaxian.x, TRAIN_LAYOUT.cupDaxian.y);
+      const pCake = this.cabToScreen(TRAIN_LAYOUT.cakeBox.x, TRAIN_LAYOUT.cakeBox.y);
+      const pSw = this.cabToScreen(TRAIN_LAYOUT.lightSwitch.x, TRAIN_LAYOUT.lightSwitch.y);
+      const pts: Array<[number, number, number]> = [
+        [pCup.x, pCup.y, 18 * unit],
+        [pCake.x, pCake.y, 24 * unit],
+        [pSw.x, pSw.y, 14 * unit],
       ];
       for (const [px, py, rad] of pts) {
         c.beginPath();
@@ -1058,7 +1189,7 @@ export class V55SnowTrain {
 
     // Near Layer (1.25x): Fast passing snow-laden pines & rail fence silhouettes
     if (this.imgFgTrees.complete && this.imgFgTrees.naturalWidth > 0) {
-      this.drawTilingLayer(this.imgFgTrees, wx, wy, ww, wh, this.routeDist * 1.25 * ww + yawPx * 1.2);
+      this.drawTilingLayer(this.imgFgTrees, wx, wy, ww, wh, this.routeDist * 1.25 * ww + yawPx * 1.2, true);
     }
 
     // Crisp winter stars / drifting snowflakes outside window
@@ -1072,37 +1203,87 @@ export class V55SnowTrain {
     c.restore();
   }
 
+  private seamlessTileCache = new Map<string, HTMLCanvasElement>();
+
+  private getSeamlessTile(img: HTMLImageElement): HTMLCanvasElement | HTMLImageElement {
+    const key = img.currentSrc || img.src;
+    const cached = this.seamlessTileCache.get(key);
+    if (cached && cached.width > 0) return cached;
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    const overlap = Math.min(72, Math.floor(iw * 0.05));
+    const tw = iw - overlap;
+    if (tw <= 0 || overlap <= 0) return img;
+    const oc = document.createElement('canvas');
+    oc.width = tw;
+    oc.height = ih;
+    const octx = oc.getContext('2d');
+    if (!octx) return img;
+    octx.drawImage(img, 0, 0, tw, ih, 0, 0, tw, ih);
+    const patch = document.createElement('canvas');
+    patch.width = overlap;
+    patch.height = ih;
+    const pctx = patch.getContext('2d');
+    if (pctx) {
+      pctx.drawImage(img, tw, 0, overlap, ih, 0, 0, overlap, ih);
+      pctx.globalCompositeOperation = 'destination-out';
+      const grad = pctx.createLinearGradient(0, 0, overlap, 0);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,1)');
+      pctx.fillStyle = grad;
+      pctx.fillRect(0, 0, overlap, ih);
+      octx.drawImage(patch, 0, 0);
+    }
+    this.seamlessTileCache.set(key, oc);
+    return oc;
+  }
+
   private drawTilingLayer(
     img: HTMLImageElement,
     wx: number,
     wy: number,
     ww: number,
     wh: number,
-    scrollPx: number
+    scrollPx: number,
+    mirror = false
   ): void {
     if (!img.complete || img.naturalWidth === 0) return;
-    const scale = Math.max((ww * 1.35) / img.naturalWidth, wh / img.naturalHeight);
-    const tileW = img.naturalWidth * scale;
-    const tileH = img.naturalHeight * scale;
-    const offset = ((scrollPx % tileW) + tileW) % tileW;
+    const src = mirror ? img : this.getSeamlessTile(img);
+    const srcW = src instanceof HTMLCanvasElement ? src.width : img.naturalWidth;
+    const srcH = src instanceof HTMLCanvasElement ? src.height : img.naturalHeight;
+    const scale = Math.max((ww * 1.35) / srcW, wh / srcH);
+    const tileW = srcW * scale;
+    const tileH = srcH * scale;
     const y = wy + (wh - tileH) * 0.5;
-    this.ctx.drawImage(img, wx - offset, y, tileW, tileH);
-    this.ctx.drawImage(img, wx - offset + tileW - 1, y, tileW, tileH);
-    if (wx - offset + tileW * 2 < wx + ww) {
-      this.ctx.drawImage(img, wx - offset + tileW * 2 - 2, y, tileW, tileH);
+    const baseIdx = Math.floor(scrollPx / tileW);
+    const offset = scrollPx - baseIdx * tileW;
+    for (let k = 0; k < 3; k++) {
+      const xLeft = wx - offset + k * tileW;
+      if (xLeft >= wx + ww) break;
+      const idx = baseIdx + k;
+      if (mirror && ((idx % 2) + 2) % 2 === 1) {
+        this.ctx.save();
+        this.ctx.translate(xLeft + tileW, 0);
+        this.ctx.scale(-1, 1);
+        this.ctx.drawImage(src, 0, y, tileW + 1, tileH);
+        this.ctx.restore();
+      } else {
+        this.ctx.drawImage(src, xLeft, y, tileW + 1, tileH);
+      }
     }
   }
 
   private drawSeatedHeroes(unit: number): void {
     const c = this.ctx;
-    const w = this.w;
-    const h = this.h;
-    const rx = w * TRAIN_LAYOUT.daxianSeat.x;
-    const ry = h * TRAIN_LAYOUT.daxianSeat.y;
-    const px = w * TRAIN_LAYOUT.penguinSeat.x;
-    const py = h * TRAIN_LAYOUT.penguinSeat.y;
-    const rSize = 152 * unit;
-    const pSize = 114 * unit;
+    const g = this.computeCabinGeometry();
+    const rPos = this.cabToScreen(TRAIN_LAYOUT.daxianSeat.x, TRAIN_LAYOUT.daxianSeat.y);
+    const pPos = this.cabToScreen(TRAIN_LAYOUT.penguinSeat.x, TRAIN_LAYOUT.penguinSeat.y);
+    const rx = rPos.x;
+    const ry = rPos.y;
+    const px = pPos.x;
+    const py = pPos.y;
+    const rSize = Math.min(180, g.cabW * 0.34);
+    const pSize = Math.min(138, g.cabW * 0.255);
 
     // Determine Daxian pose
     let rPicked = this.pickTrainFrame('rabbit_train_a', 0, 'rabbit_sit', 0);
@@ -1225,27 +1406,30 @@ export class V55SnowTrain {
 
   private drawCabinProps(unit: number): void {
     const c = this.ctx;
-    const w = this.w;
-    const h = this.h;
+    const g = this.computeCabinGeometry();
     const drawProp = (im: HTMLImageElement, nx: number, ny: number, widthPx: number, rot = 0) => {
       if (!im.complete || im.naturalWidth === 0) return;
+      const pos = this.cabToScreen(nx, ny);
       const heightPx = (widthPx * im.naturalHeight) / im.naturalWidth;
       c.save();
-      c.translate(w * nx, h * ny);
+      c.translate(pos.x, pos.y);
       if (rot !== 0) c.rotate(rot);
       c.drawImage(im, -widthPx * 0.5, -heightPx * 0.5, widthPx, heightPx);
       c.restore();
     };
 
-    // Unopened strawberry cake box sits on center wooden table throughout entire train ride!
-    drawProp(this.propCakeBox, TRAIN_LAYOUT.cakeBox.x, TRAIN_LAYOUT.cakeBox.y, 60 * unit);
+    const cakeW = Math.min(72, Math.max(48 * unit, g.cabW * 0.135));
+    const cupW = Math.min(36, Math.max(24 * unit, g.cabW * 0.068));
 
-    // Two independent mulled wine cups (Daxian's cup lifts cleanly when drinking in I1!)
+    // Unopened strawberry cake box sits on center wooden table throughout entire train ride!
+    drawProp(this.propCakeBox, TRAIN_LAYOUT.cakeBox.x, TRAIN_LAYOUT.cakeBox.y, cakeW);
+
+    // Two independent mulled wine cups (hide Daxian's table cup cleanly while sipping in rabbit_train_a[1]!)
     const daxianDrinking = this.activeTrack === 'i1' && this.trackAge < 0.78;
-    const cup1X = daxianDrinking ? TRAIN_LAYOUT.daxianSeat.x + 0.05 : TRAIN_LAYOUT.cupDaxian.x;
-    const cup1Y = daxianDrinking ? TRAIN_LAYOUT.daxianSeat.y - 0.095 : TRAIN_LAYOUT.cupDaxian.y;
-    drawProp(this.propCup, cup1X, cup1Y, 30 * unit);
-    drawProp(this.propCup, TRAIN_LAYOUT.cupPenguin.x, TRAIN_LAYOUT.cupPenguin.y, 30 * unit);
+    if (!daxianDrinking) {
+      drawProp(this.propCup, TRAIN_LAYOUT.cupDaxian.x, TRAIN_LAYOUT.cupDaxian.y, cupW);
+    }
+    drawProp(this.propCup, TRAIN_LAYOUT.cupPenguin.x, TRAIN_LAYOUT.cupPenguin.y, cupW);
 
     // London subway ticket visible on table or rising into Daxian's hand in S5-06
     if (this.ticketState === 'table' || this.ticketState === 'rabbit_hand') {
@@ -1253,13 +1437,14 @@ export class V55SnowTrain {
         this.ticketState === 'rabbit_hand'
           ? Math.min(1, Math.max(0, (this.rescueAge - 2.65) / 0.65))
           : 0;
-      const tx = TRAIN_LAYOUT.ticketTable.x + (TRAIN_LAYOUT.daxianSeat.x + 0.05 - TRAIN_LAYOUT.ticketTable.x) * u;
-      const ty = TRAIN_LAYOUT.ticketTable.y + (TRAIN_LAYOUT.daxianSeat.y - 0.11 - TRAIN_LAYOUT.ticketTable.y) * u;
+      const tx = TRAIN_LAYOUT.ticketTable.x + (TRAIN_LAYOUT.daxianSeat.x + 0.06 - TRAIN_LAYOUT.ticketTable.x) * u;
+      const ty = TRAIN_LAYOUT.ticketTable.y + (TRAIN_LAYOUT.daxianSeat.y - 0.13 - TRAIN_LAYOUT.ticketTable.y) * u;
       if (this.propTicket.complete && this.propTicket.naturalWidth > 0) {
-        drawProp(this.propTicket, tx, ty, 32 * unit, -0.15 + u * 0.2);
+        drawProp(this.propTicket, tx, ty, cupW * 1.05, -0.15 + u * 0.2);
       } else {
+        const tp = this.cabToScreen(tx, ty);
         c.save();
-        c.translate(w * tx, h * ty);
+        c.translate(tp.x, tp.y);
         c.fillStyle = '#f38c38';
         c.fillRect(-14 * unit, -8 * unit, 28 * unit, 16 * unit);
         c.fillStyle = '#fff';
@@ -1304,7 +1489,7 @@ export class V55SnowTrain {
     }
 
     const pSeq = this.v55Frames.pig_return_a;
-    const pigSize = Math.min(138 * unit, ww * 0.44);
+    const pigSize = Math.min(165, ww * 0.46, wh * 0.62);
     if (pSeq?.[pFrame]?.complete && pSeq[pFrame].naturalWidth > 0) {
       drawSmoothSprite(c, pSeq, pFrame, px, py, pigSize, 0.52, { drawShadow: false, loop: false });
     } else {
@@ -1319,28 +1504,27 @@ export class V55SnowTrain {
 
   private drawInteriorPiggy(unit: number): void {
     const c = this.ctx;
-    const w = this.w;
-    const h = this.h;
-    const pigSize = 96 * unit;
+    const g = this.computeCabinGeometry();
+    const pigSize = Math.min(110, g.cabW * 0.21);
     let pFrame = 7;
-    let px = w * TRAIN_LAYOUT.heaterVent.x;
-    let py = h * TRAIN_LAYOUT.heaterVent.y;
+    let normX: number = TRAIN_LAYOUT.heaterVent.x;
+    let normY: number = TRAIN_LAYOUT.heaterVent.y;
 
     if (this.phase === 'pig_rescue') {
       const t = this.rescueAge;
       if (t < 1.2) {
         const u = Math.min(1, (t - 0.85) / 0.35);
-        px = w * (0.50 + u * 0.04);
-        py = h * (0.48 + u * 0.24);
+        normX = 0.50 + u * 0.04;
+        normY = 0.48 + u * 0.26;
         pFrame = 0; // mid-tumble landing
       } else if (t < 1.85) {
-        px = w * 0.53;
-        py = h * 0.74;
+        normX = 0.52;
+        normY = 0.74;
         pFrame = t < 1.55 ? 1 : 2; // sits -> slaps ticket onto table!
       } else if (t < 2.25) {
         const u = (t - 1.85) / 0.4;
-        px = w * (0.53 + (TRAIN_LAYOUT.heaterVent.x - 0.53) * u);
-        py = h * (0.74 + (TRAIN_LAYOUT.heaterVent.y - 0.74) * u);
+        normX = 0.52 + (TRAIN_LAYOUT.heaterVent.x - 0.52) * u;
+        normY = 0.74 + (TRAIN_LAYOUT.heaterVent.y - 0.74) * u;
         pFrame = 3; // trots to heater vent without ticket!
       } else if (t < 2.85) {
         pFrame = Math.floor((t - 2.25) * 8) % 2 === 0 ? 4 : 5; // vigorous water shake!
@@ -1349,8 +1533,9 @@ export class V55SnowTrain {
       }
     }
 
+    const pos = this.cabToScreen(normX, normY);
     const picked = this.pickTrainFrame('pig_return_b', pFrame, pFrame < 4 ? 'pig_run' : 'pig_sit', pFrame % 8);
-    drawSmoothSprite(c, picked.frames, picked.idx, px, py, pigSize, 0.94, {
+    drawSmoothSprite(c, picked.frames, picked.idx, pos.x, pos.y, pigSize, 0.94, {
       breathPhase: this.animPig.breathPhase,
       loop: false,
     });
@@ -1405,7 +1590,8 @@ export class V55SnowTrain {
         : this.phase === 'pig_rescue' && !this.rescueStarted
           ? 'rescue'
           : 'none';
-    const key = `${mode}_${this.antiStuckHintShown ? 1 : 0}_${this.quietForeshadowDone ? 1 : 0}`;
+    const natW = this.imgCabinLit.naturalWidth || 0;
+    const key = `${mode}_${this.antiStuckHintShown ? 1 : 0}_${this.quietForeshadowDone ? 1 : 0}_${this.w}x${this.h}_${natW}`;
     if (key === this.lastHotspotsKey) return;
     this.lastHotspotsKey = key;
 
@@ -1414,30 +1600,49 @@ export class V55SnowTrain {
       return;
     }
 
+    const win = this.getWindowScreenRect();
+    const toPctX = (x: number) => ((x / Math.max(1, this.w)) * 100);
+    const toPctY = (y: number) => ((y / Math.max(1, this.h)) * 100);
+
     if (mode === 'rescue') {
-      const wr = TRAIN_WINDOW_RECT;
       this.hotspotsEl.innerHTML = `
         <button
           type="button"
           class="v55-hotspot v55-hotspot-window"
           id="v55RescueWindowBtn"
           aria-label="轻点车窗，把小红猪放进来"
-          style="left:${(wr.x * 100).toFixed(1)}%;top:${(wr.y * 100).toFixed(1)}%;width:${(wr.w * 100).toFixed(1)}%;height:${(wr.h * 100).toFixed(1)}%;"
+          style="left:${toPctX(win.wx).toFixed(1)}%;top:${toPctY(win.wy).toFixed(1)}%;width:${toPctX(win.ww).toFixed(1)}%;height:${toPctY(win.wh).toFixed(1)}%;"
         ></button>
       `;
       this.hotspotsEl.querySelector('#v55RescueWindowBtn')?.addEventListener('click', () => this.triggerPigRescue());
       return;
     }
 
-    const wr = TRAIN_WINDOW_RECT;
+    const cup = this.cabToScreen(TRAIN_LAYOUT.cupDaxian.x, TRAIN_LAYOUT.cupDaxian.y);
+    const cake = this.cabToScreen(TRAIN_LAYOUT.cakeBox.x, TRAIN_LAYOUT.cakeBox.y);
+    const pen = this.cabToScreen(TRAIN_LAYOUT.penguinSeat.x, TRAIN_LAYOUT.penguinSeat.y - 0.14);
+    const sw = this.cabToScreen(TRAIN_LAYOUT.lightSwitch.x, TRAIN_LAYOUT.lightSwitch.y);
+
+    const cupL = toPctX(cup.x) - 6;
+    const cupT = toPctY(cup.y) - 6;
+    const cakeL = toPctX(cake.x) - 7;
+    const cakeT = toPctY(cake.y) - 6;
+    const penL = Math.max(0, Math.min(78, toPctX(pen.x) - 11));
+    const penT = Math.max(8, Math.min(76, toPctY(pen.y) - 12));
+    const swL = Math.max(0, Math.min(89, toPctX(sw.x) - 5.5));
+    const swT = Math.max(6, Math.min(85, toPctY(sw.y) - 5.5));
+    const sillL = toPctX(win.wx + win.ww * 0.08);
+    const sillW = toPctX(win.ww * 0.84);
+    const sillT = toPctY(win.wy + win.wh) - 4.5;
+
     this.hotspotsEl.innerHTML = `
-      <button type="button" class="v55-hotspot" data-act="i1" aria-label="大仙的热红酒杯" style="left:${(TRAIN_LAYOUT.cupDaxian.x * 100 - 6).toFixed(1)}%;top:${(TRAIN_LAYOUT.cupDaxian.y * 100 - 6).toFixed(1)}%;width:12%;height:12%;"></button>
-      <button type="button" class="v55-hotspot" data-act="i2" aria-label="未开封的草莓蛋糕盒" style="left:${(TRAIN_LAYOUT.cakeBox.x * 100 - 7).toFixed(1)}%;top:${(TRAIN_LAYOUT.cakeBox.y * 100 - 6).toFixed(1)}%;width:14%;height:12%;"></button>
-      <button type="button" class="v55-hotspot" data-act="i3" aria-label="打瞌睡的谭企鹅" style="left:${(TRAIN_LAYOUT.penguinSeat.x * 100 - 11).toFixed(1)}%;top:${((TRAIN_LAYOUT.penguinSeat.y - 0.18) * 100).toFixed(1)}%;width:22%;height:24%;"></button>
-      <button type="button" class="v55-hotspot" data-act="i4" aria-label="车厢顶灯开关" style="left:${(TRAIN_LAYOUT.lightSwitch.x * 100 - 5).toFixed(1)}%;top:${(TRAIN_LAYOUT.lightSwitch.y * 100 - 5).toFixed(1)}%;width:11%;height:11%;"></button>
+      <button type="button" class="v55-hotspot" data-act="i1" aria-label="大仙的热红酒杯" style="left:${cupL.toFixed(1)}%;top:${cupT.toFixed(1)}%;width:12%;height:12%;"></button>
+      <button type="button" class="v55-hotspot" data-act="i2" aria-label="未开封的草莓蛋糕盒" style="left:${cakeL.toFixed(1)}%;top:${cakeT.toFixed(1)}%;width:14%;height:12%;"></button>
+      <button type="button" class="v55-hotspot" data-act="i3" aria-label="打瞌睡的谭企鹅" style="left:${penL.toFixed(1)}%;top:${penT.toFixed(1)}%;width:22%;height:24%;"></button>
+      <button type="button" class="v55-hotspot" data-act="i4" aria-label="车厢顶灯开关" style="left:${swL.toFixed(1)}%;top:${swT.toFixed(1)}%;width:11%;height:11%;"></button>
       ${
         !this.quietForeshadowDone
-          ? `<button type="button" class="v55-hotspot" data-act="i5" aria-label="车厢窗台" style="left:${((wr.x + 0.08) * 100).toFixed(1)}%;top:${((wr.y + wr.h - 0.05) * 100).toFixed(1)}%;width:${((wr.w - 0.16) * 100).toFixed(1)}%;height:9%;"></button>`
+          ? `<button type="button" class="v55-hotspot" data-act="i5" aria-label="车厢窗台" style="left:${sillL.toFixed(1)}%;top:${sillT.toFixed(1)}%;width:${sillW.toFixed(1)}%;height:9%;"></button>`
           : ''
       }
       <button type="button" class="v55-look-arrow is-left" id="v55LookLeftBtn" aria-label="向左看窗外">‹</button>
@@ -1535,6 +1740,9 @@ export class V55SnowTrain {
         </div>
       `;
     }
+
+    this.uiEl.dataset.track = this.activeTrack ?? '';
+    this.uiEl.dataset.phase = this.phase;
 
     if (html === this.lastUiHtml) return;
     this.lastUiHtml = html;

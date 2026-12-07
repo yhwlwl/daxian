@@ -285,10 +285,7 @@ export class V55SwissMarket {
         vy: 0.035 + Math.random() * 0.045,
       });
     }
-    this.passers = [
-      { x: 0.14, dir: 1, speed: 0.014, scale: 0.86, tint: 'rgba(26, 36, 54, 0.72)' },
-      { x: 0.68, dir: -1, speed: 0.011, scale: 0.80, tint: 'rgba(32, 42, 62, 0.66)' },
-    ];
+    this.passers = [];
   }
 
   private bindEvents(): void {
@@ -908,18 +905,36 @@ export class V55SwissMarket {
     const counterY = h * MARKET_LAYOUT.counterLineYRatio;
     const heroBaseY = h * MARKET_LAYOUT.heroBaselineRatio;
 
+    const hasCounterImg = this.imgCounterFg.complete && this.imgCounterFg.naturalWidth > 0;
+    const cw = hasCounterImg
+      ? Math.min(w * 1.06, Math.max(w * 0.96, h * 0.90))
+      : w * 0.88;
+    const ch = hasCounterImg
+      ? (cw * this.imgCounterFg.naturalHeight) / this.imgCounterFg.naturalWidth
+      : 92 * unit;
+    const counterLeft = (w - cw) * 0.5 + fgPanShift;
+    const counterTop = hasCounterImg ? counterY - ch * 0.625 : counterY;
+
     // Layer 3: Swiss Vendor behind counter
-    this.drawVendor(w * 0.54 + fgPanShift, counterY + 28 * unit, 196 * unit);
+    const vendorX = hasCounterImg ? counterLeft + cw * 0.415 : w * 0.54 + fgPanShift;
+    const vendorY = hasCounterImg ? counterY + 12 * unit : counterY + 28 * unit;
+    const vendorSize = hasCounterImg ? Math.min(200 * unit, ch * 0.88) : 196 * unit;
+    this.drawVendor(vendorX, vendorY, vendorSize);
+
+    // Layer 3.8: Unopened cake box resting INSIDE real transparent glass display case
+    if (hasCounterImg && this.cakeInCase && this.propCakeBox.complete && this.propCakeBox.naturalWidth > 0) {
+      const bw = cw * 0.21;
+      const bh = (bw * this.propCakeBox.naturalHeight) / this.propCakeBox.naturalWidth;
+      c.drawImage(this.propCakeBox, counterLeft + cw * 0.70 - bw * 0.5, counterTop + ch * 0.48 - bh * 0.5, bw, bh);
+    }
 
     // Layer 4: Foreground counter + glass display case + real object-permanence props
-    if (this.imgCounterFg.complete && this.imgCounterFg.naturalWidth > 0) {
-      const cw = Math.max(w * 1.06, layout.bgWidth * 0.72);
-      const ch = (cw * this.imgCounterFg.naturalHeight) / this.imgCounterFg.naturalWidth;
-      c.drawImage(this.imgCounterFg, (w - cw) * 0.5 + fgPanShift, counterY - ch * 0.24, cw, ch);
+    if (hasCounterImg) {
+      c.drawImage(this.imgCounterFg, counterLeft, counterTop, cw, ch);
     } else {
       // Clean warm wood counter fallback if counter image still loading
       c.fillStyle = '#5a341c';
-      c.fillRect(w * 0.06 + fgPanShift, counterY, w * 0.88, 92 * unit);
+      c.fillRect(counterLeft, counterTop, cw, ch);
       c.fillStyle = '#8b542f';
       c.fillRect(w * 0.04 + fgPanShift, counterY - 8 * unit, w * 0.92, 16 * unit);
     }
@@ -927,8 +942,12 @@ export class V55SwissMarket {
     // Rising steam from mulled-wine pot on counter
     for (const st of this.steamPuffs) {
       const p = st.age / st.maxAge;
-      const sx = w * st.x + fgPanShift;
-      const sy = h * st.y;
+      const sx = hasCounterImg
+        ? counterLeft + cw * 0.175 + (st.x - 0.41) * cw * 1.4
+        : w * st.x + fgPanShift;
+      const sy = hasCounterImg
+        ? counterTop + ch * 0.28 + (st.y - (MARKET_LAYOUT.counterLineYRatio - 0.035)) * h
+        : h * st.y;
       c.save();
       c.globalAlpha = (1 - p) * 0.34;
       c.fillStyle = '#fff3dc';
@@ -938,8 +957,8 @@ export class V55SwissMarket {
       c.restore();
     }
 
-    // Props resting inside glass case / on counter
-    this.drawCounterProps(fgPanShift, counterY, unit);
+    // Props resting on tabletop / fallback display case
+    this.drawCounterProps(counterLeft, counterTop, cw, ch, counterY, hasCounterImg, unit);
 
     // Layer 4.5: Golden portal iris during S4-01 arrival only
     if (this.phase === 'arrive' && this.phaseAge < 1.65) {
@@ -1098,7 +1117,15 @@ export class V55SwissMarket {
     });
   }
 
-  private drawCounterProps(fgPanShift: number, counterY: number, unit: number): void {
+  private drawCounterProps(
+    counterLeft: number,
+    _counterTop: number,
+    cw: number,
+    ch: number,
+    counterY: number,
+    hasCounterImg: boolean,
+    unit: number
+  ): void {
     const c = this.ctx;
     const drawProp = (im: HTMLImageElement, x: number, y: number, wPx: number, rot = 0, alpha = 1) => {
       if (!im.complete || im.naturalWidth === 0) return;
@@ -1111,54 +1138,53 @@ export class V55SwissMarket {
       c.restore();
     };
 
-    const centerX = this.w * 0.5 + fgPanShift;
-
-    // 1. Strawberry cake box inside glass case -> counter -> Penguin arms
-    if (this.cakeInCase) {
-      drawProp(this.propCakeBox, centerX + 114 * unit, counterY - 26 * unit, 54 * unit);
-      // Translucent glass case shine overlay in front of cake
+    // 1. Strawberry cake box: fallback glass showcase when imgCounterFg missing -> counter tabletop when removed
+    if (!hasCounterImg && this.cakeInCase) {
+      drawProp(this.propCakeBox, counterLeft + cw * 0.72, counterY - 26 * unit, 54 * unit);
       c.save();
       c.strokeStyle = 'rgba(216, 240, 255, 0.45)';
       c.fillStyle = 'rgba(204, 232, 255, 0.14)';
       c.lineWidth = 1.4;
       c.beginPath();
-      c.roundRect(centerX + 76 * unit, counterY - 58 * unit, 76 * unit, 56 * unit, 8 * unit);
+      c.roundRect(counterLeft + cw * 0.72 - 38 * unit, counterY - 58 * unit, 76 * unit, 56 * unit, 8 * unit);
       c.fill();
       c.stroke();
       c.restore();
     } else if (this.cakeOnCounter) {
-      drawProp(this.propCakeBox, centerX + 44 * unit, counterY - 12 * unit, 58 * unit);
+      drawProp(this.propCakeBox, counterLeft + cw * 0.56, counterY - ch * 0.05, Math.max(54 * unit, cw * 0.18));
     }
 
-    // 2. Kettle resting by pot or pouring
+    // 2. Kettle pouring or resting beside pot
     if (this.kettleState === 'pouring') {
-      drawProp(this.propKettle, centerX - 16 * unit, counterY - 40 * unit, 52 * unit, 0.35);
+      drawProp(this.propKettle, counterLeft + cw * 0.35, counterY - ch * 0.14, Math.max(46 * unit, cw * 0.14), 0.35);
     } else if (this.kettleState === 'stove') {
-      drawProp(this.propKettle, centerX - 96 * unit, counterY - 18 * unit, 46 * unit);
+      drawProp(this.propKettle, counterLeft + cw * 0.28, counterY - ch * 0.05, Math.max(42 * unit, cw * 0.12));
     }
 
     // 3. Two independent mulled wine cups on counter
+    const cupX1 = counterLeft + cw * 0.34;
+    const cupX2 = counterLeft + cw * 0.44;
     if (this.cupsDeliveredCount >= 1 && !this.cupsOnTrayForWalk) {
-      drawProp(this.propCoaster, centerX - 38 * unit, counterY + 2 * unit, 38 * unit);
-      drawProp(this.propCup, centerX - 38 * unit, counterY - 10 * unit, 32 * unit);
+      drawProp(this.propCoaster, cupX1, counterY + 2 * unit, 34 * unit);
+      drawProp(this.propCup, cupX1, counterY - 9 * unit, 28 * unit);
     }
     if (this.cupsDeliveredCount >= 2 && !this.cupsOnTrayForWalk) {
-      drawProp(this.propCoaster, centerX + 2 * unit, counterY + 2 * unit, 38 * unit);
-      drawProp(this.propCup, centerX + 2 * unit, counterY - 10 * unit, 32 * unit);
+      drawProp(this.propCoaster, cupX2, counterY + 2 * unit, 34 * unit);
+      drawProp(this.propCup, cupX2, counterY - 9 * unit, 28 * unit);
     }
 
     // 4. Vulgar cash stack on counter or flipped by vendor
     if (this.cashState === 'counter') {
-      drawProp(this.propCashFront, centerX + 8 * unit, counterY - 2 * unit, 44 * unit, -0.08);
+      drawProp(this.propCashFront, counterLeft + cw * 0.46, counterY - 2 * unit, 40 * unit, -0.08);
     } else if (this.cashState === 'vendor_hand') {
       const flipBack = Math.floor(this.phaseAge * 3) % 2 === 1;
-      drawProp(flipBack ? this.propCashBack : this.propCashFront, centerX + 18 * unit, counterY - 46 * unit, 42 * unit, 0.12);
+      drawProp(flipBack ? this.propCashBack : this.propCashFront, counterLeft + cw * 0.48, counterY - 46 * unit, 38 * unit, 0.12);
     }
 
     // 5. Daxian's talisman placed cleanly on her side of the counter
     if (this.talismanOnCounter) {
-      const tx = centerX - 88 * unit;
-      const ty = counterY - 6 * unit;
+      const tx = counterLeft + cw * 0.24;
+      const ty = counterY - 4 * unit;
       drawV55Talisman(
         c,
         this.talismanAssets,
@@ -1173,18 +1199,18 @@ export class V55SwissMarket {
         },
         tx,
         ty,
-        28 * unit,
-        42 * unit,
+        26 * unit,
+        38 * unit,
         -0.06
       );
 
       // Visible amber wine droplet falling from cup rim onto talisman in S4-06!
       if (this.wineDropProgress >= 0 && this.wineDropProgress < 1) {
-        const startX = centerX - 42 * unit;
-        const startY = counterY - 22 * unit;
+        const startX = counterLeft + cw * 0.33;
+        const startY = counterY - 20 * unit;
         const u = this.wineDropProgress;
-        const dx = startX + (tx + 5 * unit - startX) * u;
-        const dy = startY + (ty + 6 * unit - startY) * (u * u) - Math.sin(u * Math.PI) * 14 * unit;
+        const dx = startX + (tx + 4 * unit - startX) * u;
+        const dy = startY + (ty + 5 * unit - startY) * (u * u) - Math.sin(u * Math.PI) * 14 * unit;
         c.save();
         c.fillStyle = 'rgba(182, 56, 30, 0.92)';
         c.beginPath();
@@ -1270,8 +1296,11 @@ export class V55SwissMarket {
       );
     }
 
-    // When walking to board train, Daxian carries the two warm cups cleanly on tray
-    if (this.cupsOnTrayForWalk && this.propCup.complete && this.propCup.naturalWidth > 0) {
+    // When walking to board train, Daxian carries the two warm cups cleanly on tray (unless V5.5 sprite already depicts tray)
+    const rHasTrayInSprite =
+      rPicked.frames === this.v55Frames.rabbit_market_b &&
+      (Math.floor(rPicked.idx) === 6 || Math.floor(rPicked.idx) === 7);
+    if (this.cupsOnTrayForWalk && !rHasTrayInSprite && this.propCup.complete && this.propCup.naturalWidth > 0) {
       const cw = 26 * unit;
       const ch = (cw * this.propCup.naturalHeight) / this.propCup.naturalWidth;
       c.drawImage(this.propCup, rx + 18 * unit, heroBaseY - 72 * unit, cw, ch);
@@ -1301,7 +1330,7 @@ export class V55SwissMarket {
       if (t < 0.7) pPicked = this.pickMarketFrame('penguin_market_b', 0, 'penguin_act', 6);
       else if (t < 1.4) pPicked = this.pickMarketFrame('penguin_market_b', 1, 'penguin_act', 1);
       else if (t < 2.0) pPicked = this.pickMarketFrame('penguin_market_b', 2, 'penguin_act', 7);
-      else if (t < 2.7) pPicked = this.pickMarketFrame('penguin_market_b', 3, 'penguin_act', 5);
+      else if (t < 2.7) pPicked = this.pickMarketFrame('penguin_market_a', 1, 'penguin_act', 5);
       else if (t >= 6.8) pPicked = this.pickMarketFrame('penguin_market_b', 4, 'penguin_act', 6);
       else pPicked = this.pickMarketFrame('penguin_market_a', 7, 'penguin_act', 0);
     } else if (this.phase === 'guess') {
@@ -1330,15 +1359,24 @@ export class V55SwissMarket {
       loop: false,
     });
 
-    // Strawberry cake box hugged cleanly by Penguin
-    if (this.cakeInPenguinArms && this.propCakeBox.complete && this.propCakeBox.naturalWidth > 0) {
+    // Strawberry cake box hugged cleanly by Penguin (skip if penguin_market_b frame 7 already depicts boxed cake)
+    const pHasCakeInSprite =
+      pPicked.frames === this.v55Frames.penguin_market_b && Math.floor(pPicked.idx) === 7;
+    if (this.cakeInPenguinArms && !pHasCakeInSprite && this.propCakeBox.complete && this.propCakeBox.naturalWidth > 0) {
       const bw = 48 * unit;
       const bh = (bw * this.propCakeBox.naturalHeight) / this.propCakeBox.naturalWidth;
       c.drawImage(this.propCakeBox, px - bw * 0.42, heroBaseY - 62 * unit, bw, bh);
     }
 
-    // Small cash stack shown in Penguin's flipper right before slapping counter
-    if (this.cashState === 'penguin_hand' && this.propCashFront.complete && this.propCashFront.naturalWidth > 0) {
+    // Small cash stack shown in Penguin's flipper right before slapping counter (skip if frame 3 already depicts cash)
+    const pHasCashInSprite =
+      pPicked.frames === this.v55Frames.penguin_market_a && Math.floor(pPicked.idx) === 3;
+    if (
+      this.cashState === 'penguin_hand' &&
+      !pHasCashInSprite &&
+      this.propCashFront.complete &&
+      this.propCashFront.naturalWidth > 0
+    ) {
       const cw = 36 * unit;
       const ch = (cw * this.propCashFront.naturalHeight) / this.propCashFront.naturalWidth;
       c.drawImage(this.propCashFront, px + 14 * unit, heroBaseY - 76 * unit, cw, ch);

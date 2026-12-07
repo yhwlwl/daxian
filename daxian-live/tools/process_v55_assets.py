@@ -183,6 +183,89 @@ def remove_isolated_specks(im: Image.Image, min_pixels: int = 24) -> Image.Image
     return im
 
 
+def keep_largest_component(im: Image.Image, alpha_thresh: int = 12) -> Image.Image:
+    """Keep only the largest connected opaque component, zeroing stray floating elements."""
+    w, h = im.size
+    px = im.load()
+    seen = bytearray(w * h)
+    components: list[list[tuple[int, int]]] = []
+    for y in range(h):
+        for x in range(w):
+            idx = y * w + x
+            if seen[idx] or px[x, y][3] <= alpha_thresh:
+                continue
+            comp: list[tuple[int, int]] = []
+            q: deque[tuple[int, int]] = deque([(x, y)])
+            seen[idx] = 1
+            while q:
+                cx, cy = q.popleft()
+                comp.append((cx, cy))
+                for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                    if 0 <= nx < w and 0 <= ny < h:
+                        nidx = ny * w + nx
+                        if not seen[nidx] and px[nx, ny][3] > alpha_thresh:
+                            seen[nidx] = 1
+                            q.append((nx, ny))
+            components.append(comp)
+    if len(components) <= 1:
+        return im
+    largest = max(components, key=len)
+    keep_mask = bytearray(w * h)
+    for cx, cy in largest:
+        keep_mask[cy * w + cx] = 1
+    for y in range(h):
+        row = y * w
+        for x in range(w):
+            if not keep_mask[row + x] and px[x, y][3] > 0:
+                px[x, y] = (0, 0, 0, 0)
+    return im
+
+
+def despill_yellow_green_trails(im: Image.Image) -> Image.Image:
+    """Attenuate translucent yellow-green splash/motion smears from green-screen capture."""
+    w, h = im.size
+    px = im.load()
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a <= 0:
+                continue
+            if g > b + 35 and g >= r - 8:
+                gm = g - max(r, b)
+                if gm > 8 or (r > 120 and g > 145 and b < 105 and g - b > 60):
+                    excess = max(gm - 8, (g - b - 35) * 0.55)
+                    factor = max(0.0, min(1.0, 1.0 - excess / 26.0))
+                    na = int(a * factor)
+                    ng = min(g, max(r, b))
+                    if na <= 8:
+                        px[x, y] = (0, 0, 0, 0)
+                    else:
+                        px[x, y] = (r, ng, b, na)
+    return im
+
+
+def neutralize_counter_glass_green(im: Image.Image) -> Image.Image:
+    """Neutralize green glare/reflections inside glass display showcase of market_counter_fg."""
+    w, h = im.size
+    px = im.load()
+    x0, x1 = int(w * 0.43), int(w * 0.96)
+    y0, y1 = int(h * 0.22), int(h * 0.64)
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            r, g, b, a = px[x, y]
+            if a <= 0:
+                continue
+            m = max(r, b)
+            if g > m + 6:
+                mn = min(r, b)
+                ng = min(g, mn + int((m - mn) * 0.55))
+                na = a
+                if g - b > 35 and r < 170:
+                    na = int(a * max(0.2, min(1.0, 1.0 - (g - b - 35) / 85.0)))
+                px[x, y] = (r, ng, b, na)
+    return im
+
+
 def alpha_centroid_and_bbox(im: Image.Image) -> tuple[float, float, tuple[int, int, int, int]] | None:
     bbox = im.getbbox()
     if not bbox:
@@ -208,9 +291,15 @@ def normalize_cell_to_384(
     cell: Image.Image,
     anchor_mode: str = "foot_362",
     target_h_cap: int = 356,
+    keep_largest: bool = False,
+    despill_yg: bool = False,
 ) -> Image.Image:
     """Normalize trimmed cell onto 384x384 RGBA canvas with aligned X centroid & vertical baseline."""
     keyed = remove_isolated_specks(chroma_key_green(cell))
+    if despill_yg:
+        keyed = remove_isolated_specks(despill_yellow_green_trails(keyed))
+    if keep_largest:
+        keyed = keep_largest_component(keyed)
     stats = alpha_centroid_and_bbox(keyed)
     if not stats:
         return Image.new("RGBA", (384, 384), (0, 0, 0, 0))
@@ -250,12 +339,14 @@ def process_grid_sheet(
     rows: int,
     anchor_mode: str,
     target_h_cap: int = 354,
+    clean_frames: set[int] | None = None,
+    despill_yg: bool = False,
 ) -> list[str]:
     im = Image.open(raw_path).convert("RGB")
     w, h = im.size
     os.makedirs(out_folder, exist_ok=True)
     saved: list[str] = []
-    # Trim inner 2% cell edge to avoid touching adjacent cell borders
+    # Trim inner 1% cell edge to avoid touching adjacent cell borders
     cell_w = w / cols
     cell_h = h / rows
     idx = 1
@@ -268,7 +359,13 @@ def process_grid_sheet(
             x1 = int(round((c + 1) * cell_w)) - pad_x
             y1 = int(round((r + 1) * cell_h)) - pad_y
             cell = im.crop((x0, y0, x1, y1))
-            frame = normalize_cell_to_384(cell, anchor_mode=anchor_mode, target_h_cap=target_h_cap)
+            frame = normalize_cell_to_384(
+                cell,
+                anchor_mode=anchor_mode,
+                target_h_cap=target_h_cap,
+                keep_largest=bool(clean_frames and idx in clean_frames),
+                despill_yg=despill_yg,
+            )
             out_path = os.path.join(out_folder, f"{idx:02d}.webp")
             frame.save(out_path, "WEBP", quality=92, method=6)
             saved.append(out_path)
@@ -276,12 +373,19 @@ def process_grid_sheet(
     return saved
 
 
-def process_cutout_layer(raw_path: str, out_path: str, max_width: int = 1600) -> dict:
+def process_cutout_layer(
+    raw_path: str,
+    out_path: str,
+    max_width: int = 1600,
+    neutralize_counter_glass: bool = False,
+) -> dict:
     im = Image.open(raw_path).convert("RGB")
     if im.width > max_width:
         nh = int(round(im.height * (max_width / im.width)))
         im = im.resize((max_width, nh), Image.Resampling.LANCZOS)
     keyed = remove_isolated_specks(chroma_key_green(im), min_pixels=48)
+    if neutralize_counter_glass:
+        keyed = neutralize_counter_glass_green(keyed)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     keyed.save(out_path, "WEBP", quality=92, method=6)
     return {"width": keyed.width, "height": keyed.height}
@@ -516,7 +620,12 @@ def main() -> None:
         raw = find_raw_file(stem, search_dirs)
         if raw:
             max_w = 512 if "ticket" in stem else 1600
-            process_cutout_layer(raw, os.path.join(OUT_DIR, rel), max_width=max_w)
+            process_cutout_layer(
+                raw,
+                os.path.join(OUT_DIR, rel),
+                max_width=max_w,
+                neutralize_counter_glass=(stem == "v55_market_counter_fg"),
+            )
             manifest["present"].append(rel)
         else:
             manifest["missing"].append(stem)
@@ -534,7 +643,7 @@ def main() -> None:
     else:
         manifest["missing"].append("v55_train_cabin_lit")
 
-    # 4. 3x2 Market props grid
+    # 4. 3x2 Market props grid with per-column pure-green valley split (preserves cake box bow!)
     raw_props = find_raw_file("v55_market_props", search_dirs)
     if raw_props:
         prop_names = [
@@ -546,16 +655,46 @@ def main() -> None:
             "prop_cup_coaster.webp",
         ]
         im = Image.open(raw_props).convert("RGB")
+        px_p = im.load()
         cw = im.width / 3.0
-        ch = im.height / 2.0
+        split_ys: list[int] = []
+        y_start = int(im.height * 0.35)
+        y_end = int(im.height * 0.65)
+        for col in range(3):
+            cx0 = int(round(col * cw))
+            cx1 = min(im.width, int(round((col + 1) * cw)))
+            best_run: tuple[int, int] = (0, im.height // 2)
+            cur_len = 0
+            cur_start = y_start
+            for y in range(y_start, y_end):
+                is_pure_green_row = True
+                for x in range(cx0, cx1, 2):
+                    rr, gg, bb = px_p[x, y]
+                    if not (gg > 140 and (gg - max(rr, bb)) > 35):
+                        is_pure_green_row = False
+                        break
+                if is_pure_green_row:
+                    if cur_len == 0:
+                        cur_start = y
+                    cur_len += 1
+                    if cur_len > best_run[0]:
+                        best_run = (cur_len, cur_start + cur_len // 2)
+                else:
+                    cur_len = 0
+            split_ys.append(best_run[1] if best_run[0] > 0 else im.height // 2)
+
         props_dir = os.path.join(OUT_DIR, "props")
         os.makedirs(props_dir, exist_ok=True)
         prop_outs: list[str] = []
         for idx, pname in enumerate(prop_names):
             r = idx // 3
             c = idx % 3
-            cell = im.crop((int(c * cw), int(r * ch), int((c + 1) * cw), int((r + 1) * ch)))
-            keyed = remove_isolated_specks(chroma_key_green(cell))
+            cx0 = int(round(c * cw))
+            cx1 = min(im.width, int(round((c + 1) * cw)))
+            sy = split_ys[c]
+            y0, y1 = (0, sy) if r == 0 else (sy, im.height)
+            cell = im.crop((cx0, y0, cx1, y1))
+            keyed = keep_largest_component(remove_isolated_specks(chroma_key_green(cell)))
             bbox = keyed.getbbox()
             if bbox:
                 keyed = keyed.crop(bbox)
@@ -568,6 +707,14 @@ def main() -> None:
         manifest["missing"].append("v55_market_props")
 
     # 5. Sprite sheets (4x2 and 2x2)
+    clean_frame_map: dict[str, set[int]] = {
+        "v55_rabbit_market_a": {3, 4, 5},
+        "v55_rabbit_market_b": {2, 3},
+        "v55_penguin_market_a": {5},
+        "v55_penguin_market_b": {1, 2, 5, 6},
+        "v55_rabbit_train_a": {7, 8},
+        "v55_pig_return_a": set(range(1, 9)),
+    }
     sheet_specs = [
         ("v55_vendor_sheet_a", "vendor_a", 4, 2, "bottom_376", 358),
         ("v55_vendor_sheet_b", "vendor_b", 4, 2, "bottom_376", 358),
@@ -588,7 +735,16 @@ def main() -> None:
     for stem, folder, cols, rows, anchor, cap in sheet_specs:
         raw = find_raw_file(stem, search_dirs)
         if raw:
-            saved = process_grid_sheet(raw, os.path.join(OUT_DIR, folder), cols, rows, anchor, cap)
+            saved = process_grid_sheet(
+                raw,
+                os.path.join(OUT_DIR, folder),
+                cols,
+                rows,
+                anchor,
+                cap,
+                clean_frames=clean_frame_map.get(stem),
+                despill_yg=(stem == "v55_pig_return_a"),
+            )
             make_contact_sheet(saved, os.path.join(args.qa_dir, f"qa_{folder}.png"), cols=cols)
             for p in saved:
                 manifest["present"].append(f"{folder}/{os.path.basename(p)}")

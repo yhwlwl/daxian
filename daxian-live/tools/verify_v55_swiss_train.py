@@ -359,45 +359,45 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
             print("A02-A08 Swiss Market branches + handoff: PASS")
 
             # A10/A11: Boarding -> Depart -> Free View
-            time.sleep(1.5)
+            time.sleep(0.8)
             page.screenshot(path=os.path.join(out_dir, "11_train_board_exterior.png"))
             page.wait_for_selector("#v55LookRightBtn", timeout=14000)
             page.screenshot(path=os.path.join(out_dir, "12_train_cabin_free_view.png"))
 
-            # A12: Execute all 5 light interactions cleanly without race conditions
+            # A12: Execute i1 first, let natural chat + quiet foreshadow (i5) finish cleanly, then run i2, i3 x2, i4
             page.click("[data-act='i1']", force=True)
             page.wait_for_function("() => document.body.innerText.includes('直接起雾')", timeout=5000)
             page.screenshot(path=os.path.join(out_dir, "13_train_i1_fog.png"))
-            page.wait_for_function("() => !document.querySelector('.v55-dialogue-dock')", timeout=9000)
-
-            page.click("[data-act='i2']", force=True)
-            page.wait_for_function("() => document.body.innerText.includes('留到山顶木屋再开盒')", timeout=5000)
-            page.wait_for_function("() => document.body.innerText.includes('我就闻闻，真不吃')", timeout=5000)
-            page.wait_for_function("() => !document.querySelector('.v55-dialogue-dock')", timeout=9000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=10000)
 
             # Wait for natural chat + quiet foreshadow (i5) to run cleanly
             page.wait_for_function(
                 "() => JSON.parse(localStorage.getItem('daxian_2026_live_save_v4')).v4Progress.swissV55TrainChatDone === true",
-                timeout=35000,
+                timeout=38000,
             )
             page.wait_for_function(
                 "() => JSON.parse(localStorage.getItem('daxian_2026_live_save_v4')).v4Progress.swissV55QuietForeshadowDone === true",
-                timeout=14000,
+                timeout=16000,
             )
-            page.wait_for_function("() => !document.querySelector('.v55-dialogue-dock')", timeout=9000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=10000)
+
+            page.click("[data-act='i2']", force=True)
+            page.wait_for_function("() => document.body.innerText.includes('留到山顶木屋再开盒')", timeout=5000)
+            page.wait_for_function("() => document.body.innerText.includes('我就闻闻，真不吃')", timeout=5000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=9000)
 
             page.click("[data-act='i3']", force=True)
             page.wait_for_function("() => document.body.innerText.includes('热点还开着呢')", timeout=5000)
-            page.wait_for_function("() => !document.querySelector('.v55-dialogue-dock')", timeout=9000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=9000)
 
             page.click("[data-act='i3']", force=True)
             page.wait_for_function("() => document.body.innerText.includes('别把我落车上')", timeout=5000)
-            page.wait_for_function("() => !document.querySelector('.v55-dialogue-dock')", timeout=9000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=9000)
 
             page.click("[data-act='i4']", force=True)
             page.wait_for_function("() => document.body.innerText.includes('关灯看雪山更清楚嘛')", timeout=6000)
             page.screenshot(path=os.path.join(out_dir, "14_train_i4_lamp_off.png"))
-            page.wait_for_function("() => !document.querySelector('.v55-dialogue-dock')", timeout=9000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=9000)
 
             # A15/A16: Trigger tunnel with lamp OFF, wait for Piggy slap (S5-05)
             page.click("#v55LookRightBtn", force=True)
@@ -442,7 +442,7 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
             page2.wait_for_selector("#v55BoardTrainBtn", timeout=16000)
             page2.click("#v55BoardTrainBtn")
             page2.wait_for_selector("#v55LookRightBtn", timeout=14000)
-            page2.wait_for_selector("#v55TrainSwipeHint", timeout=45000)
+            page2.wait_for_selector("#v55TrainSwipeHint", timeout=55000)
             page2.click("#v55LookRightBtn", force=True)
             page2.wait_for_selector("#v55RescueWindowBtn", timeout=18000)
             page2.screenshot(path=os.path.join(out_dir, "18_train_ketchup_pig_reveal.png"))

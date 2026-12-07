@@ -1,7 +1,7 @@
 # V5.5 瑞士圣诞市集 × 雪国列车 · 完整 3D 美术资产独立生图提示词清单
 
 > 适用范围：`V5_5_Swiss_Train_Production_Plan.md`（M01–M08、R01–R02、P01–P02、T01–T07、G01–G02），共 **31 项** 生成图任务。  
-> **当前进度**：已完成 `#6 v55_npc_sausage`、`#8 v55_npc_nutcracker` 以及确定性层 `M08 prop_talisman_swiss_overlay.webp` 的生成与切帧校验；其余 **29 项** 尚待生图（若由你协助生成，请按对应文件名保存，后续可直接由 `tools/process_v55_assets.py` 一键切帧与抠像）。
+> **当前进度**：**31 / 31 全部完成并正式过审**——已从 Google Drive `daxian_v55_swiss_train_assets.zip` 原始 `sheets/` 导入全部 31 张原图，经 `tools/process_v55_assets.py` 清洗切帧为 `public/assets/v55/` 下 **131 份**已校验 RGBA WebP（含 `M08 prop_talisman_swiss_overlay.webp`），并通过无 `--allow-pending-assets` 严格模式全流程 A01–A24 验收（详见 `docs/V55_ASSET_AUDIT.md`）。
 
 ---
 
