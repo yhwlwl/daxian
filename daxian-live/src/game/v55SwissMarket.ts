@@ -531,19 +531,19 @@ export class V55SwissMarket {
           impulseSquash(this.animPenguin, -0.15);
         });
       }
-    } else if (t < 3.4) {
-      // Shiver / shake off rain & snow -> Daxian adjusts glasses -> eyes light up at hot wine steam
+    } else if (t < 3.0) {
+      // Shiver / shake off snow -> Daxian adjusts glasses -> eyes light up at hot wine steam
       this.animRabbit.x = 0.26;
       this.animPenguin.x = 0.44;
-      if (t >= 2.2) {
+      if (t >= 2.0) {
         this.fireCueOnce('arrive_glint', () => this.cb.onSound?.('glint'));
       }
     } else {
       // Penguin puffs belly and walks up right side of counter while Daxian says first line
-      const u = Math.min(1, (t - 3.4) / 1.15);
+      const u = Math.min(1, (t - 3.0) / 1.15);
       this.animPenguin.x = 0.44 + u * 0.22;
       if (u < 1) advanceStride(this.animPenguin, 140, dt);
-      if (t >= 5.2) {
+      if (t >= 6.6) {
         this.setPhase('order', 0);
       }
     }
@@ -554,15 +554,15 @@ export class V55SwissMarket {
     this.animPenguin.x = 0.66;
     const t = this.phaseAge;
 
-    if (t < 1.8) {
+    if (t < 1.6) {
       this.cashState = 'hidden';
-    } else if (t < 2.55) {
+    } else if (t < 2.5) {
       // Penguin reaches inside scarf pocket (no cash visible yet)
       this.cashState = 'hidden';
-    } else if (t < 3.25) {
+    } else if (t < 3.3) {
       // Penguin pulls out novelty cash stack
       this.cashState = 'penguin_hand';
-    } else if (t < 4.0) {
+    } else if (t < 4.6) {
       // Slap cash onto wooden counter!
       this.cashState = 'counter';
       this.fireCueOnce('cash_slap', () => {
@@ -577,23 +577,23 @@ export class V55SwissMarket {
 
   private updateReject(_dt: number): void {
     const t = this.phaseAge;
-    if (t < 1.3) {
+    if (t < 1.5) {
       // Vendor picks up cash and inspects front & back
       this.cashState = 'vendor_hand';
-    } else if (t < 3.35) {
+    } else if (t < 3.5) {
       // 2.0s SILENT awkward air: cash back on counter, puzzled vendor, blinking penguin, squinting Daxian
       this.cashState = 'counter';
       if (!this.progress.swissV55PaymentRejected) {
         this.progress.swissV55PaymentRejected = true;
         this.cb.onProgressChange({ swissV55PaymentRejected: true });
       }
-    } else if (t < 5.25) {
-      // Step 1: Daxian whispers: "……你拿这玩意儿在瑞士买单？"
+    } else if (t < 6.9) {
+      // Step 1: Daxian whispers: "……你拿咱直播间的道具钞在瑞士买单？"
       this.stepIdx = 1;
-    } else if (t < 7.1) {
-      // Step 2: Penguin steps half-step forward taking command: "别慌，看我操作。"
+    } else if (t < 10.1) {
+      // Step 2: Penguin steps half-step forward taking command: "别慌，钱不行还能靠手艺——看我操作。"
       this.stepIdx = 2;
-      const u = Math.min(1, (t - 5.25) / 0.8);
+      const u = Math.min(1, (t - 6.9) / 0.8);
       this.animPenguin.x = 0.66 + u * 0.03;
     } else {
       this.setPhase('translate', 0);
@@ -603,27 +603,23 @@ export class V55SwissMarket {
   private updateTranslate(_dt: number): void {
     const t = this.phaseAge;
     this.animPenguin.x = 0.69;
-    if (t < 2.6) {
-      // Step 0: Penguin gestures (point Daxian -> fortune -> free -> swap cake)
+    if (t < 4.0) {
+      // Step 0: Penguin pitches divination for cake
       this.stepIdx = 0;
       this.cashState = 'counter';
-    } else if (t < 4.8) {
-      // Step 1: Daxian dry reply + Master pose
+    } else if (t < 8.2) {
+      // Step 1: Swiss vendor explicitly sets the challenge question!
       this.stepIdx = 1;
       this.cashState = 'counter';
-      this.fireCueOnce('master_glint', () => this.cb.onSound?.('glint'));
-    } else if (t < 6.8) {
-      // Step 2: Swiss vendor skeptically agrees with 1 finger up
+    } else if (t < 12.2) {
+      // Step 2: Penguin turns & translates the rule cleanly + reclaims cash back into scarf
       this.stepIdx = 2;
-      this.cashState = 'counter';
-    } else if (t < 8.6) {
-      // Step 3: Penguin turns to Daxian translating & reclaims cash back into scarf
-      this.stepIdx = 3;
-      this.cashState = t < 7.65 ? 'penguin_hand' : 'hidden';
+      this.cashState = t < 10.6 ? 'penguin_hand' : 'hidden';
     } else {
-      // Ready for "开摆，露一手" button (stays at step 4 until player clicks)
-      this.stepIdx = 4;
+      // Step 3: Daxian strikes Master pose & accepts challenge -> CTA stays until clicked
+      this.stepIdx = 3;
       this.cashState = 'hidden';
+      this.fireCueOnce('master_glint', () => this.cb.onSound?.('glint'));
     }
   }
 
@@ -649,16 +645,16 @@ export class V55SwissMarket {
 
   private updateWrongA(_dt: number): void {
     const t = this.phaseAge;
-    this.targetPan = -0.35;
-    if (t < 1.2) {
+    this.targetPan = MARKET_LAYOUT.stalls.sausage.pan;
+    if (t < 1.4) {
       this.kettleState = 'vendor_jolt';
       this.fireCueOnce('kettle_jolt', () => this.cb.onSound?.('cup_clink'));
-    } else if (t < 3.6) {
+    } else if (t < 5.2) {
       this.kettleState = 'stove';
-      this.stepIdx = 1; // Daxian: "别急，我话没说完——那是你上辈子的债主，这辈子别借他钱。"
-    } else if (t < 6.4) {
+      this.stepIdx = 1;
+    } else if (t < 9.0) {
       this.kettleState = 'stove';
-      this.stepIdx = 2; // Penguin: "Master says… Good business partner! No love! No love!"
+      this.stepIdx = 2;
     } else {
       this.targetPan = 0;
       this.setPhase('guess');
@@ -667,14 +663,14 @@ export class V55SwissMarket {
 
   private updateWrongB(_dt: number): void {
     const t = this.phaseAge;
-    this.targetPan = 0.35;
-    if (t < 1.1) {
+    this.targetPan = MARKET_LAYOUT.stalls.nutcracker.pan;
+    if (t < 1.4) {
       this.stepIdx = 0; // Vendor looks -> Grandpa deadpan polishes -> Vendor wry chuckle
-    } else if (t < 3.6) {
-      this.stepIdx = 1; // Daxian: "嗯，这位是你今年最大的同行竞争对手，得防着点。"
+    } else if (t < 5.2) {
+      this.stepIdx = 1;
       this.fireCueOnce('wrongb_glint', () => this.cb.onSound?.('glint'));
-    } else if (t < 6.4) {
-      this.stepIdx = 2; // Penguin whisper: "大师，咱再仔细瞅瞅他脸红的方向？"
+    } else if (t < 8.8) {
+      this.stepIdx = 2;
     } else {
       this.targetPan = 0;
       this.setPhase('guess');
@@ -688,27 +684,27 @@ export class V55SwissMarket {
       // Beat 0: freeze -> wave deny -> glance at scarf girl -> bright red blush -> shhh!
       this.stepIdx = 0;
       if (t > 2.4) this.fireCueOnce('correct_pop', () => this.cb.onSound?.('pop'));
-    } else if (t < 6.2) {
+    } else if (t < 7.4) {
       // Beat 1: Daxian "看吧，卦象从不骗人。祝你早日把围巾买下来。"
       this.stepIdx = 1;
       // Vendor begins taking cake box out of glass case -> onto counter
-      if (t > 4.6) {
+      if (t > 5.0) {
         this.cakeInCase = false;
         this.cakeOnCounter = true;
       }
-    } else if (t < 8.8) {
-      // Beat 2: Vendor pours two hot cups -> Penguin hugs cake box: "成了！走走走，趁热上火车！"
+    } else if (t < 11.4) {
+      // Beat 2: Vendor pours two hot cups -> Penguin hugs cake box for summit cabin
       this.stepIdx = 2;
-      this.kettleState = t < 7.2 ? 'pouring' : 'stove';
-      if (t > 6.8 && this.cupsDeliveredCount < 1) {
+      this.kettleState = t < 8.8 ? 'pouring' : 'stove';
+      if (t > 8.3 && this.cupsDeliveredCount < 1) {
         this.cupsDeliveredCount = 1;
         this.cb.onSound?.('cup_clink');
       }
-      if (t > 7.5 && this.cupsDeliveredCount < 2) {
+      if (t > 9.1 && this.cupsDeliveredCount < 2) {
         this.cupsDeliveredCount = 2;
         this.cb.onSound?.('cup_clink');
       }
-      if (t > 7.9) {
+      if (t > 9.4) {
         this.cakeOnCounter = false;
         this.cakeInPenguinArms = true;
       }
@@ -733,25 +729,25 @@ export class V55SwissMarket {
       return;
     }
 
-    if (t < 1.2) {
+    if (t < 1.1) {
       // Wine droplet arcs off cup rim right onto talisman on counter
       this.talismanOnCounter = true;
-      this.wineDropProgress = Math.min(1, t / 0.85);
-      if (t >= 0.85) {
+      this.wineDropProgress = Math.min(1, t / 0.8);
+      if (t >= 0.8) {
         this.fireCueOnce('drop_mark', () => this.cb.onSound?.('glint'));
-        this.swissMarkProgress = Math.min(1, (t - 0.85) / 0.8);
+        this.swissMarkProgress = Math.min(1, (t - 0.8) / 0.7);
       }
-    } else if (t < 2.4) {
+    } else if (t < 2.2) {
       this.wineDropProgress = -1;
       this.swissMarkProgress = 1;
       // Daxian picks up talisman, inspects it, tucks into robe, cups warm drink
-      this.talismanOnCounter = t < 1.9;
-    } else if (t < 4.5) {
+      this.talismanOnCounter = t < 1.7;
+    } else if (t < 5.6) {
       this.talismanOnCounter = false;
       this.swissMarkProgress = 1;
-      this.stepIdx = 1; // Daxian: "这趟买卖划算。下一站去阿尔卑斯？"
+      this.stepIdx = 1; // Daxian: "这趟买卖划算。不过这次怎么过去？"
     } else {
-      this.stepIdx = 2; // Penguin points station: "这次真不传送了，前面就是雪国列车，稳妥得很。" -> show CTA
+      this.stepIdx = 2; // Penguin: "坐火车，前面就是雪国列车。放心，这次不用我认路。" -> show CTA
       this.commitMarketRewardsOnce();
     }
   }
@@ -788,14 +784,14 @@ export class V55SwissMarket {
 
   private updateBoardWalk(dt: number): void {
     const t = this.phaseAge;
-    this.targetPan = Math.min(1, t * 0.72);
+    this.targetPan = Math.min(1, t * 0.65);
     this.cupsOnTrayForWalk = true;
-    this.animRabbit.x = 0.26 + t * 0.26;
-    this.animPenguin.x = 0.66 + t * 0.22;
+    this.animRabbit.x = 0.26 + t * 0.22;
+    this.animPenguin.x = 0.66 + t * 0.16;
     advanceStride(this.animRabbit, 155, dt);
     advanceStride(this.animPenguin, 155, dt);
 
-    if (t >= 2.2) {
+    if (t >= 2.5) {
       this.cb.onProgressChange({
         swissV55Stage: 'train',
         swissV55TrainBoarded: true,
@@ -900,8 +896,13 @@ export class V55SwissMarket {
     // Layer 2: Three across-street fixed-location NPCs & independent ambient stall actions
     this.drawAcrossStreetNpcs(layout, unit);
 
-    // Subtle pan shift on foreground counter so Vendor always stays visible while panning across street
-    const fgPanShift = -this.cameraPan * Math.min(48, w * 0.08);
+    // During board_walk the foreground dessert stall stays anchored in world space and exits left cleanly as camera pans to the station
+    const maxPanPx = Math.max(0, (layout.bgWidth - w) * 0.5);
+    const isWalkingAway = this.phase === 'board_walk';
+    const fgPanShift = isWalkingAway
+      ? -this.cameraPan * Math.max(w * 1.18, maxPanPx * 1.15)
+      : -this.cameraPan * Math.min(48, w * 0.08);
+    const heroPanShift = isWalkingAway ? 0 : fgPanShift;
     const counterY = h * MARKET_LAYOUT.counterLineYRatio;
     const heroBaseY = h * MARKET_LAYOUT.heroBaselineRatio;
 
@@ -986,7 +987,7 @@ export class V55SwissMarket {
     }
 
     // Layer 5: Daxian & Tan Penguin in front of counter (strictly NO Red Piggy!)
-    this.drawHeroes(fgPanShift, counterY, heroBaseY, unit);
+    this.drawHeroes(heroPanShift, counterY, heroBaseY, unit);
 
     // Layer 6: Foreground chalet eaves & fine winter snow (avoid covering text/faces)
     if (this.imgEavesFg.complete && this.imgEavesFg.naturalWidth > 0) {
@@ -1072,9 +1073,9 @@ export class V55SwissMarket {
     let idx = 0;
 
     if (this.phase === 'reject') {
-      idx = this.phaseAge < 1.4 ? 1 : 1;
+      idx = this.phaseAge < 1.5 ? 1 : 1;
     } else if (this.phase === 'translate') {
-      idx = this.phaseAge < 4.8 ? 1 : 2;
+      idx = this.phaseAge < 4.0 ? 1 : 2;
     } else if (this.phase === 'guess') {
       if (this.activeObserveTarget === 'sausage' && this.observePulseAge < 2.8) {
         idx = 3; // slight frown waving smoke
@@ -1240,12 +1241,12 @@ export class V55SwissMarket {
       rPicked = this.pickMarketFrame('rabbit_market_a', 3, 'rabbit_act', 7);
     } else if (this.phase === 'reject') {
       rPicked =
-        this.phaseAge < 3.0
+        this.phaseAge < 3.5
           ? this.pickMarketFrame('rabbit_market_a', 4, 'rabbit_act', 4)
           : this.pickMarketFrame('rabbit_market_a', 5, 'rabbit_act', 5);
     } else if (this.phase === 'translate') {
       rPicked =
-        this.phaseAge < 2.8
+        this.phaseAge < 12.2
           ? this.pickMarketFrame('rabbit_market_a', 4, 'rabbit_act', 4)
           : this.pickMarketFrame('rabbit_market_a', 6, 'rabbit_act', 1);
     } else if (this.phase === 'guess') {
@@ -1256,12 +1257,12 @@ export class V55SwissMarket {
       rPicked = this.pickMarketFrame('rabbit_market_b', 1, 'rabbit_act', 3);
     } else if (this.phase === 'correct') {
       rPicked =
-        this.phaseAge < 6.0
+        this.phaseAge < 7.2
           ? this.pickMarketFrame('rabbit_market_b', 2, 'rabbit_act', 6)
           : this.pickMarketFrame('rabbit_market_b', 3, 'rabbit_act', 7);
     } else if (this.phase === 'handoff') {
       rPicked =
-        this.phaseAge < 2.4 && this.stepIdx < 2
+        this.phaseAge < 2.2 && this.stepIdx < 2
           ? this.pickMarketFrame('rabbit_market_b', 4, 'rabbit_act', 3)
           : this.pickMarketFrame('rabbit_market_b', 5, 'rabbit_act', 6);
     } else if (this.phase === 'board_walk') {
@@ -1275,7 +1276,7 @@ export class V55SwissMarket {
     });
 
     // When Daxian examines talisman closely in S4-06 before pocketing
-    if (this.phase === 'handoff' && this.stepIdx < 2 && this.phaseAge >= 1.9 && this.phaseAge < 2.55) {
+    if (this.phase === 'handoff' && this.stepIdx < 2 && this.phaseAge >= 1.7 && this.phaseAge < 2.35) {
       drawV55Talisman(
         c,
         this.talismanAssets,
@@ -1312,27 +1313,26 @@ export class V55SwissMarket {
     if (this.phase === 'arrive') {
       const t = this.phaseAge;
       if (t < 1.3) pPicked = this.pickMarketFrame('penguin_market_a', 0, 'penguin_landing', 1);
-      else if (t < 3.4) pPicked = this.pickMarketFrame('penguin_market_a', 0, 'penguin_act', 0);
+      else if (t < 3.0) pPicked = this.pickMarketFrame('penguin_market_a', 0, 'penguin_act', 0);
       else pPicked = this.pickMarketFrame('penguin_market_a', 1, 'penguin_walk', (this.phaseAge * 6) % 8);
     } else if (this.phase === 'order') {
       const t = this.phaseAge;
-      if (t < 1.8) pPicked = this.pickMarketFrame('penguin_market_a', 1, 'penguin_act', 6);
-      else if (t < 2.55) pPicked = this.pickMarketFrame('penguin_market_a', 2, 'penguin_act', 1);
-      else if (t < 3.25) pPicked = this.pickMarketFrame('penguin_market_a', 3, 'penguin_act', 2);
+      if (t < 1.6) pPicked = this.pickMarketFrame('penguin_market_a', 1, 'penguin_act', 6);
+      else if (t < 2.5) pPicked = this.pickMarketFrame('penguin_market_a', 2, 'penguin_act', 1);
+      else if (t < 3.3) pPicked = this.pickMarketFrame('penguin_market_a', 3, 'penguin_act', 2);
       else pPicked = this.pickMarketFrame('penguin_market_a', 4, 'penguin_act', 7);
     } else if (this.phase === 'reject') {
       const t = this.phaseAge;
-      if (t < 2.6) pPicked = this.pickMarketFrame('penguin_market_a', 5, 'penguin_act', 5);
-      else if (t < 5.25) pPicked = this.pickMarketFrame('penguin_market_a', 6, 'penguin_act', 6);
+      if (t < 3.0) pPicked = this.pickMarketFrame('penguin_market_a', 5, 'penguin_act', 5);
+      else if (t < 6.9) pPicked = this.pickMarketFrame('penguin_market_a', 6, 'penguin_act', 6);
       else pPicked = this.pickMarketFrame('penguin_market_a', 7, 'penguin_act', 0);
     } else if (this.phase === 'translate') {
       const t = this.phaseAge;
-      if (t < 0.7) pPicked = this.pickMarketFrame('penguin_market_b', 0, 'penguin_act', 6);
-      else if (t < 1.4) pPicked = this.pickMarketFrame('penguin_market_b', 1, 'penguin_act', 1);
-      else if (t < 2.0) pPicked = this.pickMarketFrame('penguin_market_b', 2, 'penguin_act', 7);
-      else if (t < 2.7) pPicked = this.pickMarketFrame('penguin_market_a', 1, 'penguin_act', 5);
-      else if (t >= 6.8) pPicked = this.pickMarketFrame('penguin_market_b', 4, 'penguin_act', 6);
-      else pPicked = this.pickMarketFrame('penguin_market_a', 7, 'penguin_act', 0);
+      if (t < 1.3) pPicked = this.pickMarketFrame('penguin_market_b', 0, 'penguin_act', 6);
+      else if (t < 2.6) pPicked = this.pickMarketFrame('penguin_market_b', 1, 'penguin_act', 1);
+      else if (t < 4.0) pPicked = this.pickMarketFrame('penguin_market_b', 2, 'penguin_act', 7);
+      else if (t < 8.2) pPicked = this.pickMarketFrame('penguin_market_a', 7, 'penguin_act', 0);
+      else pPicked = this.pickMarketFrame('penguin_market_b', 4, 'penguin_act', 6);
     } else if (this.phase === 'guess') {
       pPicked = this.pickMarketFrame('penguin_market_a', 7, 'penguin_act', 5);
     } else if (this.phase === 'wrong_a') {
@@ -1341,7 +1341,7 @@ export class V55SwissMarket {
       pPicked = this.pickMarketFrame('penguin_market_b', 4, 'penguin_act', 5);
     } else if (this.phase === 'correct') {
       pPicked =
-        this.phaseAge > 7.8
+        this.phaseAge > 9.4
           ? this.pickMarketFrame('penguin_market_b', 6, 'penguin_act', 7)
           : this.pickMarketFrame('penguin_market_b', 4, 'penguin_act', 6);
     } else if (this.phase === 'handoff') {
@@ -1386,29 +1386,29 @@ export class V55SwissMarket {
   private renderUi(): void {
     let html = '';
 
-    if (this.phase === 'arrive' && this.phaseAge >= 3.35) {
+    if (this.phase === 'arrive' && this.phaseAge >= 3.0) {
       html = `
         <div class="v55-dialogue-dock">
-          <p class="v55-line"><strong>大仙：</strong>总算对地方了……好香，这是热红酒？</p>
+          <p class="v55-line"><strong>大仙：</strong>总算传对地方了……好香，是热红酒和蛋糕？</p>
         </div>
       `;
     } else if (this.phase === 'order') {
       html = `
         <div class="v55-dialogue-dock">
-          <p class="v55-line"><strong>谭企鹅：</strong>两杯热的，再加那盒草莓蛋糕！我请客！</p>
+          <p class="v55-line"><strong>谭企鹅：</strong>老板，两杯热红酒，再加那盒草莓蛋糕！这顿我请客！</p>
         </div>
       `;
     } else if (this.phase === 'reject') {
       if (this.stepIdx === 1) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>大仙：</strong>……你拿这玩意儿在瑞士买单？</p>
+            <p class="v55-line"><strong>大仙：</strong>……你拿咱直播间的道具钞在瑞士买单？</p>
           </div>
         `;
       } else if (this.stepIdx === 2) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>别慌，看我操作。</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>别慌，钱不行还能靠手艺——看我操作。</p>
           </div>
         `;
       }
@@ -1416,31 +1416,25 @@ export class V55SwissMarket {
       if (this.stepIdx === 0) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>Hey! Boss! Look her! Oriental Master! Very Zhun! Free Fortune, Change Cake!</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>老板！东方神秘大师，算得准得很！算一卦换块蛋糕，怎么样？</p>
           </div>
         `;
       } else if (this.stepIdx === 1) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>大仙：</strong>……你这英语还不如我画的符靠谱。</p>
+            <p class="v55-line"><strong>瑞士摊主：</strong>Really? Then guess who I've been thinking about.</p>
           </div>
         `;
       } else if (this.stepIdx === 2) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>瑞士摊主：</strong>Master? Hmph… Okay, guess one thing!</p>
-          </div>
-        `;
-      } else if (this.stepIdx === 3) {
-        html = `
-          <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>他说他不信邪，让咱们现场露一手——猜中了热红酒和草莓蛋糕直接白送！</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>他说，你要是能猜中他喜欢谁，这顿就免单。</p>
           </div>
         `;
       } else {
         html = `
           <div class="v55-dialogue-dock has-cta">
-            <p class="v55-line"><strong>谭企鹅：</strong>他说他不信邪，让咱们现场露一手——猜中了热红酒和草莓蛋糕直接白送！</p>
+            <p class="v55-line"><strong>大仙：</strong>这还不简单？容本仙看看。</p>
             <div class="v55-actions-row">
               <button type="button" class="v55-cta-btn" id="v55StartGuessBtn">开摆，露一手</button>
             </div>
@@ -1449,12 +1443,12 @@ export class V55SwissMarket {
       }
     } else if (this.phase === 'guess') {
       const idleHintHtml = this.showIdleHint
-        ? `<div class="v55-soft-hint" id="v55MarketIdleHint">左右看看对面街，再留意摊主的小动作。</div>`
+        ? `<div class="v55-soft-hint" id="v55MarketIdleHint">左右滑动看看对面街，再留意摊主的小动作。</div>`
         : '';
       html = `
         ${idleHintHtml}
         <div class="v55-dialogue-dock has-cta">
-          <p class="v55-line"><strong>大仙：</strong>行，我算出来了——你今天卖蛋糕心不在焉，眼睛老往对面飘。你暗恋的是……</p>
+          <p class="v55-line"><strong>大仙：</strong>行，本仙看清楚了——你卖蛋糕心不在焉，眼睛老往对面飘。你心里惦记的是……</p>
           <div class="v55-choice-col">
             <button type="button" class="v55-choice-btn" data-guess="sausage">隔壁卖烤肠的壮汉大叔</button>
             <button type="button" class="v55-choice-btn" data-guess="scarf">斜对面织围巾的女生</button>
@@ -1472,7 +1466,7 @@ export class V55SwissMarket {
       } else if (this.stepIdx >= 2) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>Master says… Good business partner! No love! No love!</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>老板别误会！大师是说你们只适合合伙做生意，不是那种喜欢！</p>
           </div>
         `;
       }
@@ -1480,13 +1474,13 @@ export class V55SwissMarket {
       if (this.stepIdx === 1) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>大仙：</strong>嗯，这位是你今年最大的同行竞争对手，得防着点。</p>
+            <p class="v55-line"><strong>大仙：</strong>咳，这位是你今年最大的同行对手，我先帮你提个醒。</p>
           </div>
         `;
       } else if (this.stepIdx >= 2) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>大师，咱再仔细瞅瞅他脸红的方向？</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>大师，咱别硬圆了，再仔细瞅瞅他刚才眼神往哪飘？</p>
           </div>
         `;
       }
@@ -1500,7 +1494,7 @@ export class V55SwissMarket {
       } else if (this.stepIdx >= 2) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>成了！走走走，趁热上火车！</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>成了！蛋糕先别拆，咱们带到雪山上的木屋吃。</p>
           </div>
         `;
       }
@@ -1508,14 +1502,14 @@ export class V55SwissMarket {
       if (this.stepIdx === 1) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>大仙：</strong>这趟买卖划算。下一站去阿尔卑斯？</p>
+            <p class="v55-line"><strong>大仙：</strong>这趟买卖划算。不过这次怎么过去？</p>
           </div>
         `;
       } else if (this.stepIdx >= 2) {
         html = `
           <div class="v55-dialogue-dock has-cta">
-            <p class="v55-line"><strong>大仙：</strong>这趟买卖划算。下一站去阿尔卑斯？</p>
-            <p class="v55-line"><strong>谭企鹅：</strong>这次真不传送了，前面就是雪国列车，稳妥得很。</p>
+            <p class="v55-line"><strong>大仙：</strong>这趟买卖划算。不过这次怎么过去？</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>坐火车，前面就是雪国列车。放心，这次不用我认路。</p>
             <div class="v55-actions-row">
               <button type="button" class="v55-cta-btn" id="v55BoardTrainBtn">捧着热红酒上车</button>
             </div>

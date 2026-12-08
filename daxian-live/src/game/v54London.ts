@@ -191,16 +191,16 @@ export class V54London {
   private renderUi(): void {
     // Strictly empty UI during portal transition & 3-second silent Piggy hold!
     let content = '';
-    if (this.beat === 'arrival' && this.beatAge >= 4.5 && this.beatAge < 6.4) {
-      content = '大仙：……这雨看着不太像瑞士啊。';
-    } else if (this.beat === 'arrival' && this.beatAge >= 6.4) {
-      content = '谭企鹅：咳，出发前不是说了不能保证准嘛……重切重切！';
+    if (this.beat === 'arrival' && this.beatAge >= 4.5 && this.beatAge < 7.3) {
+      content = '<p class="v55-line"><strong>大仙：</strong>……这雨看着不太像瑞士啊。</p>';
+    } else if (this.beat === 'arrival' && this.beatAge >= 7.3) {
+      content = '<p class="v55-line"><strong>谭企鹅：</strong>咳，出发前不是说了不能保证准嘛……重切重切！</p>';
     }
     const button =
-      this.beat === 'arrival' && this.beatAge >= 7.8
+      this.beat === 'arrival' && this.beatAge >= 8.5
         ? '<button id="v54LondonPortal" type="button">重开传送门，去瑞士</button>'
         : '';
-    const html = content || button ? `<div class="v54-london-note"><div>${content}</div>${button}</div>` : '';
+    const html = content || button ? `<div class="v54-london-note">${content}${button}</div>` : '';
     if (html === this.lastUi) return;
     this.lastUi = html;
     this.ui.innerHTML = html;

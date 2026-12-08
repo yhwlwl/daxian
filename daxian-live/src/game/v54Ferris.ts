@@ -183,7 +183,7 @@ export class V54Ferris {
       this.progress.laV54WheelReached = true;
       this.cb.onProgressChange({ laV54WheelReached: true });
       this.setPhase('summit');
-    } else if (this.phase === 'departure' && this.phaseAge >= 2.8) {
+    } else if (this.phase === 'departure' && this.phaseAge >= 3.6) {
       this.progress.laFerrisDone = true;
       this.progress.laV54DepartureReady = true;
       const unit = Math.min(this.width / 390, this.height / 650, 1.7);
@@ -406,7 +406,8 @@ export class V54Ferris {
     const pigFrame =
       this.phase === 'ascent' ? Math.min(7, this.phaseAge * 0.85) : 4 + ((this.age * 1.2) % 4);
 
-    const baseline = h * 0.88;
+    const baseline = w <= h ? h * 0.805 : h * 0.88;
+    const piggyY = w <= h ? h * 0.69 : h * 0.715;
     const groupCenter = (w > h * 1.2 ? w * 0.30 : w * 0.52) + cabinSwayX;
     const rabbitX = groupCenter - 98 * unit;
     const penguinX = groupCenter + 18 * unit;
@@ -417,13 +418,13 @@ export class V54Ferris {
         ? Math.sin(Math.min(1, this.phaseAge / 2.2) * Math.PI * 0.5) * 0.04
         : 0;
 
-    // 1) Piggy first (behind backrest gripping brass rail at h * 0.715 — NEVER floating over outside balloons!)
+    // 1) Piggy first (behind backrest gripping brass rail — NEVER floating over outside balloons!)
     drawSmoothSprite(
       c,
       this.frames[this.phase === 'departure' ? 'pig_sit' : 'pig_window'],
       this.phase === 'departure' ? 0 : pigFrame,
       pigX,
-      this.phase === 'departure' ? baseline : h * 0.715,
+      this.phase === 'departure' ? baseline : piggyY,
       92 * unit,
       0.82,
       {
@@ -521,9 +522,9 @@ export class V54Ferris {
         c.stroke();
       }
       c.restore();
-    } else if (this.phaseAge > 2.35) {
+    } else if (this.phaseAge > 3.15) {
       // Brief pre-teleport golden glint before match-cut to London
-      const glowA = Math.min(0.45, ((this.phaseAge - 2.35) / 0.45) * 0.45);
+      const glowA = Math.min(0.45, ((this.phaseAge - 3.15) / 0.45) * 0.45);
       c.save();
       c.fillStyle = `rgba(255, 224, 155, ${glowA})`;
       c.fillRect(0, 0, w, h);
@@ -535,15 +536,15 @@ export class V54Ferris {
     if (this.phase === 'boarding' || this.phase === 'ascent') {
       const line =
         this.phase === 'boarding'
-          ? '大仙：呼，追完符正好歇会儿。'
+          ? '<p class="v55-line"><strong>大仙：</strong>呼，追完符正好歇会儿。</p>'
           : this.ascentSecondLine
-            ? '大仙：刚那阵风刮得还挺值，视野真好。'
-            : '谭企鹅：你看，刚卖热狗那个摊就剩这么一丁点了。';
+            ? '<p class="v55-line"><strong>大仙：</strong>刚那阵风刮得还挺值，视野真好。</p>'
+            : '<p class="v55-line"><strong>谭企鹅：</strong>你看，刚卖热狗那个摊就剩这么一丁点了。</p>';
       this.ui.innerHTML = `<div class="v54-ride-note">${line}</div>`;
       return;
     }
     if (this.phase === 'departure') {
-      this.ui.innerHTML = '<div class="v54-ride-note">大仙：落日看够了，下一站去瑞士雪山。</div>';
+      this.ui.innerHTML = '<div class="v54-ride-note"><p class="v55-line"><strong>大仙：</strong>落日看够了，下一站去瑞士雪山。</p></div>';
       return;
     }
     if (this.photoOpen && this.photo) {
@@ -569,15 +570,15 @@ export class V54Ferris {
       return;
     }
 
-    const actions = `<div class="v54-ride-actions"><button type="button" id="v54Photo">${this.photo ? '再拍一张' : '拍张合照'}</button><button type="button" id="v54Depart">准备出发去瑞士</button></div>`;
+    const actions = `<div class="v54-ride-actions"><button type="button" class="v54-ride-secondary" id="v54Photo">${this.photo ? '再拍一张' : '拍张合照'}</button><button type="button" class="v54-ride-cta" id="v54Depart">准备出发去瑞士</button></div>`;
     if (!this.progress.laV54GuessRevealed) {
       this.ui.innerHTML = `
         <div class="v54-ride-panel">
-          <div>大仙：太阳再落一点，你猜今晚这晚霞最后会烧成什么颜色？</div>
-          <div class="v54-ride-actions">
-            <button type="button" data-guess="gold">暖橘金</button>
-            <button type="button" data-guess="violet">粉紫霞</button>
-            <button type="button" data-guess="peach">火烧红</button>
+          <p class="v55-line"><strong>大仙：</strong>太阳再落一点，你猜今晚这晚霞最后会烧成什么颜色？</p>
+          <div class="v54-ride-choices">
+            <button type="button" class="v54-ride-choice" data-guess="gold">暖橘金</button>
+            <button type="button" class="v54-ride-choice" data-guess="violet">粉紫霞</button>
+            <button type="button" class="v54-ride-choice" data-guess="peach">火烧红</button>
           </div>
           <button type="button" class="v54-ride-text" id="v54NoGuess">不猜了，先看会儿晚霞</button>
           ${actions}
@@ -592,11 +593,11 @@ export class V54Ferris {
       const hit = guess !== undefined && guess === this.progress.laSunsetActual;
       const line =
         guess === undefined
-          ? '想坐多久都可以。'
+          ? '<p class="v55-line">想坐多久都可以。</p>'
           : hit
-            ? '大仙：这还用算？本仙看天吃饭的。<br>谭企鹅：行行行，算你蒙得准。'
-            : '大仙：太平洋有时差，卦象延迟了。<br>谭企鹅：行，你说延迟就延迟。';
-      this.ui.innerHTML = `<div class="v54-ride-panel"><div>${line}</div>${actions}</div>`;
+            ? '<p class="v55-line"><strong>大仙：</strong>这还用算？本仙看天吃饭的。</p><p class="v55-line"><strong>谭企鹅：</strong>行行行，算你蒙得准。</p>'
+            : '<p class="v55-line"><strong>大仙：</strong>太平洋有时差，卦象延迟了。</p><p class="v55-line"><strong>谭企鹅：</strong>行，你说延迟就延迟。</p>';
+      this.ui.innerHTML = `<div class="v54-ride-panel">${line}${actions}</div>`;
     }
 
     this.ui.querySelector('#v54Photo')?.addEventListener('click', () => this.capturePhoto());

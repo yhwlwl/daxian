@@ -656,7 +656,7 @@ export class V55SnowTrain {
     // Advance active light interaction or chat track
     if (this.activeTrack === 'i1') {
       this.trackAge += dt;
-      if (this.trackAge >= 4.2) {
+      if (this.trackAge >= 5.2) {
         this.i1Seen = true;
         this.activeTrack = null;
       }
@@ -665,33 +665,33 @@ export class V55SnowTrain {
       if (this.trackAge >= 1.1) {
         this.fireCueOnce('i2_pat', () => this.cb.onSound?.('boing'));
       }
-      if (this.trackAge >= 3.8) {
+      if (this.trackAge >= 6.8) {
         this.i2Seen = true;
         this.activeTrack = null;
       }
     } else if (this.activeTrack === 'i3') {
       this.trackAge += dt;
-      if (this.trackAge >= 3.2) {
+      if (this.trackAge >= 4.2) {
         this.activeTrack = null;
       }
     } else if (this.activeTrack === 'i4') {
       this.trackAge += dt;
-      const limit = !this.i4Seen && !this.lampOn ? 3.8 : 1.6;
+      const limit = !this.i4Seen && !this.lampOn ? 6.8 : 2.2;
       if (this.trackAge >= limit) {
         if (!this.lampOn) this.i4Seen = true;
         this.activeTrack = null;
       }
     } else if (this.activeTrack === 'i5') {
       this.trackAge += dt;
-      if (this.trackAge >= 3.4) {
+      if (this.trackAge >= 4.8) {
         this.activeTrack = null;
       }
     } else if (this.activeTrack === 'chat') {
       this.trackAge += dt;
       this.chatStepAge += dt;
-      // 0: Penguin line (2.2s) -> 1: Daxian line (2.0s) -> 2: Penguin "..." (1.1s)
-      // -> 3: 2.0s SILENT beat -> 4: Daxian spring flower line (2.8s) -> 5: Penguin longitude line (2.6s)
-      const durations = [2.2, 2.0, 1.1, 2.0, 2.8, 2.6];
+      // 0: Penguin line (3.4s) -> 1: Daxian line (3.2s) -> 2: Penguin "..." (1.8s)
+      // -> 3: 2.0s SILENT beat -> 4: Daxian spring flower line (4.4s) -> 5: Penguin longitude line (4.2s)
+      const durations = [3.4, 3.2, 1.8, 2.0, 4.4, 4.2];
       if (this.chatStepAge >= (durations[this.chatStep] ?? 2.0)) {
         this.chatStep += 1;
         this.chatStepAge = 0;
@@ -768,10 +768,10 @@ export class V55SnowTrain {
         impulseSquash(this.animPig, -0.2);
       });
     }
-    if (t >= 2.1) {
+    if (t >= 2.2) {
       this.fireCueOnce('heroes_shock', () => this.cb.onSound?.('pop'));
     }
-    if (t >= 4.4) {
+    if (t >= 6.0) {
       this.setPhase('pig_rescue');
     }
   }
@@ -823,7 +823,7 @@ export class V55SnowTrain {
       this.sashOpenAmt = 0;
       this.ticketState = 'collected';
       this.commitPigRescueOnce();
-      if (t >= 5.2) {
+      if (t >= 5.8) {
         this.setPhase('cabin_handoff');
       }
     }
@@ -1672,39 +1672,39 @@ export class V55SnowTrain {
 
     if (this.phase === 'free_view') {
       if (this.activeTrack === 'i1' && !this.i1Seen) {
-        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>热乎。就是喝一口眼前直接起雾。</p></div>`;
+        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>热乎。就是喝一口，眼镜直接起雾。</p></div>`;
       } else if (this.activeTrack === 'i2' && !this.i2Seen) {
-        if (this.trackAge < 1.8) {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>别惦记了，留到山顶木屋再开盒。</p></div>`;
+        if (this.trackAge < 3.4) {
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>别惦记了，刚不是说好留到山顶木屋再开盒？</p></div>`;
         } else {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>我就闻闻，真不吃。</p></div>`;
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>我就闻闻香味，真不偷吃。</p></div>`;
         }
       } else if (this.activeTrack === 'i3') {
         if (this.i3Count === 1) {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>嗝……热点还开着呢……没断……</p></div>`;
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>嗝……手机热点还开着呢……直播没断……</p></div>`;
         } else if (this.i3Count === 2) {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>到站叫我，别把我落车上……</p></div>`;
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>到山顶叫我一声，别把我落车上……</p></div>`;
         }
       } else if (this.activeTrack === 'i4' && !this.i4Seen && !this.lampOn) {
-        if (this.trackAge < 1.85) {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>到隧道了？……大仙你关灯干嘛。</p></div>`;
+        if (this.trackAge < 3.4) {
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>哎，进隧道了？……大仙你关灯干嘛。</p></div>`;
         } else {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>关灯看雪山更清楚嘛。</p></div>`;
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>关灯看窗外雪山更清楚嘛。</p></div>`;
         }
       } else if (this.activeTrack === 'i5') {
         html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>不过车厢里今天怎么格外安静……总觉得好像少了点什么。</p></div>`;
       } else if (this.activeTrack === 'chat') {
         if (this.chatStep === 0) {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>怎么样，这次没走错吧。</p></div>`;
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>怎么样，坐火车是不是比传送稳多了，这次没走错吧？</p></div>`;
         } else if (this.chatStep === 1) {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>火车又不是你开的。</p></div>`;
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>废话，火车又不是你开的。</p></div>`;
         } else if (this.chatStep === 2) {
           html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>……</p></div>`;
         } else if (this.chatStep === 3) {
           // 2.0s pure silent snow-mountain viewing beat!
           html = '';
         } else if (this.chatStep === 4) {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>冬天雪山也挺好看，不过还是有点想看这里开花的样子。</p></div>`;
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>冬天雪山也挺好看，不过还是有点想看这里春天开花的样子。</p></div>`;
         } else if (this.chatStep >= 5) {
           html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>那明年春天再来呗，这次我提前把经度背熟。</p></div>`;
         }
@@ -1712,17 +1712,17 @@ export class V55SnowTrain {
         html = `<div class="v55-soft-hint" id="v55TrainSwipeHint">向右划动车窗，看看前方雪山。</div>`;
       }
     } else if (this.phase === 'pig_reveal') {
-      // Strictly NO dialogue between 0.0 and 2.0s so Piggy + London ticket register cleanly!
-      if (this.phaseAge >= 2.0 && this.phaseAge < 3.15) {
+      // Strictly NO dialogue between 0.0 and 2.2s so Piggy + London ticket register cleanly!
+      if (this.phaseAge >= 2.2 && this.phaseAge < 4.0) {
         html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>卧槽？！</p></div>`;
-      } else if (this.phaseAge >= 3.15) {
-        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>它咋还带着票啊？</p></div>`;
+      } else if (this.phaseAge >= 4.0) {
+        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>它嘴里咋还叼着一张伦敦车票啊？！</p></div>`;
       }
     } else if (this.phase === 'pig_rescue') {
       if (!this.rescueStarted) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>它咋还带着票啊？</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>它嘴里咋还叼着一张伦敦车票啊？！</p>
             <div class="v55-inline-tip">轻点车窗，把小红猪放进来</div>
           </div>
         `;

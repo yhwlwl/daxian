@@ -21,45 +21,45 @@ DEFAULT_OUT = (
 )
 
 REQUIRED_COPY = [
-    "总算对地方了……好香，这是热红酒？",
-    "两杯热的，再加那盒草莓蛋糕！我请客！",
-    "……你拿这玩意儿在瑞士买单？",
-    "别慌，看我操作。",
-    "Hey! Boss! Look her! Oriental Master! Very Zhun! Free Fortune, Change Cake!",
-    "……你这英语还不如我画的符靠谱。",
-    "Master? Hmph… Okay, guess one thing!",
-    "他说他不信邪，让咱们现场露一手——猜中了热红酒和草莓蛋糕直接白送！",
+    "总算传对地方了……好香，是热红酒和蛋糕？",
+    "老板，两杯热红酒，再加那盒草莓蛋糕！这顿我请客！",
+    "……你拿咱直播间的道具钞在瑞士买单？",
+    "别慌，钱不行还能靠手艺——看我操作。",
+    "老板！东方神秘大师，算得准得很！算一卦换块蛋糕，怎么样？",
+    "Really? Then guess who I've been thinking about.",
+    "他说，你要是能猜中他喜欢谁，这顿就免单。",
+    "这还不简单？容本仙看看。",
     "开摆，露一手",
-    "行，我算出来了——你今天卖蛋糕心不在焉，眼睛老往对面飘。你暗恋的是……",
+    "行，本仙看清楚了——你卖蛋糕心不在焉，眼睛老往对面飘。你心里惦记的是……",
     "隔壁卖烤肠的壮汉大叔",
     "斜对面织围巾的女生",
     "街角卖胡桃夹子的酷大爷",
-    "左右看看对面街，再留意摊主的小动作。",
+    "左右滑动看看对面街，再留意摊主的小动作。",
     "别急，我话没说完——那是你上辈子的债主，这辈子别借他钱。",
-    "Master says… Good business partner! No love! No love!",
-    "嗯，这位是你今年最大的同行竞争对手，得防着点。",
-    "大师，咱再仔细瞅瞅他脸红的方向？",
+    "老板别误会！大师是说你们只适合合伙做生意，不是那种喜欢！",
+    "咳，这位是你今年最大的同行对手，我先帮你提个醒。",
+    "大师，咱别硬圆了，再仔细瞅瞅他刚才眼神往哪飘？",
     "看吧，卦象从不骗人。祝你早日把围巾买下来。",
-    "成了！走走走，趁热上火车！",
-    "这趟买卖划算。下一站去阿尔卑斯？",
-    "这次真不传送了，前面就是雪国列车，稳妥得很。",
+    "成了！蛋糕先别拆，咱们带到雪山上的木屋吃。",
+    "这趟买卖划算。不过这次怎么过去？",
+    "坐火车，前面就是雪国列车。放心，这次不用我认路。",
     "捧着热红酒上车",
-    "热乎。就是喝一口眼前直接起雾。",
-    "别惦记了，留到山顶木屋再开盒。",
-    "我就闻闻，真不吃。",
-    "嗝……热点还开着呢……没断……",
-    "到站叫我，别把我落车上……",
-    "到隧道了？……大仙你关灯干嘛。",
-    "关灯看雪山更清楚嘛。",
+    "热乎。就是喝一口，眼镜直接起雾。",
+    "别惦记了，刚不是说好留到山顶木屋再开盒？",
+    "我就闻闻香味，真不偷吃。",
+    "嗝……手机热点还开着呢……直播没断……",
+    "到山顶叫我一声，别把我落车上……",
+    "哎，进隧道了？……大仙你关灯干嘛。",
+    "关灯看窗外雪山更清楚嘛。",
     "不过车厢里今天怎么格外安静……总觉得好像少了点什么。",
-    "怎么样，这次没走错吧。",
-    "火车又不是你开的。",
+    "怎么样，坐火车是不是比传送稳多了，这次没走错吧？",
+    "废话，火车又不是你开的。",
     "……",
-    "冬天雪山也挺好看，不过还是有点想看这里开花的样子。",
+    "冬天雪山也挺好看，不过还是有点想看这里春天开花的样子。",
     "那明年春天再来呗，这次我提前把经度背熟。",
     "向右划动车窗，看看前方雪山。",
     "卧槽？！",
-    "它咋还带着票啊？",
+    "它嘴里咋还叼着一张伦敦车票啊？！",
     "轻点车窗，把小红猪放进来",
     "行，全员到齐。前面就是阿尔卑斯木屋了。",
 ]
@@ -128,7 +128,7 @@ def make_save(
         "laLondonCameoDone": act != "act2_la",
         "laDaxianX": 0.8,
         "laV54LondonBeat": "arrival",
-        "laV54LondonAge": 7.6,
+        "laV54LondonAge": 9.0,
         "swissLanded": act != "act2_la",
         "swissMarketSpots": [],
         "swissBargainDone": False,
@@ -290,6 +290,30 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
 
+            # 0. Act 2 Ferris Wheel unified bottom dialogue dock check (Portrait 390x844)
+            ctx0 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+            page0 = ctx0.new_page()
+            attach_guards(page0)
+            seed_and_resume(
+                page0,
+                make_save(
+                    act="act2_la",
+                    talisman_outcome="caught_clean",
+                    swiss_extra={
+                        "laLondonCameoDone": False,
+                        "laFerrisDone": False,
+                        "laV54WheelReached": True,
+                        "laV54GuessRevealed": False,
+                    },
+                ),
+            )
+            page0.wait_for_selector(".v54-ride-panel", timeout=10000)
+            page0.wait_for_selector("#v54Depart", timeout=5000)
+            time.sleep(0.5)
+            page0.screenshot(path=os.path.join(out_dir, "00_ferris_unified_dialogue.png"))
+            ctx0.close()
+            print("Act 2 Ferris unified bottom dock check: PASS")
+
             # 1. A01-A03, A05-A08, A10-A16, A17, A19-A20: Full Continuous Path (Portrait 390x844)
             ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
             page = ctx.new_page()
@@ -303,16 +327,16 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
             print("A01 London -> Swiss Market handoff: PASS")
 
             # Wait through S4-01 -> S4-02 -> S4-03
-            page.wait_for_function("() => document.body.innerText.includes('总算对地方了')", timeout=12000)
+            page.wait_for_function("() => document.body.innerText.includes('总算传对地方了')", timeout=12000)
             page.screenshot(path=os.path.join(out_dir, "01_market_arrive.png"))
 
-            page.wait_for_function("() => document.body.innerText.includes('两杯热的')", timeout=10000)
+            page.wait_for_function("() => document.body.innerText.includes('这顿我请客')", timeout=12000)
             page.screenshot(path=os.path.join(out_dir, "02_market_order.png"))
 
-            page.wait_for_function("() => document.body.innerText.includes('你拿这玩意儿在瑞士买单')", timeout=16000)
+            page.wait_for_function("() => document.body.innerText.includes('道具钞在瑞士买单')", timeout=16000)
             page.screenshot(path=os.path.join(out_dir, "03_market_reject.png"))
 
-            page.wait_for_selector("#v55StartGuessBtn", timeout=18000)
+            page.wait_for_selector("#v55StartGuessBtn", timeout=28000)
             page.screenshot(path=os.path.join(out_dir, "04_market_translate_ready.png"))
             page.click("#v55StartGuessBtn")
 
@@ -329,17 +353,19 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
 
             # A06/A07: Wrong B -> Wrong B -> Wrong A -> Correct
             page.click("[data-guess='nutcracker']")
-            page.wait_for_function("() => document.body.innerText.includes('同行竞争对手')", timeout=9000)
+            page.wait_for_function("() => document.body.innerText.includes('同行对手')", timeout=10000)
+            time.sleep(0.4)
             page.screenshot(path=os.path.join(out_dir, "07_market_wrong_b.png"))
-            page.wait_for_selector("[data-guess='sausage']", timeout=12000)
+            page.wait_for_selector("[data-guess='sausage']", timeout=16000)
 
             page.click("[data-guess='nutcracker']")
-            page.wait_for_selector("[data-guess='sausage']", timeout=14000)
+            page.wait_for_selector("[data-guess='sausage']", timeout=16000)
 
             page.click("[data-guess='sausage']")
-            page.wait_for_function("() => document.body.innerText.includes('上辈子的债主')", timeout=9000)
+            page.wait_for_function("() => document.body.innerText.includes('上辈子的债主')", timeout=10000)
+            time.sleep(0.5)
             page.screenshot(path=os.path.join(out_dir, "08_market_wrong_a.png"))
-            page.wait_for_selector("[data-guess='scarf']", timeout=12000)
+            page.wait_for_selector("[data-guess='scarf']", timeout=16000)
 
             # Verify coins untouched after paymentRejected
             saved_coins = page.evaluate("() => JSON.parse(localStorage.getItem('daxian_2026_live_save_v4')).chronicle.vulgarCoins")
@@ -347,14 +373,16 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
 
             # Correct guess (Scarf Girl) -> S4-06 Handoff -> S5-01 Boarding
             page.click("[data-guess='scarf']")
-            page.wait_for_function("() => document.body.innerText.includes('祝你早日把围巾买下来')", timeout=12000)
+            page.wait_for_function("() => document.body.innerText.includes('祝你早日把围巾买下来')", timeout=14000)
             page.screenshot(path=os.path.join(out_dir, "09_market_correct.png"))
 
-            page.wait_for_selector("#v55BoardTrainBtn", timeout=16000)
+            page.wait_for_selector("#v55BoardTrainBtn", timeout=24000)
             page.screenshot(path=os.path.join(out_dir, "10_market_handoff_ready.png"))
 
-            # A08 rapid double-click guard on board button
+            # A08 rapid double-click guard on board button + capture stall exit during walk
             page.dblclick("#v55BoardTrainBtn")
+            time.sleep(1.1)
+            page.screenshot(path=os.path.join(out_dir, "10b_market_board_walk.png"))
             page.wait_for_selector(".v55-train-stage", timeout=10000)
             print("A02-A08 Swiss Market branches + handoff: PASS")
 
@@ -368,40 +396,39 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
             page.click("[data-act='i1']", force=True)
             page.wait_for_function("() => document.body.innerText.includes('直接起雾')", timeout=5000)
             page.screenshot(path=os.path.join(out_dir, "13_train_i1_fog.png"))
-            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=10000)
 
             # Wait for natural chat + quiet foreshadow (i5) to run cleanly
             page.wait_for_function(
                 "() => JSON.parse(localStorage.getItem('daxian_2026_live_save_v4')).v4Progress.swissV55TrainChatDone === true",
-                timeout=38000,
+                timeout=52000,
             )
             page.wait_for_function(
                 "() => JSON.parse(localStorage.getItem('daxian_2026_live_save_v4')).v4Progress.swissV55QuietForeshadowDone === true",
-                timeout=16000,
+                timeout=20000,
             )
-            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=10000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=12000)
 
             page.click("[data-act='i2']", force=True)
-            page.wait_for_function("() => document.body.innerText.includes('留到山顶木屋再开盒')", timeout=5000)
-            page.wait_for_function("() => document.body.innerText.includes('我就闻闻，真不吃')", timeout=5000)
-            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=9000)
+            page.wait_for_function("() => document.body.innerText.includes('刚不是说好留到山顶木屋再开盒')", timeout=5000)
+            page.wait_for_function("() => document.body.innerText.includes('真不偷吃')", timeout=7000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=12000)
 
             page.click("[data-act='i3']", force=True)
-            page.wait_for_function("() => document.body.innerText.includes('热点还开着呢')", timeout=5000)
-            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=9000)
+            page.wait_for_function("() => document.body.innerText.includes('手机热点还开着呢')", timeout=5000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=12000)
 
             page.click("[data-act='i3']", force=True)
-            page.wait_for_function("() => document.body.innerText.includes('别把我落车上')", timeout=5000)
-            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=9000)
+            page.wait_for_function("() => document.body.innerText.includes('到山顶叫我一声')", timeout=5000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=12000)
 
             page.click("[data-act='i4']", force=True)
-            page.wait_for_function("() => document.body.innerText.includes('关灯看雪山更清楚嘛')", timeout=6000)
+            page.wait_for_function("() => document.body.innerText.includes('关灯看窗外雪山更清楚嘛')", timeout=8000)
             page.screenshot(path=os.path.join(out_dir, "14_train_i4_lamp_off.png"))
-            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=9000)
+            page.wait_for_function("() => document.querySelector('#v55TrainUi')?.getAttribute('data-track') === ''", timeout=12000)
 
             # A15/A16: Trigger tunnel with lamp OFF, wait for Piggy slap (S5-05)
             page.click("#v55LookRightBtn", force=True)
-            page.wait_for_selector("#v55RescueWindowBtn", timeout=18000)
+            page.wait_for_selector("#v55RescueWindowBtn", timeout=20000)
             page.screenshot(path=os.path.join(out_dir, "15_train_pig_reveal_dark_lamp.png"))
 
             # A19/A20: Tap window (plus double click test) -> Rescue -> Alps Cabin entry
@@ -439,12 +466,12 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
             )
             page2.wait_for_selector("[data-guess='scarf']", timeout=8000)
             page2.click("[data-guess='scarf']")
-            page2.wait_for_selector("#v55BoardTrainBtn", timeout=16000)
+            page2.wait_for_selector("#v55BoardTrainBtn", timeout=24000)
             page2.click("#v55BoardTrainBtn")
             page2.wait_for_selector("#v55LookRightBtn", timeout=14000)
-            page2.wait_for_selector("#v55TrainSwipeHint", timeout=55000)
+            page2.wait_for_selector("#v55TrainSwipeHint", timeout=85000)
             page2.click("#v55LookRightBtn", force=True)
-            page2.wait_for_selector("#v55RescueWindowBtn", timeout=18000)
+            page2.wait_for_selector("#v55RescueWindowBtn", timeout=20000)
             page2.screenshot(path=os.path.join(out_dir, "18_train_ketchup_pig_reveal.png"))
             k_save = page2.evaluate("() => JSON.parse(localStorage.getItem('daxian_2026_live_save_v4'))")
             assert k_save["chronicle"]["laTalismanOutcome"] == "hotdog_sauce"
@@ -492,7 +519,7 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
             time.sleep(2.7)
             p_s2 = os.path.join(out_dir, "silent_m2_blush.png")
             page4.screenshot(path=p_s2)
-            time.sleep(5.5)
+            time.sleep(9.0)
             p_s3 = os.path.join(out_dir, "silent_m3_handoff.png")
             page4.screenshot(path=p_s3)
             ctx4.close()
