@@ -1,0 +1,48 @@
+{
+  "version": "v5.6a",
+  "sheets": {
+    "penguin_cabin": [
+      "./assets/v56a/penguin_cabin/01.webp",
+      "./assets/v56a/penguin_cabin/02.webp",
+      "./assets/v56a/penguin_cabin/03.webp",
+      "./assets/v56a/penguin_cabin/04.webp",
+      "./assets/v56a/penguin_cabin/05.webp",
+      "./assets/v56a/penguin_cabin/06.webp",
+      "./assets/v56a/penguin_cabin/07.webp",
+      "./assets/v56a/penguin_cabin/08.webp"
+    ],
+    "rabbit_cabin": [
+      "./assets/v56a/rabbit_cabin/01.webp",
+      "./assets/v56a/rabbit_cabin/02.webp",
+      "./assets/v56a/rabbit_cabin/03.webp",
+      "./assets/v56a/rabbit_cabin/04.webp",
+      "./assets/v56a/rabbit_cabin/05.webp",
+      "./assets/v56a/rabbit_cabin/06.webp",
+      "./assets/v56a/rabbit_cabin/07.webp",
+      "./assets/v56a/rabbit_cabin/08.webp"
+    ],
+    "piggy_cabin": [
+      "./assets/v56a/piggy_cabin/01.webp",
+      "./assets/v56a/piggy_cabin/02.webp",
+      "./assets/v56a/piggy_cabin/03.webp",
+      "./assets/v56a/piggy_cabin/04.webp",
+      "./assets/v56a/piggy_cabin/05.webp",
+      "./assets/v56a/piggy_cabin/06.webp",
+      "./assets/v56a/piggy_cabin/07.webp",
+      "./assets/v56a/piggy_cabin/08.webp"
+    ]
+  },
+  "cabin": {
+    "cold": "./assets/v56a/cabin/cabin_bg_cold.webp",
+    "warm": "./assets/v56a/cabin/cabin_bg_warm.webp"
+  },
+  "props": {
+    "prop_cushion": "./assets/v56a/props/prop_cushion.webp",
+    "prop_teacup": "./assets/v56a/props/prop_teacup.webp",
+    "prop_kettle": "./assets/v56a/props/prop_kettle.webp",
+    "prop_coaster": "./assets/v56a/props/prop_coaster.webp",
+    "prop_snowglobe": "./assets/v56a/props/prop_snowglobe.webp",
+    "prop_ticket": "./assets/v56a/props/prop_ticket.webp",
+    "prop_hat": "./assets/v56a/props/prop_hat.webp"
+  }
+}

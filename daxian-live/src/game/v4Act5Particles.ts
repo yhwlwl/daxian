@@ -17,6 +17,8 @@ export interface V4Act5Callbacks {
 export interface V4Act5Options {
   /** When true, mounts Act 7 Particle Lab with full form/palette/bloom controls */
   labMode?: boolean;
+  /** When true, seamlessly continues from V5.6A balcony stardust dissolve directly into Galaxy */
+  fromBalconyStardust?: boolean;
   onExitLab?: () => void;
 }
 
@@ -79,7 +81,7 @@ export class V4Act5ParticlesOverlay {
     this.opts = opts;
 
     this.root = document.createElement('div');
-    this.root.className = 'v4-overlay v4-act5-overlay';
+    this.root.className = `v4-overlay v4-act5-overlay${opts.fromBalconyStardust ? ' is-stardust-handoff' : ''}`;
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
     container.appendChild(this.root);
 
@@ -95,9 +97,13 @@ export class V4Act5ParticlesOverlay {
       this.stats.latestTalismanUrl ||
       null;
 
-    const initial3DStage: MiracleStageId = this.opts.labMode ? 'tree' : 'talisman';
-    if (this.opts.labMode) {
-      this.stage = 'tree';
+    const initial3DStage: MiracleStageId = this.opts.labMode
+      ? 'tree'
+      : this.opts.fromBalconyStardust
+        ? 'galaxy'
+        : 'talisman';
+    if (this.opts.labMode || this.opts.fromBalconyStardust) {
+      this.stage = this.opts.labMode ? 'tree' : 'galaxy';
       this.talismanDissolved = true;
     }
 
@@ -123,6 +129,10 @@ export class V4Act5ParticlesOverlay {
         this.hungIds.add(o.id);
         this.engine?.hangOrnament(o, i);
       });
+    } else if (this.opts.fromBalconyStardust) {
+      // Seamless continuation from V5.6A balcony stardust river directly into existing Milky Way Galaxy!
+      this.cb.onSound?.('glint');
+      this.engine?.triggerBurstSpin();
     } else {
       // Hold player's glowing 3D talisman over moonlit Alps briefly, then dissolve into Milky Way!
       this.cb.onSound?.('magic');

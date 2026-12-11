@@ -541,6 +541,13 @@ class DaxianLiveApp {
       case 'window_slap': this.sound.playWindowSlap(); break;
       case 'switch_click': this.sound.playSwitchClick(); break;
       case 'ticket_slap': this.sound.playTicketSlap(); break;
+      case 'door_creak': this.sound.playDoorCreak(); break;
+      case 'fire_ignite': this.sound.playFireIgnite(); break;
+      case 'fire_poke': this.sound.playFirePoke(); break;
+      case 'talisman_hum': this.sound.playTalismanHum(); break;
+      case 'levitate_whoosh': this.sound.playLevitateWhoosh(); break;
+      case 'float_settle': this.sound.playFloatSettle(); break;
+      case 'star_chime': this.sound.playStarChime(); break;
     }
   }
 

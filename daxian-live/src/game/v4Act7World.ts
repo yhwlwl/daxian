@@ -125,6 +125,8 @@ export class V4Act7WorldOverlay {
       out.push('刚切开木屋草莓蛋糕就被小红猪叼走草莓蹭一鼻奶油');
     } else if (c.cabinCakeOutcome === 'dodged_piggy') {
       out.push('端起草莓蛋糕盘潇洒一闪躲开小红猪偷袭');
+    } else if (c.classicMoments?.some((m) => m.includes('飘在半空的谭企鹅'))) {
+      out.push('雪山木屋里亲笔符一通失控，差点把谭企鹅送去飞升');
     }
 
     if (out.length < 3 && c.classicMoments && c.classicMoments.length > 0) {

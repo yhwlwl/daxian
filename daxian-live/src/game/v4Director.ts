@@ -73,8 +73,24 @@ export interface V4DirectorHost {
       | 'window_slap'
       | 'switch_click'
       | 'ticket_slap'
+      | 'door_creak'
+      | 'fire_ignite'
+      | 'fire_poke'
+      | 'talisman_hum'
+      | 'levitate_whoosh'
+      | 'float_settle'
+      | 'star_chime'
   ) => void;
-  onAmbience?: (mode: 'none' | 'market' | 'train' | 'train_tunnel') => void;
+  onAmbience?: (
+    mode:
+      | 'none'
+      | 'market'
+      | 'train'
+      | 'train_tunnel'
+      | 'cabin_cold'
+      | 'cabin_warm'
+      | 'balcony_night'
+  ) => void;
   isMuted?: () => boolean;
   onToggleMute?: () => boolean;
   onChroniclePatch?: (patch: Partial<BroadcastChronicle>) => void;
@@ -111,6 +127,7 @@ export class V4StoryDirector {
   private progress: V4StoryProgress;
   private host: V4DirectorHost;
   private activeOverlay: { destroy: () => void } | null = null;
+  private act5FromBalcony = false;
 
   constructor(container: HTMLElement, initialProgress: V4StoryProgress, host: V4DirectorHost) {
     this.container = container;
@@ -221,19 +238,28 @@ export class V4StoryDirector {
         this.host.getChronicle(),
         {
           onSound: (sfx) => this.host.onSound(sfx),
+          onAmbience: (mode) => this.host.onAmbience?.(mode),
+          isMuted: () => this.host.isMuted?.() ?? false,
+          onToggleMute: () => this.host.onToggleMute?.() ?? false,
           onProgressChange: (p) => this.patchProgress(p),
+          onChroniclePatch: (patch) => this.host.onChroniclePatch?.(patch),
           onPlacementsSaved: (pl) => this.host.onPlacementsSaved(pl),
           onAwardsGenerated: (aw) => this.host.onAwardsGenerated(aw),
           onCakeShared: (slices) => this.host.onCakeShared(slices),
           onAddCoins: (d, note) => this.host.onAddCoins(d, note),
           onMoment: (m) => this.host.onMoment(m),
-          onComplete: () => this.advanceTo('act5_particles'),
+          onComplete: () => {
+            this.act5FromBalcony = true;
+            this.advanceTo('act5_particles');
+          },
         }
       );
       return;
     }
 
     if (act === 'act5_particles') {
+      const fromBalcony = this.act5FromBalcony;
+      this.act5FromBalcony = false;
       this.activeOverlay = new V4Act5ParticlesOverlay(
         this.container,
         this.host.getStats(),
@@ -243,6 +269,9 @@ export class V4StoryDirector {
           onTreePhotoSaved: (url) => this.host.onTreePhotoSaved(url),
           onMoment: (m) => this.host.onMoment(m),
           onComplete: () => this.advanceTo('act6_bloom'),
+        },
+        {
+          fromBalconyStardust: fromBalcony,
         }
       );
       return;

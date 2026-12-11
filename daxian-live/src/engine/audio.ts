@@ -8,7 +8,14 @@ export class SoundEngine {
   private rainGain: GainNode | null = null;
   private rainSource: AudioBufferSourceNode | null = null;
   private rainPlaying = false;
-  private sceneAmbMode: 'none' | 'market' | 'train' | 'train_tunnel' = 'none';
+  private sceneAmbMode:
+    | 'none'
+    | 'market'
+    | 'train'
+    | 'train_tunnel'
+    | 'cabin_cold'
+    | 'cabin_warm'
+    | 'balcony_night' = 'none';
   private sceneAmbGain: GainNode | null = null;
   private sceneAmbFilter: BiquadFilterNode | null = null;
   private sceneAmbSource: AudioBufferSourceNode | null = null;
@@ -32,7 +39,19 @@ export class SoundEngine {
       this.rainGain.gain.setTargetAtTime(muted ? 0 : 0.045, this.ctx.currentTime, 0.2);
     }
     if (this.sceneAmbGain && this.ctx) {
-      const target = muted ? 0 : this.sceneAmbMode === 'market' ? 0.028 : this.sceneAmbMode === 'train_tunnel' ? 0.04 : 0.032;
+      const target = muted
+        ? 0
+        : this.sceneAmbMode === 'market'
+          ? 0.028
+          : this.sceneAmbMode === 'train_tunnel'
+            ? 0.04
+            : this.sceneAmbMode === 'cabin_cold'
+              ? 0.036
+              : this.sceneAmbMode === 'cabin_warm'
+                ? 0.024
+                : this.sceneAmbMode === 'balcony_night'
+                  ? 0.018
+                  : 0.032;
       this.sceneAmbGain.gain.setTargetAtTime(this.sceneAmbMode === 'none' ? 0 : target, this.ctx.currentTime, 0.18);
     }
   }
@@ -306,7 +325,67 @@ export class SoundEngine {
     this.playTone(720, 0.04, 'triangle', 0.05, 340, 0.008);
   }
 
-  public setSceneAmbience(mode: 'none' | 'market' | 'train' | 'train_tunnel'): void {
+  public playDoorCreak(): void {
+    // Warm wooden cabin door hinge + brief rush of cold snow air
+    this.playTone(145, 0.34, 'triangle', 0.09, 218, 0);
+    this.playTone(192, 0.22, 'sine', 0.06, 152, 0.16);
+    this.playTone(92, 0.16, 'sine', 0.11, 58, 0.36);
+  }
+
+  public playFireIgnite(): void {
+    // Soft warm whoosh + lively kindling crackles
+    this.playTone(120, 0.38, 'triangle', 0.12, 310, 0);
+    this.playTone(260, 0.44, 'sine', 0.09, 520, 0.08);
+    for (let i = 0; i < 6; i++) {
+      const f = 920 + Math.random() * 1100;
+      this.playTone(f, 0.032, 'square', 0.028, f * 0.65, 0.16 + i * 0.075);
+    }
+  }
+
+  public playFirePoke(): void {
+    this.playTone(210, 0.09, 'triangle', 0.09, 130, 0);
+    for (let i = 0; i < 4; i++) {
+      const f = 1100 + Math.random() * 950;
+      this.playTone(f, 0.028, 'square', 0.025, f * 0.6, 0.04 + i * 0.06);
+    }
+  }
+
+  public playTalismanHum(): void {
+    this.playTone(528, 0.36, 'sine', 0.075, 660, 0);
+    this.playTone(792, 0.42, 'triangle', 0.045, 990, 0.05);
+  }
+
+  public playLevitateWhoosh(): void {
+    // Playful buoyant upward shimmer when penguin or props lift off
+    this.playTone(240, 0.36, 'sine', 0.11, 680, 0);
+    this.playTone(480, 0.32, 'triangle', 0.07, 960, 0.06);
+  }
+
+  public playFloatSettle(): void {
+    // Soft descending harmonic settle when props return safely to rest
+    this.playTone(640, 0.24, 'sine', 0.085, 310, 0);
+    this.playTone(320, 0.16, 'triangle', 0.075, 195, 0.12);
+  }
+
+  public playStarChime(): void {
+    // Pure ethereal starlight celesta twinkle
+    const notes = [1046.5, 1318.5, 1567.98, 2093.0];
+    notes.forEach((f, idx) => {
+      this.playTone(f, 0.48, 'sine', 0.065, undefined, idx * 0.09);
+      this.playTone(f * 1.5, 0.26, 'triangle', 0.022, undefined, idx * 0.09 + 0.02);
+    });
+  }
+
+  public setSceneAmbience(
+    mode:
+      | 'none'
+      | 'market'
+      | 'train'
+      | 'train_tunnel'
+      | 'cabin_cold'
+      | 'cabin_warm'
+      | 'balcony_night'
+  ): void {
     if (mode === this.sceneAmbMode) return;
     this.sceneAmbMode = mode;
 
@@ -354,7 +433,18 @@ export class SoundEngine {
 
         const filter = this.ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.value = mode === 'market' ? 920 : mode === 'train_tunnel' ? 280 : 620;
+        filter.frequency.value =
+          mode === 'market'
+            ? 920
+            : mode === 'train_tunnel'
+              ? 280
+              : mode === 'cabin_cold'
+                ? 540
+                : mode === 'cabin_warm'
+                  ? 380
+                  : mode === 'balcony_night'
+                    ? 460
+                    : 620;
         filter.Q.value = 0.8;
 
         const gain = this.ctx.createGain();
@@ -370,7 +460,18 @@ export class SoundEngine {
       }
 
       if (this.sceneAmbFilter) {
-        const targetFreq = mode === 'market' ? 920 : mode === 'train_tunnel' ? 250 : 620;
+        const targetFreq =
+          mode === 'market'
+            ? 920
+            : mode === 'train_tunnel'
+              ? 250
+              : mode === 'cabin_cold'
+                ? 540
+                : mode === 'cabin_warm'
+                  ? 380
+                  : mode === 'balcony_night'
+                    ? 460
+                    : 620;
         this.sceneAmbFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.25);
       }
       if (this.sceneAmbGain) {
@@ -380,25 +481,40 @@ export class SoundEngine {
             ? 0.028
             : mode === 'train_tunnel'
               ? 0.042
-              : 0.032;
+              : mode === 'cabin_cold'
+                ? 0.036
+                : mode === 'cabin_warm'
+                  ? 0.024
+                  : mode === 'balcony_night'
+                    ? 0.018
+                    : 0.032;
         this.sceneAmbGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.25);
       }
 
-      if (mode === 'train' || mode === 'train_tunnel') {
-        if (!this.trainRailTimer) {
-          this.trainRailTimer = window.setInterval(() => {
-            if (this.muted || (this.sceneAmbMode !== 'train' && this.sceneAmbMode !== 'train_tunnel')) return;
-            const inTunnel = this.sceneAmbMode === 'train_tunnel';
-            const f1 = inTunnel ? 86 : 118;
-            const f2 = inTunnel ? 74 : 98;
-            const vol = inTunnel ? 0.042 : 0.028;
-            this.playTone(f1, 0.06, 'sine', vol, 55, 0);
-            this.playTone(f2, 0.055, 'sine', vol * 0.85, 50, 0.14);
-          }, 860);
-        }
-      } else if (this.trainRailTimer) {
+      if (this.trainRailTimer) {
         window.clearInterval(this.trainRailTimer);
         this.trainRailTimer = 0;
+      }
+
+      if (mode === 'train' || mode === 'train_tunnel') {
+        this.trainRailTimer = window.setInterval(() => {
+          if (this.muted || (this.sceneAmbMode !== 'train' && this.sceneAmbMode !== 'train_tunnel')) return;
+          const inTunnel = this.sceneAmbMode === 'train_tunnel';
+          const f1 = inTunnel ? 86 : 118;
+          const f2 = inTunnel ? 74 : 98;
+          const vol = inTunnel ? 0.042 : 0.028;
+          this.playTone(f1, 0.06, 'sine', vol, 55, 0);
+          this.playTone(f2, 0.055, 'sine', vol * 0.85, 50, 0.14);
+        }, 860);
+      } else if (mode === 'cabin_warm') {
+        // Gentle cozy hearth crackles at irregular organic intervals
+        this.trainRailTimer = window.setInterval(() => {
+          if (this.muted || this.sceneAmbMode !== 'cabin_warm') return;
+          if (Math.random() < 0.62) {
+            const f = 980 + Math.random() * 1400;
+            this.playTone(f, 0.024, 'square', 0.016, f * 0.58, Math.random() * 0.18);
+          }
+        }, 680);
       }
     } catch {
       // Ignore WebAudio restrictions in headless environments

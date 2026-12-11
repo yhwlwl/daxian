@@ -196,6 +196,13 @@ export interface SimCallbacks {
       | 'window_slap'
       | 'switch_click'
       | 'ticket_slap'
+      | 'door_creak'
+      | 'fire_ignite'
+      | 'fire_poke'
+      | 'talisman_hum'
+      | 'levitate_whoosh'
+      | 'float_settle'
+      | 'star_chime'
   ) => void;
 }
 

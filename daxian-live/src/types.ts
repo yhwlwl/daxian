@@ -552,7 +552,7 @@ export interface V4StoryProgress {
   swissV55LampOn?: boolean;
   swissV55PigPresent?: boolean;
   swissV55LondonTicketAcquired?: boolean;
-  /** Act 4 Alps Cabin sub-state */
+  /** Act 4 Alps Cabin sub-state (V5.6A Snow-Night Cabin & Runaway Spell + legacy save compatibility) */
   cabinDoorOpened: boolean;
   cabinFireplaceLit: boolean;
   cabinExploredSpots: string[];
@@ -561,6 +561,21 @@ export interface V4StoryProgress {
   cabinAwardsDone: boolean;
   cabinCakeDone: boolean;
   cabinCakeOutcome?: CabinCakeOutcome;
+  /** V5.6A stable checkpoint inside Act 4 cabin; absent in pre-V5.6A saves (safely migrated at load). */
+  cabinV56aStage?:
+    | 'cabin_arrival'
+    | 'cabin_fire'
+    | 'cabin_explore'
+    | 'talisman_anomaly'
+    | 'draw_spell'
+    | 'stabilize_talisman'
+    | 'rescue_penguin'
+    | 'guide_starlight'
+    | 'balcony_door'
+    | 'balcony_talisman'
+    | 'talisman_dissolve';
+  cabinV56aTalismanDried?: boolean;
+  cabinV56aSpellDone?: boolean;
 }
 
 /**

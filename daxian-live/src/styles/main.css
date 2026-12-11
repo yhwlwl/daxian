@@ -7607,3 +7607,63 @@ body {
   }
 }
 
+/* ================= V5.6A SNOW-NIGHT CABIN & RUNAWAY SPELL ================= */
+.v56a-act4-root {
+  background: #0d1524;
+}
+
+.v56a-act4-shell,
+.v56a-stage-host,
+.v56a-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.v56a-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.v56a-ui-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom, 12px));
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.v56a-act4-root.is-silent-qa .v56a-ui-layer,
+.v56a-act4-root.is-silent-qa .v55-top-status,
+.v56a-act4-root.is-silent-qa .v55-mute-btn {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.v4-act5-overlay.is-stardust-handoff {
+  animation: v56a-stardust-handoff 0.55s ease-out both;
+}
+
+@keyframes v56a-stardust-handoff {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+
