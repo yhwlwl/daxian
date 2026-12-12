@@ -3,6 +3,7 @@ export type DebugChapterId =
   | 'act2_la'
   | 'act3_market'
   | 'act3_train'
+  | 'act3_train_arrival'
   | 'act4_snowball'
   | 'act4_cabin'
   | 'act5_constellation'
@@ -20,6 +21,7 @@ const CHAPTERS: DebugChapter[] = [
   { id: 'act2_la', label: '洛杉矶', note: '第二幕' },
   { id: 'act3_market', label: '瑞士市集', note: '第三幕' },
   { id: 'act3_train', label: '雪国列车', note: '第三幕' },
+  { id: 'act3_train_arrival', label: '列车到站', note: '转场预览' },
   { id: 'act4_snowball', label: '雪仗', note: '第四幕' },
   { id: 'act4_cabin', label: '木屋', note: '第四幕' },
   { id: 'act5_constellation', label: '大仙星座', note: '第五幕' },

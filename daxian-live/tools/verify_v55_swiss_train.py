@@ -436,7 +436,8 @@ def run_suite(out_dir: str, allow_pending: bool = False) -> None:
             page.wait_for_function("() => document.body.innerText.includes('前面就是阿尔卑斯木屋了')", timeout=12000)
             page.screenshot(path=os.path.join(out_dir, "16_train_pig_reunited.png"))
 
-            page.wait_for_selector(".v4-cabin-overlay", timeout=14000)
+            page.click("#v55AcceptDuel", timeout=14000)
+            page.wait_for_selector(".alpine-duel", timeout=8000)
             page.screenshot(path=os.path.join(out_dir, "17_alps_cabin_handoff.png"))
             print("A10-A17, A19-A20 Snow Train -> Alps Cabin handoff: PASS")
 

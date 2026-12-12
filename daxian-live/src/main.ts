@@ -202,6 +202,7 @@ class DaxianLiveApp {
       act2_la: 'act2_la',
       act3_market: 'act3_swiss',
       act3_train: 'act3_swiss',
+      act3_train_arrival: 'act3_swiss',
       act4_snowball: 'act4_alps_cabin',
       act4_cabin: 'act4_alps_cabin',
       act5_constellation: 'act5_particles',
@@ -229,7 +230,7 @@ class DaxianLiveApp {
     }
     if(progress.act==='act7_signoff')localStorage.removeItem('daxian_test_archive');
 
-    if (chapter === 'act3_train') {
+    if (chapter === 'act3_train' || chapter === 'act3_train_arrival') {
       progress.swissLanded = true;
       progress.swissMarketSpots = ['sausage', 'scarf', 'nutcracker'];
       progress.swissV55MarketResolved = true;
@@ -237,6 +238,11 @@ class DaxianLiveApp {
       progress.swissV55TrainBoarded = true;
       progress.swissV55TrainPhase = 'free_view';
       progress.swissTrackPhase = 'departed';
+      if (chapter === 'act3_train_arrival') {
+        progress.swissV55TrainPhase = 'cabin_handoff';
+        progress.swissV55PigPresent = true;
+        progress.swissV55LondonTicketAcquired = true;
+      }
     }
     if (chapter === 'act4_snowball') {
       progress.swissTrainDone = true;

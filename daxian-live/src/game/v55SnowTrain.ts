@@ -27,6 +27,13 @@ export type TrainPhase =
   | 'pig_rescue'
   | 'cabin_handoff';
 
+// The last shot holds until the player accepts the duel in the story.
+const HANDOFF = { arrive: 1.6, platform: 3.05, yard: 5.85, invite: 7.05, fade: 0.48 } as const;
+const easeShot = (value: number) => {
+  const p = Math.max(0, Math.min(1, value));
+  return p * p * (3 - 2 * p);
+};
+
 type ActiveTrack = null | 'i1' | 'i2' | 'i3' | 'i4' | 'i5' | 'chat';
 
 export interface SnowTrainCallbacks {
@@ -159,6 +166,10 @@ export class V55SnowTrain {
   private imgTunnelMouth: HTMLImageElement;
   private imgFgTrees: HTMLImageElement;
   private imgExteriorNight: HTMLImageElement;
+  private imgCabinYard: HTMLImageElement;
+  private handoffCommitted = false;
+  private handoffLabel = '';
+  private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private propCup: HTMLImageElement;
   private propCakeBox: HTMLImageElement;
   private propTicket: HTMLImageElement;
@@ -245,6 +256,7 @@ export class V55SnowTrain {
     this.imgTunnelMouth = loadImageSafe(V55_ASSETS.train.tunnelMouth, V55_ASSETS.fallback.alpsNight);
     this.imgFgTrees = loadImageSafe(V55_ASSETS.train.fgTrees);
     this.imgExteriorNight = loadImageSafe(V55_ASSETS.train.exteriorNight, V55_ASSETS.fallback.alpsNight);
+    this.imgCabinYard = loadImageSafe('./assets/v56b/arena.webp', './assets/v56a/cabin/cabin_door_ext.webp');
 
     this.propCup = loadImageSafe(V55_ASSETS.props.mulledWineCup);
     this.propCakeBox = loadImageSafe(V55_ASSETS.props.cakeBox, V55_ASSETS.fallback.cakeWhole);
@@ -489,8 +501,6 @@ export class V55SnowTrain {
       this.cb.onAmbience?.('train_tunnel');
     } else if (next === 'depart' || next === 'free_view' || next === 'pig_reveal') {
       this.cb.onAmbience?.('train');
-    } else if (next === 'cabin_handoff') {
-      // Keep warm train ambience until exterior handoff fade
     }
     this.renderHotspots();
     this.renderUi();
@@ -851,21 +861,23 @@ export class V55SnowTrain {
   }
 
   private updateCabinHandoff(_dt: number): void {
-    const t = this.phaseAge;
     this.pigPresent = true;
     this.ticketState = 'collected';
-    if (t >= 1.6) {
-      this.fireCueOnce('handoff_chime', () => this.cb.onSound?.('magic'));
-    }
-    if (t >= 4.4) {
-      this.cb.onAmbience?.('none');
-      this.cb.onProgressChange({
-        swissTrainDone: true,
-        swissV55TrainPhase: 'cabin_handoff',
+    this.trainSpeed = Math.max(0, 1 - this.phaseAge / HANDOFF.arrive);
+    if (this.phaseAge >= HANDOFF.arrive) {
+      this.fireCueOnce('handoff_arrive', () => {
+        this.cb.onSound?.('train_whistle');
+        this.cb.onAmbience?.('none');
       });
-      this.cb.onComplete();
     }
   }
+
+  private acceptDuel = (): void => {
+    if (this.destroyed || this.handoffCommitted || this.phase !== 'cabin_handoff' || this.phaseAge < HANDOFF.invite) return;
+    this.handoffCommitted = true;
+    this.cb.onProgressChange({ swissTrainDone: true, swissV55TrainPhase: 'cabin_handoff' });
+    this.cb.onComplete();
+  };
 
   private pickTrainFrame(
     v55Key: string,
@@ -897,12 +909,8 @@ export class V55SnowTrain {
       return;
     }
 
-    if (this.phase === 'cabin_handoff' && this.phaseAge >= 1.6) {
-      const fade = Math.min(1, (this.phaseAge - 1.6) / 0.8);
-      if (fade < 1) {
-        this.drawCabinInterior(unit);
-      }
-      this.drawCabinExteriorFinale(fade, unit);
+    if (this.phase === 'cabin_handoff' && this.phaseAge >= HANDOFF.arrive) {
+      this.drawArrivalSequence(unit);
       return;
     }
 
@@ -1551,36 +1559,107 @@ export class V55SnowTrain {
     c.restore();
   }
 
-  private drawCabinExteriorFinale(fade: number, unit: number): void {
+  private drawArrivalSequence(unit: number): void {
+    const t = this.phaseAge;
+    const reduce = this.reducedMotion.matches;
+    const blend = (start: number) => reduce ? 1 : easeShot((t - start) / HANDOFF.fade);
     const c = this.ctx;
     const w = this.w;
     const h = this.h;
-    const p = Math.min(1, Math.max(0, (this.phaseAge - 1.6) / 2.8));
-    const zoom = 1 + p * 0.14;
+    const cover = (img: HTMLImageElement, pinX: number, pinY = 0.5, zoom = 1) => {
+      // Always paint a full frame, even on a slow network or a failed asset.
+      if (!img.complete || !img.naturalWidth) {
+        const gradient = c.createLinearGradient(0, 0, 0, h);
+        gradient.addColorStop(0, '#132340');
+        gradient.addColorStop(1, '#566d8b');
+        c.fillStyle = gradient;
+        c.fillRect(0, 0, w, h);
+        return null;
+      }
+      const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * zoom;
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      const x = (w - dw) * pinX;
+      const y = (h - dh) * pinY;
+      c.drawImage(img, x, y, dw, dh);
+      return { x, y, dw, dh };
+    };
+    const layer = (opacity: number, shot: () => void) => {
+      if (opacity <= 0) return;
+      c.save();
+      if (opacity < 1) {
+        c.fillStyle = `rgba(15,25,47,${(1 - opacity) * 0.63})`;
+        c.fillRect(0, 0, w, h);
+      }
+      c.globalAlpha = opacity;
+      shot();
+      c.restore();
+    };
 
-    c.save();
-    c.globalAlpha = fade;
-    c.translate(w * 0.5, h * 0.5);
-    c.scale(zoom, zoom);
-    c.translate(-w * 0.5, -h * 0.5);
-
-    if (this.imgExteriorNight.complete && this.imgExteriorNight.naturalWidth > 0) {
-      const s = Math.max(w / this.imgExteriorNight.naturalWidth, h / this.imgExteriorNight.naturalHeight);
-      const dw = this.imgExteriorNight.naturalWidth * s;
-      const dh = this.imgExteriorNight.naturalHeight * s;
-      c.drawImage(this.imgExteriorNight, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
-    } else {
-      c.fillStyle = '#0e192f';
-      c.fillRect(0, 0, w, h);
+    if (t < HANDOFF.platform + HANDOFF.fade) {
+      const opacity = blend(HANDOFF.arrive);
+      if (opacity < 1) this.drawCabinInterior(unit);
+      layer(opacity, () => cover(this.imgExteriorNight, 0.63, 0.55, reduce ? 1 : 1 + Math.min(0.035, (t - HANDOFF.arrive) * 0.02)));
     }
 
-    c.fillStyle = 'rgba(235, 246, 255, 0.62)';
+    if (t >= HANDOFF.platform && t < HANDOFF.yard + HANDOFF.fade) {
+      layer(blend(HANDOFF.platform), () => {
+        const shotAge = t - HANDOFF.platform;
+        const g = cover(this.imgPlatform, 0.68);
+        const doorX = g ? g.x + g.dw * 0.71 : w * 0.68;
+        const doorY = g ? g.y + g.dh * 0.69 : h * 0.67;
+        const frontY = Math.min(h * 0.81, doorY + 66 * unit);
+        const actors = [
+          { name: 'rabbit_walk', delay: 0.22, endX: 0.23, size: 112, face: -1 },
+          { name: 'penguin_walk', delay: 0.53, endX: 0.47, size: 96, face: -1 },
+          { name: 'pig_run', delay: 0.85, endX: 0.63, size: 63, face: -1 },
+        ];
+        for (const a of actors) {
+          const age = shotAge - a.delay;
+          if (age < 0 && !reduce) continue;
+          const walk = reduce ? 1 : easeShot(age / 1.48);
+          const x = doorX + (w * a.endX - doorX) * walk;
+          const y = doorY + (frontY - doorY) * walk;
+          const size = a.size * unit * (0.69 + 0.31 * walk);
+          const bounce = reduce ? 0 : Math.abs(Math.sin(age * 14)) * 3 * unit * (1 - walk);
+          drawSmoothSprite(c, this.v54Fallback[a.name], reduce || walk >= 1 ? 0 : Math.max(0, age) * 13,
+            x, y, size, a.name === 'pig_run' ? 0.80 : 0.92, { scaleX: a.face, jumpY: bounce });
+          if (a.name === 'penguin_walk' && this.propCakeBox.complete && this.propCakeBox.naturalWidth) {
+            const bw = size * 0.32;
+            const bh = bw * this.propCakeBox.naturalHeight / this.propCakeBox.naturalWidth;
+            c.drawImage(this.propCakeBox, x - bw * 0.63, y - size * 0.33 - bh * 0.5 - bounce, bw, bh);
+          }
+        }
+      });
+    }
+
+    if (t >= HANDOFF.yard) {
+      layer(blend(HANDOFF.yard), () => {
+        const wide = w > h;
+        const age = t - HANDOFF.yard;
+        cover(this.imgCabinYard, 0.5, wide ? 0 : 0.48, reduce ? 1 : 1.025 - Math.min(0.025, age * 0.018));
+        const ground = h * (wide ? 0.65 : 0.62);
+        const penX = w * 0.64;
+        const setDown = reduce ? 1 : easeShot((age - 0.45) / 0.59);
+        drawSmoothSprite(c, this.v54Fallback.rabbit_walk, 0, w * 0.33, ground, 124 * unit, 0.92);
+        drawSmoothSprite(c, this.v54Fallback.penguin_act, setDown >= 1 ? 6 : 0, penX, ground - 8 * unit, 108 * unit, 0.92, { scaleX: -1 });
+        drawSmoothSprite(c, this.v54Fallback.pig_run, 0, w * 0.49, ground + 16 * unit, 64 * unit, 0.80);
+        if (this.propCakeBox.complete && this.propCakeBox.naturalWidth) {
+          const bw = 31 * unit;
+          const bh = bw * this.propCakeBox.naturalHeight / this.propCakeBox.naturalWidth;
+          const x = penX + (-19 + 53 * setDown) * unit;
+          const y = ground + (-49 + 52 * setDown) * unit;
+          c.drawImage(this.propCakeBox, x - bw / 2, y - bh, bw, bh);
+        }
+      });
+    }
+
+    c.fillStyle = 'rgba(235, 246, 255, 0.58)';
     for (const s of this.snowExterior) {
       c.beginPath();
-      c.arc(((s.x + 1) % 1) * w, s.y * h, s.r * unit, 0, Math.PI * 2);
+      c.arc(((s.x + 1) % 1) * w, (reduce ? (s.r * 7.123) % 1 : s.y) * h, s.r * unit, 0, Math.PI * 2);
       c.fill();
     }
-    c.restore();
   }
 
   private renderHotspots(): void {
@@ -1733,12 +1812,25 @@ export class V55SnowTrain {
           </div>
         `;
       }
-    } else if (this.phase === 'cabin_handoff' && this.phaseAge < 1.6) {
-      html = `
-        <div class="v55-dialogue-dock">
-          <p class="v55-line"><strong>大仙：</strong>行，全员到齐。前面就是阿尔卑斯木屋了。</p>
-        </div>
-      `;
+    } else if (this.phase === 'cabin_handoff') {
+      const t = this.phaseAge;
+      const label = t < HANDOFF.platform ? '雪国列车' : t < HANDOFF.yard ? '阿尔卑斯 · 终点站' : '阿尔卑斯 · 木屋前';
+      if (label !== this.handoffLabel) {
+        this.handoffLabel = label;
+        const pill = this.stageEl.querySelector('.v55-live-pill');
+        if (pill?.lastChild) pill.lastChild.textContent = `户外直播 · ${label}`;
+        this.canvas.setAttribute('aria-label', label);
+      }
+      if (t < HANDOFF.arrive) {
+        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>到终点啦！蛋糕我拿，别落下小红猪。</p></div>`;
+      } else if (t >= HANDOFF.platform && t < HANDOFF.yard) {
+        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>顺着灯走，前面那间就是木屋。</p></div>`;
+      } else if (t >= HANDOFF.invite) {
+        html = `<div class="v55-dialogue-dock has-cta">
+          <p class="v55-line"><strong>谭企鹅：</strong>蛋糕先放这儿。进屋烤火前，敢不敢先来场雪仗？</p>
+          <div class="v55-actions-row"><button type="button" id="v55AcceptDuel" class="v55-cta-btn">接下雪仗挑战</button></div>
+        </div>`;
+      }
     }
 
     this.uiEl.dataset.track = this.activeTrack ?? '';
@@ -1747,6 +1839,7 @@ export class V55SnowTrain {
     if (html === this.lastUiHtml) return;
     this.lastUiHtml = html;
     this.uiEl.innerHTML = html;
+    this.uiEl.querySelector('#v55AcceptDuel')?.addEventListener('click', this.acceptDuel);
   }
 
   public destroy(): void {

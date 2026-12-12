@@ -208,7 +208,7 @@ export function snowball(container, previous, host, save, done) {
     mode = 'intro';
     show(
       '雪山对决',
-      '谭企鹅：到木屋啦！进门前，比场雪仗？<br>三局两胜，打完一起进屋烤火。<br>' +
+      '三局两胜，打完一起进屋烤火。<br>' +
         (touchPlay() ? '左手移动，右手轻点投球、拖动瞄准。' : '方向键或 WASD 移动，鼠标投球，空格闪避。') +
         '<br>按住蓄满再松手，用两枚雪球越墙高抛。',
       [['开始打雪仗', startMatch]],
