@@ -96,6 +96,7 @@ export class V4Act5ParticlesOverlay {
     `;
     this.canvasHost = this.root.querySelector('#act5CanvasHost')!;
     this.hudSlot = this.root.querySelector('#act5HudSlot')!;
+    if(new URLSearchParams(location.search).get('v56aSilent')==='1')this.hudSlot.style.visibility='hidden';
 
     const talUrl =
       this.chronicle.drawnTalismans[this.chronicle.drawnTalismans.length - 1]?.dataUrl ||
@@ -129,7 +130,6 @@ export class V4Act5ParticlesOverlay {
     } else if (this.opts.fromBalconyStardust) {
       // Seamless continuation from V5.6A balcony stardust river directly into existing Milky Way Galaxy!
       this.cb.onSound?.('glint');
-      this.engine?.triggerBurstSpin();
     } else if (!this.opts.initialStage) {
       // Hold player's glowing 3D talisman over moonlit Alps briefly, then dissolve into Milky Way!
       this.cb.onSound?.('magic');

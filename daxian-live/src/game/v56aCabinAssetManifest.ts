@@ -40,7 +40,7 @@ export const CABIN_LAYOUT = {
   tableTop: { x: 0.505, y: 0.545 },
   chairSpot: { x: 0.365, y: 0.775 },
   rugCenter: { x: 0.48, y: 0.835 },
-  piggyCushion: { x: 0.365, y: 0.875 },
+  piggyCushion: { x: 0.312, y: 0.885 },
   castCenter: { x: 0.50, y: 0.47 },
   daxianCastPos: { x: 0.385, y: 0.845 },
   penguinCastPos: { x: 0.62, y: 0.845 },
