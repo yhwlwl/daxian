@@ -88,6 +88,7 @@ class DaxianLiveApp {
   private activePiggy: PiggyGameOverlay | null = null;
   private activeTalisman: TalismanDrawer | null = null;
   private activeJourney: ChristmasJourneyOverlay | null = null;
+  private returningView?:V4Act7WorldOverlay;
   private activeV4: V4StoryDirector | null = null;
   private activeAlpsFinale: AlpsFinaleDirectorOverlay | null = null;
   private activeWorld: ChristmasWorldOverlay | null = null;
@@ -157,11 +158,26 @@ class DaxianLiveApp {
 
     const progress = this.createDebugProgress(chapter);
     this.sim.setV4Progress(progress);
+    if(progress.act==='act4_alps_cabin'){
+      const sample=this.root.querySelector<HTMLInputElement>('#v58Sample')?.checked;
+      this.sim.chronicle.drawnTalismans=[];
+      this.sim.stats.latestTalismanUrl=null;
+      if(sample){
+        const paper=document.createElement('canvas');paper.width=180;paper.height=288;
+        const b=paper.getContext('2d')!;
+        b.strokeStyle='#932819';b.lineWidth=6;b.lineCap='round';
+        b.stroke(new Path2D('M45 76 Q90 68 133 60 M79 44 Q105 110 57 180 L120 140 Q149 176 78 229 M44 124 L141 110'));
+        this.sim.chronicle.drawnTalismans.push({dataUrl:paper.toDataURL(),createdAt:Date.now(),label:'测试笔迹',slappedOnTan:false});
+      }
+    }
+    this.shell.dataset.preview=chapter;
     this.openV4Story(progress, chapter === 'act5_constellation' ? 'constellation' : undefined);
+    if(chapter.startsWith('end')) this.shell.querySelector<HTMLButtonElement>('#a7FormalSignOffBtn')?.dispatchEvent(new MouseEvent('click'));
     this.debugPanel?.setActive(chapter);
   }
 
   private closeDebugOverlays(): void {
+    this.returningView?.destroy();this.returningView=undefined;
     this.activeV4?.destroy();
     this.activeV4 = null;
     this.activeAlpsFinale?.destroy();
@@ -191,8 +207,27 @@ class DaxianLiveApp {
       act5_constellation: 'act5_particles',
       act6_bloom: 'act6_bloom',
       act7_world: 'act7_signoff',
+      cabin_fire: 'act4_alps_cabin',
+      cabin_explore: 'act4_alps_cabin',
+      talisman_anomaly: 'act4_alps_cabin',
+      draw_spell: 'act4_alps_cabin',
+      stabilize_talisman: 'act4_alps_cabin',
+      rescue_penguin: 'act4_alps_cabin',
+      guide_starlight: 'act4_alps_cabin',
+      balcony_door: 'act4_alps_cabin',
+      balcony_talisman: 'act4_alps_cabin',
+      talisman_dissolve: 'act4_alps_cabin',
+      end0: 'act7_signoff',
+      end1: 'act7_signoff',
+      end2: 'act7_signoff',
     };
     progress.act = actByChapter[chapter];
+    if(progress.act==='act4_alps_cabin'&&!chapter.startsWith('act')){
+      progress.snowDuel='finished';progress.swissTrainDone=true;
+      progress.cabinV56aStage=chapter as V4StoryProgress['cabinV56aStage'];
+      progress.cabinV56aTalismanDried=!['cabin_fire','cabin_explore'].includes(chapter);
+    }
+    if(progress.act==='act7_signoff')localStorage.removeItem('daxian_test_archive');
 
     if (chapter === 'act3_train') {
       progress.swissLanded = true;
@@ -225,9 +260,9 @@ class DaxianLiveApp {
   private mountDOM(): void {
     const saved = this.savedSession;
     const v4Archive = loadWorldArchive();
-    const hasWorld = Boolean(v4Archive?.signedOffOnce || this.permanentWorld);
+    const hasWorld = Boolean(v4Archive?.signedOffOnce || v4Archive?.codaSegment!==undefined || this.permanentWorld);
     const worldBtnHtml = hasWorld
-      ? `<button type="button" class="prelive-world-btn" id="openWorldFromPreliveBtn">✨ 回到圣诞夜 · 重温奇迹与来信</button>`
+      ? `<button type="button" class="prelive-world-btn" id="openWorldFromPreliveBtn">${v4Archive?.codaSegment!==undefined?'回到花谷 · 继续尾声':'✨ 回到圣诞夜 · 重温奇迹与来信'}</button>`
       : '';
     const preliveActionsHtml = saved
       ? `
@@ -686,11 +721,11 @@ class DaxianLiveApp {
     document.getElementById('openWorldFromPreliveBtn')?.addEventListener('click', () => {
       this.sound.unlock();
       const v4Archive = loadWorldArchive();
-      if (v4Archive?.signedOffOnce) {
+      if (v4Archive && (v4Archive.signedOffOnce||v4Archive.codaSegment!==undefined)) {
         document.getElementById('preliveOverlay')?.classList.add('hidden');
         this.activeV4?.destroy();
         this.activeV4 = null;
-        new V4Act7WorldOverlay(
+        this.returningView=new V4Act7WorldOverlay(
           this.shell,
           v4Archive.stats,
           v4Archive.tan,

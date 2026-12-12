@@ -72,7 +72,7 @@ import {
 } from './aiAdapter';
 import { TanDaoyouEngine } from './tanEngine';
 
-const SAVE_KEY = 'daxian_2026_live_save_v4';
+const SAVE_KEY = new URLSearchParams(location.search).get('debug')==='1'?'daxian_test_v58':'daxian_2026_live_save_v4';
 
 export function loadSavedBroadcast(): PersistedLiveSave | null {
   try {
@@ -89,6 +89,7 @@ export function loadSavedBroadcast(): PersistedLiveSave | null {
 export function clearSavedBroadcast(): void {
   try {
     localStorage.removeItem(SAVE_KEY);
+    if(SAVE_KEY==='daxian_test_v58')return;
     localStorage.removeItem('daxian_2026_live_save_v3');
     localStorage.removeItem('daxian_2026_live_save_v2');
   } catch {}

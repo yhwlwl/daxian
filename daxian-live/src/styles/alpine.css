@@ -381,3 +381,7 @@ body:has(.debug-chapter-panel) .a5-step-dots {
   background: #fce2ae;
   color: #272037;
 }
+.inCoda .vistaTools > :not(#vistaMute){display:none!important}
+.afterword{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:23dvh;background:linear-gradient(#05132a1a,#04162a80 29%,transparent 59%);pointer-events:none;color:#fff9eb;font:500 clamp(15px,4.4vw,23px)/2 "Songti SC","STSong",serif;letter-spacing:.06em;text-shadow:0 1px 6px #102037,0 1px 15px #102037}
+.afterword span{display:block}
+@media(orientation:landscape){.afterword{padding-top:10dvh;font-size:clamp(14px,4.6dvh,22px)}}

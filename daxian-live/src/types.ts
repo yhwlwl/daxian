@@ -634,6 +634,7 @@ export interface BroadcastChronicle {
 export interface V4PermanentWorldArchive {
   version: 1;
   signedOffOnce: boolean;
+  codaSegment?: number;
   completedAt: string;
   stats: BroadcastStats;
   tan: TanState;

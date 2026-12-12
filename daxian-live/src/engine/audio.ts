@@ -56,7 +56,7 @@ export class SoundEngine {
     bus.connect(ctx.destination);
     bus.gain.value=0;
     bus.gain.setTargetAtTime(1,now,.48);
-    const fast=cue==='duel', spring=cue==='meadow', rise=cue==='rise';
+    const fast=cue==='duel', spring=cue==='meadow'||cue==='coda'||cue==='breeze', rise=cue==='rise';
     if (spring || rise || cue==='dawn') {
       const src=this.air=ctx.createBufferSource();
       const buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
@@ -69,7 +69,7 @@ export class SoundEngine {
       }
       src.start();
     }
-    if (cue==='dawn')return;
+    if (cue==='dawn'||cue==='breeze')return;
     const chords=[[50,57,62,66,69,76],[47,54,62,66,71,74],[43,55,59,62,69,74],[45,52,57,61,64,71]];
     let beat=0;
     const note=(pitch:number,vol:number,len:number)=>{
@@ -81,6 +81,7 @@ export class SoundEngine {
     };
     this.motif=window.setInterval(()=>{
       if(document.hidden||this.muted||ctx.state!=='running')return;
+      if(cue==='coda'&&beat>=24)return;
       const chord=chords[Math.floor(beat/8)%4],i=beat%8;
       if(!i)note(chord[0],fast?.045:.032,fast?.55:4);
       if(!spring||beat%64<26)note(chord[[2,3,4,1,5,3,4,2][i]]+(fast||cue==='stars'?12:0),rise?.052:fast?.035:.019,fast?.34:2.6);

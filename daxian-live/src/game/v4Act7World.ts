@@ -3,7 +3,7 @@ import { V4Act5ParticlesOverlay } from './v4Act5Particles';
 import { V4Act6BloomOverlay } from './v4Act6Bloom';
 import { BroadcastChronicle, BroadcastStats, TanState, V4PermanentWorldArchive } from '../types';
 
-export const WORLD_ARCHIVE_STORAGE_KEY = 'daxian_v4_world_archive_v1';
+export const WORLD_ARCHIVE_STORAGE_KEY = new URLSearchParams(location.search).get('debug')==='1'?'daxian_test_archive':'daxian_v4_world_archive_v1';
 
 export type PosterThemeId = 'crimson_gold' | 'aurora_snow' | 'spring_bloom';
 
@@ -60,6 +60,8 @@ export class V4Act7WorldOverlay {
   private archive: V4PermanentWorldArchive;
   private app?: { destroy: () => void };
   private view: AlpineView;
+  private raf=0;
+  private playing=false;
   private timers: number[] = [];
   constructor(
     container: HTMLElement,
@@ -75,7 +77,7 @@ export class V4Act7WorldOverlay {
         ? existing
         : {
             version: 1,
-            signedOffOnce: existing?.signedOffOnce ?? false,
+            signedOffOnce: existing?.signedOffOnce ?? false, codaSegment:existing?.codaSegment,
             completedAt: existing?.completedAt || new Date().toISOString(),
             stats: structuredClone(stats),
             tan: structuredClone(tan),
@@ -98,7 +100,7 @@ export class V4Act7WorldOverlay {
       <button id="reBloom">重看花开</button>
       <button id="a7SavePosterBtn">保存纪念图</button>
       <button id="purePhoto">保存纯风景</button>
-      <button id="a7RestartBtn">重新开播</button>
+      <button id="reCoda">重温尾声</button><button id="a7RestartBtn">重新开播</button>
      </div>
     </div>
     <div class="vistaPreview" hidden></div>
@@ -133,7 +135,9 @@ export class V4Act7WorldOverlay {
       toggle();
       tools.hidden = true;
     };
+    this.view.canvas.tabIndex=0;this.view.canvas.onkeydown=e=>{if(e.key==='Enter')this.view.canvas.click()};
     this.view.canvas.onclick = () => {
+      if(this.playing)return;
       tools.hidden = false;
       toggle();
     };
@@ -169,18 +173,61 @@ export class V4Act7WorldOverlay {
         window.setTimeout(() => say(''), 7600),
       );
     }
-    sign.onclick = () => {
-      this.timers.forEach((id) => clearTimeout(id));
-      this.archive.signedOffOnce = true;
-      this.archive.completedAt = new Date().toISOString();
-      const saved = this.persist();
-      sign.hidden = true;
-      toggle();
-      get('vistaMenu').textContent = '留念 · 重温';
-      this.cb.onSound?.('christmas');
-      say(saved ? '大仙，圣诞快乐。' : '已下播 · 浏览器空间不足，请先保存纪念图');
-      this.timers.push(window.setTimeout(() => say(''), 4800));
+    const replay=get('reCoda');
+    replay.hidden=!sign.hidden;
+    const play=(segment=0,record=false)=>{
+      if(this.playing)return;
+      this.playing=true;
+      this.timers.forEach(id=>clearTimeout(id));
+      toggle();say('');sign.hidden=true;
+      this.root.classList.add('inCoda');
+      tools.hidden=false;
+      const card=document.createElement('div');
+      card.className='afterword';
+      card.setAttribute('aria-live','polite');
+      this.root.append(card);
+      const passages=[
+        ['至于那些还没看过的风景，','就留给时间，留给远方，','留给某个恰好的晴天。'],
+        ['剧本写到这里，不是因为没有后来。','只是有些后来，还没到落笔的时候。'],
+        ['故事总要有个结尾。','但风景不必。']
+      ];
+      const starts=[0,10,22];
+      let time=starts[segment]??0,last=0,current=-1;
+      const step=(now:number)=>{
+        if(!document.hidden&&this.view.loaded){
+          if(last)time+=Math.min(.125,(now-last)/1000);
+          last=now;
+          const i=time<10?0:time<22?1:2;
+          if(i!==current){
+            if(current<0)this.cb.score?.('coda');
+            current=i;
+            if(record){this.archive.codaSegment=i;this.persist()}
+            card.replaceChildren(...passages[i].map(line=>{const p=document.createElement('span');p.textContent=line;return p}));
+          }
+          this.view.setCoda(time);
+          const local=time-starts[i];
+          Array.from(card.children).forEach((p,j)=>{
+            const delay=j*(i===2?3.3:1.55);
+            (p as HTMLElement).style.opacity=String(Math.max(0,Math.min(1,(local-delay)/1.15,([9.7,9.3,9.6][i]-local)/1.3)));
+          });
+          if(time>=32){
+            if(record){
+              this.archive.signedOffOnce=true;delete this.archive.codaSegment;
+              this.archive.completedAt=new Date().toISOString();this.persist();
+            }
+            this.cb.score?.('breeze');this.view.setCoda(0);
+            this.root.classList.remove('inCoda');card.remove();tools.hidden=true;
+            get('vistaMenu').textContent='留念 · 重温';replay.hidden=false;this.playing=false;return;
+          }
+        }else last=0;
+        this.raf=requestAnimationFrame(step);
+      };
+      this.raf=requestAnimationFrame(step);
     };
+    sign.onclick=()=>play(Number(container.dataset.preview?.match(/^end([012])$/)?.[1]??0),true);
+    replay.onclick=()=>play();
+    if(this.archive.codaSegment!==undefined&&!this.archive.signedOffOnce)play(this.archive.codaSegment,true);
+    else if(sign.hidden)tools.hidden=true;
   }
   private persist() {
     const ok = saveWorldArchive(this.archive);
@@ -243,7 +290,7 @@ export class V4Act7WorldOverlay {
   }
   destroy() {
     this.timers.forEach((id) => clearTimeout(id));
-    this.app?.destroy();
+    cancelAnimationFrame(this.raf);this.app?.destroy();
     this.view.destroy();
     this.root.remove();
     this.cb.score?.('quiet');

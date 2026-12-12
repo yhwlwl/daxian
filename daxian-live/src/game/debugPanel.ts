@@ -7,7 +7,7 @@ export type DebugChapterId =
   | 'act4_cabin'
   | 'act5_constellation'
   | 'act6_bloom'
-  | 'act7_world';
+  | 'act7_world' | 'cabin_fire' | 'cabin_explore' | 'talisman_anomaly' | 'draw_spell' | 'stabilize_talisman' | 'rescue_penguin' | 'guide_starlight' | 'balcony_door' | 'balcony_talisman' | 'talisman_dissolve' | 'end0' | 'end1' | 'end2';
 
 interface DebugChapter {
   id: DebugChapterId;
@@ -23,6 +23,19 @@ const CHAPTERS: DebugChapter[] = [
   { id: 'act4_snowball', label: '雪仗', note: '第四幕' },
   { id: 'act4_cabin', label: '木屋', note: '第四幕' },
   { id: 'act5_constellation', label: '大仙星座', note: '第五幕' },
+  {id:'cabin_fire',label:'冷屋',note:'预览'},
+  {id:'cabin_explore',label:'暖屋',note:'预览'},
+  {id:'talisman_anomaly',label:'符异动',note:'预览'},
+  {id:'draw_spell',label:'画符',note:'预览'},
+  {id:'stabilize_talisman',label:'起飞',note:'预览'},
+  {id:'rescue_penguin',label:'救企鹅',note:'预览'},
+  {id:'guide_starlight',label:'失重',note:'预览'},
+  {id:'balcony_door',label:'推门',note:'预览'},
+  {id:'balcony_talisman',label:'阳台',note:'预览'},
+  {id:'talisman_dissolve',label:'星河接缝',note:'预览'},
+  {id:'end0',label:'尾声一',note:'预览'},
+  {id:'end1',label:'尾声二',note:'预览'},
+  {id:'end2',label:'尾声三',note:'预览'},
   { id: 'act6_bloom', label: '花海', note: '第六幕' },
   { id: 'act7_world', label: '最终留念', note: '第七幕' },
 ];
@@ -68,7 +81,7 @@ export class DebugChapterPanel {
               </button>`,
           ).join('')}
         </div>
-        <p class="debug-chapter-tip">跳转会覆盖当前直播存档，适合检查画面和交互。</p>
+        <p class="debug-chapter-tip"><label><input id="v58Sample" type="checkbox"> 测试笔迹（未选为空白符）</label> · 独立存档</p>
       </section>
     `;
     container.appendChild(this.root);

@@ -11,7 +11,7 @@ import {
 } from '../engine/christmasParticles';
 import { generateSouvenirPoster, SouvenirPosterStyle } from './souvenir';
 
-const PERMANENT_WORLD_KEY = 'daxian_2026_permanent_world_v1';
+const PERMANENT_WORLD_KEY = new URLSearchParams(location.search).get('debug')==='1'?'daxian_test_world':'daxian_2026_permanent_world_v1';
 
 export interface PermanentWorldArchive {
   unlockedAt: number;

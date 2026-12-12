@@ -38,7 +38,7 @@ export const CABIN_LAYOUT = {
   windowRect: { x: 0.342, y: 0.108, w: 0.316, h: 0.388 },
   windowStar: { x: 0.535, y: 0.215 },
   tableTop: { x: 0.505, y: 0.545 },
-  chairSpot: { x: 0.365, y: 0.775 },
+  chairSpot: { x: 0.412, y: 0.76 },
   rugCenter: { x: 0.48, y: 0.835 },
   piggyCushion: { x: 0.312, y: 0.885 },
   castCenter: { x: 0.50, y: 0.47 },

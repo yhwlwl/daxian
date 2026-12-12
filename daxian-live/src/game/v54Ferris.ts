@@ -651,7 +651,7 @@ export class V54Ferris {
     this.chronicle.laPostcard = photo;
     this.cb.onPostcardSaved(photo);
     try {
-      const saved = JSON.parse(localStorage.getItem('daxian_2026_live_save_v4') || 'null');
+      const saved = JSON.parse(localStorage.getItem(new URLSearchParams(location.search).get('debug')==='1'?'daxian_test_v58':'daxian_2026_live_save_v4') || 'null');
       this.photoStored = saved?.chronicle?.laPostcard?.createdAt === photo.createdAt;
     } catch {
       this.photoStored = false;

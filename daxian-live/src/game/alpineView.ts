@@ -42,6 +42,12 @@ export class AlpineView {
   private loader = new AbortController();
   private tall = false;
   private pan = 0;
+  private ending=0;
+  get loaded(){return this.ready}
+  setCoda(seconds:number){
+    this.ending=seconds;
+    if(seconds>0)this.pan*=.92;
+  }
   private from = 0;
   private drag?: number;
   private id = 0;
@@ -75,7 +81,7 @@ export class AlpineView {
     this.bud.onclick = () => this.open();
     const signal = this.abort.signal;
     this.canvas.onpointerdown = (e) => {
-      if (this.t < end || this.drag !== undefined) return;
+      if (this.ending>0 || this.t < end || this.drag !== undefined) return;
       this.from = e.clientX - this.pan;
       this.drag = e.pointerId;
       this.canvas.setPointerCapture(e.pointerId);
@@ -186,7 +192,7 @@ export class AlpineView {
     const still = this.reduced || photo;
     const clock = still ? 0 : this.age;
     const close = still ? 0 : 1 - ease(1, 14, t);
-    const zoom = (still ? 1 : 1.018) + close * (tall ? 0.235 : 0.35);
+    const zoom = (still ? 1 : 1.018+.16*ease(0,8,this.ending)*(1-ease(9,24,this.ending))) + close * (tall ? 0.235 : 0.35);
     // Bias the opening frame towards the little clearing, then release the
     // horizon. Constrain extreme phone ratios so no one slips out of frame.
     const ratio = tall ? 9 / 16 : 16 / 9;
