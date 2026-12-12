@@ -484,13 +484,13 @@ export class V54CoastWorld {
             ? '谭企鹅：行吧，咱俩半斤八两。'
             : '大仙：走了走了，别耽误逛街。';
     } else if (this.event === 'call') {
-      line = '大仙：……我热点呢？';
+      line = '大仙：诶，直播怎么卡了？我那个会走路的热点呢？';
     } else if (this.event === 'shout') {
       line = '大仙：哦对，这家伙一见吃的就失聪，得喊那句才管用。';
     } else if (this.event === 'after_return') {
       line = '谭企鹅：咳，我只是去帮你侦察一下晚饭。';
     } else if (this.event === 'pig_cue') {
-      line = t < 2.7 ? '大仙：祖宗，走了！这烤肠比你脸都长——' : '大仙：诶我符！！';
+      line = t < 2.7 ? '大仙：祖宗，走了！这烤肠比你脸都长——' : '大仙：哎！我的符让风卷走了！';
     }
 
     if (line !== this.displayedText) {

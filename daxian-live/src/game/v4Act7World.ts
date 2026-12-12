@@ -173,6 +173,10 @@ export class V4Act7WorldOverlay {
         window.setTimeout(() => say(''), 7600),
       );
     }
+    const coast=new Image();
+    coast.src='./assets/journey_la.jpg';
+    coast.alt='';
+    coast.className='codaCoast';
     const replay=get('reCoda');
     replay.hidden=!sign.hidden;
     const play=(segment=0,record=false)=>{
@@ -185,7 +189,15 @@ export class V4Act7WorldOverlay {
       const card=document.createElement('div');
       card.className='afterword';
       card.setAttribute('aria-live','polite');
-      this.root.append(card);
+      const backdrop=document.createElement('div');
+      backdrop.className='codaSky';
+      backdrop.append(coast);
+      const end=document.createElement('div');
+      end.className='codaSeal';
+      end.textContent='完';
+      this.root.append(backdrop,card,end);
+      coast.onerror=()=>coast.hidden=true;
+      coast.hidden=coast.complete&&!coast.naturalWidth;
       const passages=[
         ['至于那些还没看过的风景，','就留给时间，留给远方，','留给某个恰好的晴天。'],
         ['剧本写到这里，不是因为没有后来。','只是有些后来，还没到落笔的时候。'],
@@ -193,6 +205,10 @@ export class V4Act7WorldOverlay {
       ];
       const starts=[0,10,22];
       let time=starts[segment]??0,last=0,current=-1;
+      const smooth=(a:number,b:number,t:number)=>{
+        const k=Math.max(0,Math.min(1,(t-a)/(b-a)));
+        return k*k*(3-2*k);
+      };
       const step=(now:number)=>{
         if(!document.hidden&&this.view.loaded){
           if(last)time+=Math.min(.125,(now-last)/1000);
@@ -205,18 +221,27 @@ export class V4Act7WorldOverlay {
             card.replaceChildren(...passages[i].map(line=>{const p=document.createElement('span');p.textContent=line;return p}));
           }
           this.view.setCoda(time);
+          // One daylight memory, the pier at sundown, then the last line in darkness.
+          const night=smooth(18.6,24.8,time);
+          backdrop.style.opacity=String(smooth(8,11.7,time)*(1-smooth(34,36.8,time)));
+          coast.style.opacity=String(1-night);
+          card.dataset.beat=String(i);
+          card.style.setProperty('--shade',String(1-night));
+          end.style.opacity=String(smooth(30.5,31.8,time)*(1-smooth(33.1,34.4,time)));
+          get('vistaMute').style.visibility=time>=23?'hidden':'';
+          get('vistaMute').style.opacity=String(1-smooth(19,23,time));
           const local=time-starts[i];
           Array.from(card.children).forEach((p,j)=>{
             const delay=j*(i===2?3.3:1.55);
-            (p as HTMLElement).style.opacity=String(Math.max(0,Math.min(1,(local-delay)/1.15,([9.7,9.3,9.6][i]-local)/1.3)));
+            (p as HTMLElement).style.opacity=String(Math.max(0,Math.min(1,(local-delay)/1.15,([9.7,9.3,8.3][i]-local)/1.3)));
           });
-          if(time>=32){
+          if(time>=37){
             if(record){
               this.archive.signedOffOnce=true;delete this.archive.codaSegment;
               this.archive.completedAt=new Date().toISOString();this.persist();
             }
             this.cb.score?.('breeze');this.view.setCoda(0);
-            this.root.classList.remove('inCoda');card.remove();tools.hidden=true;
+            this.root.classList.remove('inCoda');card.remove();backdrop.remove();end.remove();get('vistaMute').style.visibility='';get('vistaMute').style.opacity='';tools.hidden=true;
             get('vistaMenu').textContent='留念 · 重温';replay.hidden=false;this.playing=false;return;
           }
         }else last=0;

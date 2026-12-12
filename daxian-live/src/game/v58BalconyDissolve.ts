@@ -1,19 +1,14 @@
+import {orbit,diskScale} from '../engine/starlight';
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 const smooth = (t: number) => { const k = clamp01(t); return k * k * (3 - 2 * k); };
 const grain = (i: number) => { const k = Math.sin(i * 127.1 + 31.17) * 43758.5453; return k - Math.floor(k); };
-const SHARDS = Array.from({ length: 42 }, (_, i) => ({
-  start: .06 + grain(i + 2) * .70, edge: grain(i + 160), gust: grain(i + 310) - .5,
-  size: .45 + grain(i + 450) ** 2 * 2.1, spin: (grain(i + 590) - .5) * 3.1,
-  tint: grain(i + 800) < .32 ? '#ffd19b' : '#d0ebff',
-}));
-
 // One moving tear line shared by the paper mask and its small edge fragments.
 function tear(x: number, p: number) {
   return -0.86 + p * 1.89 - x * .39 + Math.sin(x * 39 + p * 7) * .018 + Math.cos(x * 69 - p * 6) * .012;
 }
 
 export function clipBalconyPaper(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, t: number) {
-  const p = smooth((t - .06) / .75);
+  const p = smooth((t - .035) / .38);
   c.beginPath();
   for (let i = 0; i <= 44; i++) {
     const u = -.75 + i * 1.5 / 44;
@@ -26,68 +21,44 @@ export function clipBalconyPaper(c: CanvasRenderingContext2D, x: number, y: numb
   c.clip();
 }
 
-export function drawBalconyDissolve(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
-  paperW: number, paperH: number, t: number, still: boolean) {
-  const attack = smooth((t - .055) / .19);
-  const fade = 1 - smooth((t - .78) / .22);
-  const a = attack * fade;
-  if (a < .008) return;
-  const span = Math.min(w * .42, h * .27);
-  const endX = x + span * .87;
-  const endY = Math.max(h * .095, y - h * .39);
+const fibres=Array.from({length:4600},(_,j)=>{
+  const u=grain(j+512)-.5,v=grain(j+5341)-.5;
+  const cut=clamp01((v+.86+u*.39)/1.89);
+  const birth=.035+.38*(.5-Math.sin(Math.asin(1-2*cut)/3));
+  const star=orbit(j*2);
+  return {u,v,birth,star,delay:grain(j+1137),size:grain(j+2707)**5};
+});
+
+export function drawBalconyDissolve(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,
+    tw:number,th:number,t:number,quiet:boolean,paper:ImageData|null){
+  const tall=w/h<.72,cam=tall?11.4:8.5,f=h*1.2071;
   c.save();
-  c.globalCompositeOperation = 'screen';
-
-  // Feathered threads that share one wind path. No independent sprite glows.
-  const filament = c.createLinearGradient(x, y, endX, endY);
-  filament.addColorStop(0, 'rgba(255,211,142,.04)');
-  filament.addColorStop(.19, 'rgba(255,214,151,.76)');
-  filament.addColorStop(.48, 'rgba(198,223,253,.46)');
-  filament.addColorStop(.77, 'rgba(164,216,243,.25)');
-  filament.addColorStop(1, 'rgba(155,210,249,0)');
-  c.strokeStyle = filament;
-  c.lineCap = 'round';
-  const fringe = still ? 7 : 15;
-  for (let i = 0; i < fringe; i++) {
-    const f = (i / (fringe - 1) - .5) * 2 + (grain(i + 74) - .5) * .10;
-    const variation = grain(i + 114);
-    const flutter = still ? 0 : Math.sin(t * 11 + f * 2 + variation) * span * .05;
-    const edgeX = x + paperW * (.19 + f * .25);
-    const edgeY = y + paperH * tear(.19 + f * .25, smooth((t - .06) / .75));
-    const beginY = Math.min(y + paperH * .44, Math.max(y - paperH * .47, edgeY));
-    c.globalAlpha = a * (.15 + .53 * (1 - Math.abs(f))) * (.64 + variation * .62);
-    c.lineWidth = (.35 + variation ** 2 * 1.05) * Math.min(1.35, w / 390);
-    c.beginPath();
-    c.moveTo(edgeX, beginY);
-    c.bezierCurveTo(x + span * (.44 + f * .18 + variation * .19) + flutter, y - h * (.10 + variation * .045),
-      x - span * (.15 - f * .31), y - h * .25,
-      endX + span * (f * .37 + variation * .22), endY - f * h * .04 - variation * h * .036);
-    c.stroke();
-  }
-
-  if (!still) {
-    for (const s of SHARDS) {
-      const travel = (t - s.start) / (.23 + s.edge * .25);
-      if (travel <= 0 || travel >= 1) continue;
-      const u = s.edge - .5;
-      const sy = y + clamp01(tear(u, smooth((s.start - .06) / .75)) + .5) * paperH - paperH / 2;
-      const xx = x + u * paperW + span * (travel * (.27 + s.gust * .53) + .18 * Math.sin(travel * 5));
-      const yy = sy - h * travel ** 1.25 * (.12 + s.edge * .12);
-      const f = s.size * (.75 + .25 * w / 390) * (1 - travel * .62);
-      c.save();
-      c.globalAlpha = Math.sin(travel * Math.PI) * (.70 + s.edge * .25);
-      c.translate(xx, yy);
-      c.rotate(s.spin + travel * 4);
-      c.fillStyle = s.tint;
-      c.beginPath();
-      c.moveTo(-f * 1.2, f * .42);
-      c.lineTo(-f * .43, -f * 1.3);
-      c.lineTo(f, -f * .23);
-      c.lineTo(f * .26, f * .73);
-      c.closePath();
-      c.fill();
-      c.restore();
+  const open=smooth((t-.2)/.78);
+  const mid=h*(tall?.431:.486),cx=w*(w/h>=1.2?.33:.5),fit=diskScale(w/h);
+  const r=Math.max(1,h*.18*open);
+  const light=c.createRadialGradient(cx,mid,0,cx,mid,r);
+  light.addColorStop(0,'#ffcf89dc');light.addColorStop(.26,'#ffa98551');light.addColorStop(1,'#6179ff00');
+  c.globalAlpha=open;c.fillStyle=light;c.fillRect(cx-r,mid-r,2*r,2*r);
+  c.globalCompositeOperation='lighter';
+  for(const {u,v,birth,star,delay,size} of fibres){
+    if(t<birth)continue;
+    const k=smooth((t-birth)/(.93-birth+.07*delay));
+    const depth=f*fit/(cam-star.z*fit);
+    const swirl=(1-k)*(quiet?.17:1.75);
+    const a=Math.sin(swirl),b=Math.cos(swirl);
+    const bow=Math.sin(k*Math.PI);
+    const px=x+(cx-x)*k+tw*u*(1-k)+(star.x*b-star.y*a)*k*depth+bow*(v*tw*.8);
+    const py=y+(mid-y)*k+th*v*(1-k)-(star.y*b+star.x*a)*k*depth-bow*h*(quiet?.03:.15);
+    let red=false;
+    if(paper&&k<.55){
+      const index=4*(Math.floor((v+.5)*paper.height)*paper.width+Math.floor((u+.5)*paper.width));
+      red=paper.data[index+1]<105;
     }
+    const d=(.52+size*1.96)*Math.min(1.8,h/790)*(1+k*star.z/cam);
+    c.globalAlpha=(.38+delay*.48)*(.55+k*.45);
+    c.fillStyle=k<delay*.5||star.core?(red?'#ff5221':'#ffcb75'):star.arm===1?'#be9fff':'#73bcff';
+    c.fillRect(px,py,d,d);
+    if(size>.7){c.globalAlpha*=.13;c.fillRect(px-d,py-d,3*d,3*d)}
   }
   c.restore();
 }

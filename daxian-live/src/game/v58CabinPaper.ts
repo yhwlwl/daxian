@@ -18,6 +18,10 @@ const noise = (i: number) => {
 
 /** One opaque paper face per set of journey marks. All mesh strips sample that same face. */
 export class V58CabinPaper {
+  sample(){
+    try{return this.face.getContext('2d')!.getImageData(0,0,W,H)}
+    catch{return null}
+  }
   private face = document.createElement('canvas');
   private key = -1;
   private lit = Array.from({ length: 5 }, () => document.createElement('canvas'));

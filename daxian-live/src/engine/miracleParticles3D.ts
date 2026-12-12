@@ -1,3 +1,4 @@
+import {orbit,seed,diskScale} from './starlight';
 import {createPortrait,createOrbit} from './starPortrait';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -359,6 +360,7 @@ export class MiracleParticles3DEngine {
   private treeAuraGroup: THREE.Group | null = null;
   private treeHeartAuraMat: THREE.SpriteMaterial | null = null;
   private treeStarAuraMat: THREE.SpriteMaterial | null = null;
+  private dust?: THREE.Points<THREE.BufferGeometry,THREE.PointsMaterial>;
   private galaxyAuraSprite: THREE.Sprite | null = null;
   private giftAuraSprite: THREE.Sprite | null = null;
 
@@ -405,6 +407,7 @@ export class MiracleParticles3DEngine {
   private lastTime = 0;
   private destroyed = false;
 
+  private reduceSky=matchMedia('(prefers-reduced-motion:reduce)').matches;
   private rotY = 0;
   private rotVelY = 0;
   private rotX = 0.08;
@@ -497,7 +500,8 @@ export class MiracleParticles3DEngine {
 
     this.loadPortrait();
 
-    if (this.opts.talismanUrl) {
+    if(this.currentStage==='galaxy'){this.rotX=0;this.autoRotateSpeed=0}
+    if (this.opts.talismanUrl && this.currentStage==='talisman') {
       this.sampleTalismanImage(this.opts.talismanUrl);
     }
 
@@ -515,7 +519,7 @@ export class MiracleParticles3DEngine {
     const h = 25;
     const w = Math.max(25, h * Math.max(aspect, 1));
     const nightMat = new THREE.MeshBasicMaterial({
-      map: nightTex,
+      map: nightTex, transparent:true,
       color: 0x4c5d80,
       fog: false,
       depthWrite: false,
@@ -612,6 +616,21 @@ export class MiracleParticles3DEngine {
     this.galaxyAuraSprite.scale.set(4.6, 3.4, 1);
     this.galaxyAuraSprite.visible = this.currentStage === 'galaxy';
     this.worldGroup.add(this.galaxyAuraSprite);
+    // Diffuse stellar nurseries follow the same 3D arms and share their parallax.
+    const geom=new THREE.BufferGeometry(), points:number[]=[], tint:number[]=[];
+    for(let i=0;i<960;i++){
+      const s=orbit(i*11);
+      points.push(s.x,s.y+.12,s.z);
+      const color=new THREE.Color(s.core?0xffa85e:s.arm===1?0x9950ec:0x367bff);
+      tint.push(color.r,color.g,color.b);
+    }
+    geom.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    geom.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
+    this.dust=new THREE.Points(geom,new THREE.PointsMaterial({
+      size:.49,map:this.glowTex,vertexColors:true,transparent:true,
+      opacity:.12,depthWrite:false,blending:THREE.AdditiveBlending
+    }));
+    this.worldGroup.add(this.dust);
 
     // 3. Soft ruby-gold inner glow for the 3D Particle Gift Box
     this.giftAuraSprite = new THREE.Sprite(
@@ -725,37 +744,13 @@ export class MiracleParticles3DEngine {
 
       // ---- 2A. Milky Way Galaxy Nebula Arms (Rich Electric Sapphire + Amethyst Violet!) ----
       {
-        const arm = i % 4;
-        const rad = 0.24 + Math.pow(Math.random(), 0.78) * 3.95;
-        const spin = rad * 1.72 + arm * Math.PI * 0.5;
-        const spread = (0.14 + rad * 0.16) * (Math.random() - 0.5) * 2.2;
-        const gx = Math.cos(spin) * rad + spread;
-        const gz = Math.sin(spin) * rad + (Math.random() - 0.5) * (0.28 + rad * 0.22);
-        const gy = (Math.random() - 0.5) * (0.58 * Math.exp(-rad * 0.52) + 0.16);
-
-        const tiltX = 0.66;
-        const tiltZ = -0.32;
-        const ry = gy * Math.cos(tiltX) - gz * Math.sin(tiltX);
-        const rz = gy * Math.sin(tiltX) + gz * Math.cos(tiltX);
-        const rx = gx * Math.cos(tiltZ) - ry * Math.sin(tiltZ);
-        const ry2 = gx * Math.sin(tiltZ) + ry * Math.cos(tiltZ);
-
-        bGalaxy.pos[i3] = rx;
-        bGalaxy.pos[i3 + 1] = ry2 + 0.12;
-        bGalaxy.pos[i3 + 2] = rz;
-
-        const coreMix = Math.exp(-rad * 0.88);
-        if (arm % 2 === 0) {
-          bGalaxy.col[i3] = 0.16 + coreMix * 0.82;
-          bGalaxy.col[i3 + 1] = 0.56 + coreMix * 0.34;
-          bGalaxy.col[i3 + 2] = 1.0 - coreMix * 0.32;
-        } else {
-          bGalaxy.col[i3] = 0.76 + coreMix * 0.24;
-          bGalaxy.col[i3 + 1] = 0.32 + coreMix * 0.54;
-          bGalaxy.col[i3 + 2] = 0.98 - coreMix * 0.38;
-        }
-        bGalaxy.size[i] = 5.4 + Math.random() * 5.2 + coreMix * 3.0;
-        bGalaxy.alpha[i] = 0.46 + coreMix * 0.34;
+        const star=orbit(i);
+        bGalaxy.pos.set([star.x,star.y+.12,star.z],i3);
+        const heat=Math.exp(-star.r*1.32);
+        const lilac=star.arm===1||seed(i+5000)<.15;
+        bGalaxy.col.set([.13+.84*heat+(lilac?.25:0),.44+.32*heat,1-.60*heat],i3);
+        bGalaxy.size[i]=2.9+seed(i+5100)**4*5.8;
+        bGalaxy.alpha[i]=.54+.24*heat;
       }
 
       // Dust drifting behind the portrait. Gets a sculpted silhouette on load.
@@ -902,44 +897,25 @@ export class MiracleParticles3DEngine {
 
       // ---- 2B. Galaxy Golden Core & Glittering Spiral Diamond Stars ----
       {
-        const isCore = i < 720;
-        const arm = i % 4;
-        const rad = isCore
-          ? Math.pow(Math.random(), 0.85) * 0.82
-          : 0.38 + Math.pow(Math.random(), 0.78) * 3.85;
-        const spin = rad * 1.72 + arm * Math.PI * 0.5;
-        const spread = (0.08 + rad * 0.12) * (Math.random() - 0.5) * 1.9;
-        const gx = Math.cos(spin) * rad + spread;
-        const gz = Math.sin(spin) * rad + (Math.random() - 0.5) * (0.20 + rad * 0.16);
-        const gy = (Math.random() - 0.5) * (0.48 * Math.exp(-rad * 0.65) + 0.12);
-
-        const tiltX = 0.66;
-        const tiltZ = -0.32;
-        const ry = gy * Math.cos(tiltX) - gz * Math.sin(tiltX);
-        const rz = gy * Math.sin(tiltX) + gz * Math.cos(tiltX);
-        const rx = gx * Math.cos(tiltZ) - ry * Math.sin(tiltZ);
-        const ry2 = gx * Math.sin(tiltZ) + ry * Math.cos(tiltZ);
-
-        sGalaxy.pos[i3] = rx;
-        sGalaxy.pos[i3 + 1] = ry2 + 0.12;
-        sGalaxy.pos[i3 + 2] = rz;
-
+        const star=orbit(i+BODY_COUNT);
+        const isCore=star.core,arm=star.arm;
+        sGalaxy.pos.set([star.x,star.y+.12,star.z],i3);
         if (isCore) {
           sGalaxy.col[i3] = 1.0; sGalaxy.col[i3 + 1] = 0.84; sGalaxy.col[i3 + 2] = 0.42;
-          sGalaxy.size[i] = i % 6 === 0 ? 11.5 : 5.4;
+          sGalaxy.size[i] = i % 6 === 0 ? 8.6 : 3.5;
           sGalaxy.role[i] = i % 6 === 0 ? 0.94 : 0.48;
-        } else if (i % 9 === 0) {
+        } else if (i % 23 === 0) {
           // Brilliant 4-point diamond foreground star in spiral arms
           sGalaxy.col[i3] = arm % 2 === 0 ? 0.68 : 1.0;
           sGalaxy.col[i3 + 1] = arm % 2 === 0 ? 0.90 : 0.86;
           sGalaxy.col[i3 + 2] = arm % 2 === 0 ? 1.0 : 0.64;
-          sGalaxy.size[i] = 11.2 + Math.random() * 4.5;
+          sGalaxy.size[i] = 6.3 + seed(i+97) * 4.1;
           sGalaxy.role[i] = 0.96;
         } else {
           sGalaxy.col[i3] = arm % 2 === 0 ? 0.38 : 0.92;
           sGalaxy.col[i3 + 1] = arm % 2 === 0 ? 0.78 : 0.54;
           sGalaxy.col[i3 + 2] = 1.0;
-          sGalaxy.size[i] = 4.6 + Math.random() * 2.8;
+          sGalaxy.size[i] = 2.1 + seed(i+173) * 1.9;
           sGalaxy.role[i] = 0.45;
         }
       }
@@ -1526,6 +1502,8 @@ export class MiracleParticles3DEngine {
     const plane = this.nightBackdropMesh;
     const span = 25 * Math.max(1, ratio);
     plane.scale.x = span / (plane.geometry as THREE.PlaneGeometry).parameters.width;
+    plane.scale.y = Math.max(1,span/(25*9/16));
+    plane.position.y = -.4-(plane.scale.y-1)*8;
     plane.position.x = span * offset;
   }
 
@@ -1687,7 +1665,24 @@ export class MiracleParticles3DEngine {
         }
       }
       if (this.worldGroup) {
-        this.worldGroup.rotation.y = this.rotY;
+        const sky=this.currentStage==='galaxy';
+        const clock=sky&&!this.reduceSky?this.elapsed:0;
+        const reveal=this.currentStage==='constellation'?THREE.MathUtils.smoothstep(this.lensClock,0,1.7):1;
+        if(this.nightBackdropMesh){
+          (this.nightBackdropMesh.material as THREE.MeshBasicMaterial).opacity=sky?0:reveal;
+        }
+        if(this.dust){
+          this.dust.visible=sky||reveal<1;
+          this.dust.material.opacity=.105*(sky?THREE.MathUtils.smoothstep(this.elapsed,0,1.3):1-reveal);
+        }
+        // Orbit about the disk normal. A slower camera arc separates the nearer arm.
+        this.worldGroup.rotation.y = this.rotY+.40*Math.sin(clock*.23);
+        this.worldGroup.rotation.z = sky?.115*Math.sin(clock*.31):0;
+        if(sky){
+          const k=THREE.MathUtils.smoothstep(clock,0,5);
+          this.worldGroup.rotation.x=this.rotX+.18*k*Math.sin(clock*.37);
+          this.worldGroup.scale.setScalar(diskScale(this.camera!.aspect)*(1+.095*k+.035*Math.sin(clock*.58)));
+        }else this.worldGroup.scale.lerp(this.tmpWorldPos.setScalar(1),Math.min(1,dt*5));
         this.worldGroup.rotation.x += (this.rotX - this.worldGroup.rotation.x) * Math.min(1, dt * 4.5);
         this.worldGroup.updateMatrixWorld();
       }
@@ -1770,19 +1765,20 @@ export class MiracleParticles3DEngine {
       if(this.dragging && this.pointerId === e.pointerId) this.rotY += e.movementX * .009;
     };
     c.onlostpointercapture = () => {this.dragging=false};
+    const started=performance.now();
     const draw = (now:number) => {
       if(this.destroyed) return;
       this.rafId = requestAnimationFrame(draw);
       if(document.hidden || now - lastFrame < 40) return;
       lastFrame = now;
       const stage = this.currentStage;
-      const t = this.reduced ? 0 : now * .001;
+      const t = this.reduced ? 0 : (now - started) * .001;
       const wide = c.clientWidth >= 1.2 * c.clientHeight;
       const W = Math.round(760 * c.clientWidth / Math.max(1,c.clientHeight)), H=760;
       if(c.width!==W||c.height!==H){c.width=W;c.height=H}
       ctx.fillStyle='#040715';
       ctx.fillRect(0,0,W,H);
-      if(sky.naturalWidth){
+      if(stage!=='galaxy'&&sky.naturalWidth){
         const s = Math.max(W/sky.naturalWidth,H/sky.naturalHeight);
         ctx.globalAlpha=.38;
         ctx.drawImage(sky,(W-sky.naturalWidth*s)/2,(H-sky.naturalHeight*s)/2,sky.naturalWidth*s,sky.naturalHeight*s);
@@ -1793,7 +1789,8 @@ export class MiracleParticles3DEngine {
       const yaw = this.rotY + (face ? .07*Math.sin(t) : stage==='tree'? t*.17 : Math.sin(.4*t)*.3);
       const ca = Math.cos(yaw),sa = Math.sin(yaw);
       const cx=W*(wide ? .33:.5),cy=H*(wide ? .51:.445);
-      const unit=Math.min(W/(stage==='galaxy'?7.2:4.4), H*(wide ? .134:.108));
+      const cam=W/H<.72?11.4:8.5,fit=diskScale(W/H);
+      const unit=Math.min(W/4.4, H*(wide ? .134:.108));
       const cloud = (p:Float32Array, col:Float32Array, spark:boolean) => {
         let rgb=colors.get(col);
         if(!rgb){
@@ -1807,9 +1804,9 @@ export class MiracleParticles3DEngine {
         ctx.globalCompositeOperation=spark?'lighter':'source-over';
         for(let i=0;i<rgb.length;i+=face?3:1){
           const k=i*3, y=p[k+1], x=p[k]*ca+p[k+2]*sa, z=p[k+2]*ca-p[k]*sa;
-          const s=unit*10/Math.max(4,10-z);
+          const s=stage==='galaxy'?H*1.2071*fit/(cam-z*fit):unit*10/Math.max(4,10-z);
           const shimmer=.5+.5*Math.sin(i*37+t*2);
-          const r=face?2.12:spark?1+1.6*shimmer:3.4;
+          const r=stage==='galaxy'?(spark?1.2+shimmer: .55+seed(i)**4*1.1):face?2.12:spark?1+1.6*shimmer:3.4;
           ctx.globalAlpha=face ? .88*Math.min(1,Math.max(0,(y+3.1)*2)):spark ? .18+shimmer*.6:.71;
           ctx.fillStyle=rgb[i];
           ctx.fillRect(cx+s*x,cy-y*s,r,r);
@@ -1845,6 +1842,8 @@ export class MiracleParticles3DEngine {
     });
     this.ornamentSprites.clear();
 
+    this.dust?.geometry.dispose();
+    this.dust?.material.dispose();
     this.glowTex?.dispose();
     this.treeHeartAuraMat?.dispose();
     this.treeStarAuraMat?.dispose();

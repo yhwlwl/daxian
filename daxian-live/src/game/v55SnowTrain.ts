@@ -215,7 +215,7 @@ export class V55SnowTrain {
       progress.swissV55TrainPhase === 'pig_reveal' ||
       progress.swissV55TrainPhase === 'pig_rescue'
     ) {
-      this.phase = 'pig_rescue';
+      this.phase = progress.swissV55TrainPhase;
       this.routeDist = 3.0;
       this.trainSpeed = 1;
       this.ticketState = 'pig_mouth';
@@ -1771,7 +1771,7 @@ export class V55SnowTrain {
           html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>关灯看窗外雪山更清楚嘛。</p></div>`;
         }
       } else if (this.activeTrack === 'i5') {
-        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>不过车厢里今天怎么格外安静……总觉得好像少了点什么。</p></div>`;
+        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>奇怪，蛋糕放这儿半天了，居然没人偷吃。</p></div>`;
       } else if (this.activeTrack === 'chat') {
         if (this.chatStep === 0) {
           html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>怎么样，坐火车是不是比传送稳多了，这次没走错吧？</p></div>`;
@@ -1785,7 +1785,7 @@ export class V55SnowTrain {
         } else if (this.chatStep === 4) {
           html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>冬天雪山也挺好看，不过还是有点想看这里春天开花的样子。</p></div>`;
         } else if (this.chatStep >= 5) {
-          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>那明年春天再来呗，这次我提前把经度背熟。</p></div>`;
+          html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>花开的时候啊……行，我记住了。</p></div>`;
         }
       } else if (this.antiStuckHintShown) {
         html = `<div class="v55-soft-hint" id="v55TrainSwipeHint">向右划动车窗，看看前方雪山。</div>`;
@@ -1793,22 +1793,22 @@ export class V55SnowTrain {
     } else if (this.phase === 'pig_reveal') {
       // Strictly NO dialogue between 0.0 and 2.2s so Piggy + London ticket register cleanly!
       if (this.phaseAge >= 2.2 && this.phaseAge < 4.0) {
-        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>卧槽？！</p></div>`;
+        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>哇去！窗外那是小红猪？！</p></div>`;
       } else if (this.phaseAge >= 4.0) {
-        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>它嘴里咋还叼着一张伦敦车票啊？！</p></div>`;
+        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>坏了！咱俩把它落在伦敦了！</p></div>`;
       }
     } else if (this.phase === 'pig_rescue') {
       if (!this.rescueStarted) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>它嘴里咋还叼着一张伦敦车票啊？！</p>
+            <p class="v55-line"><strong>大仙：</strong>先开窗！它还叼着张车票呢！</p>
             <div class="v55-inline-tip">轻点车窗，把小红猪放进来</div>
           </div>
         `;
-      } else if (this.rescueAge >= 3.25) {
+      } else if (this.rescueAge >= 2.65) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>大仙：</strong>行，全员到齐。前面就是阿尔卑斯木屋了。</p>
+            <p class="v55-line"><strong>大仙：</strong>还真是伦敦的车票……辛苦了，第一口蛋糕给你。</p>
           </div>
         `;
       }
@@ -1822,7 +1822,7 @@ export class V55SnowTrain {
         this.canvas.setAttribute('aria-label', label);
       }
       if (t < HANDOFF.arrive) {
-        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>到终点啦！蛋糕我拿，别落下小红猪。</p></div>`;
+        html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>谭企鹅：</strong>到站了！我数数，一、二、三。这回齐了。</p></div>`;
       } else if (t >= HANDOFF.platform && t < HANDOFF.yard) {
         html = `<div class="v55-dialogue-dock"><p class="v55-line"><strong>大仙：</strong>顺着灯走，前面那间就是木屋。</p></div>`;
       } else if (t >= HANDOFF.invite) {

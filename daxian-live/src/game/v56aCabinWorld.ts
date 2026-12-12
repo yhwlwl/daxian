@@ -1381,7 +1381,7 @@ export class V56ACabinWorld {
     // CAUSAL ENERGY TRANSFER: Penguin -> Talisman -> shoots out to every loose prop & Piggy's cushion!
     this.emitEnergyStream(this.penguinPos.x, this.penguinPos.y - 0.04, this.talPos.x, this.talPos.y, 0.42, '#ffe484', 4.6);
     this.emitSparks(this.penguinPos.x, this.penguinPos.y - 0.04, 16, '#ffe484', 0.11);
-    this.cb.onMoment('用亲笔符接回飘在半空的谭企鹅，结果整间木屋小物件跟着失重飘了起来');
+    this.cb.onMoment('用符纸接回飘在半空的谭企鹅，结果整间木屋小物件跟着失重飘了起来');
     this.renderUi();
   }
 
@@ -1417,7 +1417,7 @@ export class V56ACabinWorld {
     this.sparks = [];
     this.cb.onSound?.('star_chime');
     this.cb.onSound?.('magic');
-    this.cb.onMoment('阳台触碰亲笔符，化作漫天星尘汇入阿尔卑斯银河');
+    this.cb.onMoment('阳台触碰符纸，化作漫天星尘汇入阿尔卑斯银河');
     this.setStage('talisman_dissolve', false);
   }
 
@@ -1618,7 +1618,7 @@ export class V56ACabinWorld {
           this.targetCamX = 0.313;
           this.setStage('cabin_explore');
           if (this.progress.swissV55CakeBoxAcquired) {
-            this.sayBriefly('谭企鹅', '草莓蛋糕我搁窗边了。大仙，最大的那颗给你留着。', 3.6);
+            this.sayBriefly('谭企鹅', '蛋糕第一口归小红猪。大仙，最大的草莓给你留着呢。', 3.6);
           }
         }
       }
@@ -2599,6 +2599,7 @@ export class V56ACabinWorld {
     c.restore();
   }
 
+  private ink:ImageData|null|undefined;
   private paper = new V58CabinPaper();
 
   private drawRoomTalisman(g: RoomGeom): void {
@@ -2842,6 +2843,11 @@ export class V56ACabinWorld {
       night.addColorStop(0,'rgba(4,13,40,'+rise+')');night.addColorStop(.75,'#08143600');night.addColorStop(1,'#0c09289c');
       c.fillStyle=night;c.fillRect(0,0,w,h);
       if (portrait) drawExtendedNight(c, w, h, liftPx);
+      if(rise>.54){
+        c.fillStyle='rgba(4,7,21,'+clamp((rise-.54)/.45,0,1)+')';
+        c.fillRect(0,0,w,h);
+        drawExtendedNight(c,w,h,h);
+      }
     }
 
     // Subtle darkened dim at very end of dissolve to match Act 5's dimmed alpine backdrop (`0x4c5d80`)
@@ -2873,7 +2879,7 @@ export class V56ACabinWorld {
     const ty = h * 0.42 + (this.quiet ? 0 : Math.sin(this.totalAge * 2.4) * 4) - liftPx * 0.25;
     const tw = Math.min(74,w*.128,h*.105);
     const th = tw * 1.54;
-    const talAlpha = clamp(1 - Math.max(0, (this.dissolveProgress - 0.56) / 0.26), 0, 1);
+    const talAlpha = clamp(1 - Math.max(0, (this.dissolveProgress - 0.26) / 0.14), 0, 1);
 
     if (talAlpha > 0.01) {
       // Soft radiant moon-gold halo
@@ -2915,7 +2921,7 @@ export class V56ACabinWorld {
       c.restore();
     }
     if (this.dissolveProgress > 0) {
-      drawBalconyDissolve(c, tx, ty, w, h, tw, th, this.dissolveProgress, this.quiet);
+      drawBalconyDissolve(c, tx, ty, w, h, tw, th, this.dissolveProgress, this.quiet, this.ink===undefined?(this.ink=this.paper.sample()):this.ink);
     }
 
     c.restore();
@@ -3004,15 +3010,15 @@ export class V56ACabinWorld {
     } else if (this.stage === 'cabin_explore') {
       // Zero nagging! Only gentle signposting once talisman is out
       if (this.talVisible) {
-        tip = '可以自由逛逛壁炉与雪窗，或把亲笔符拿去壁炉边烘干';
+        tip = '逛逛木屋，等暖和了，把符拿到炉边烘一烘';
       }
     } else if (this.stage === 'talisman_anomaly') {
       if (this.stageAge >= 3.3 && this.stageAge < 4.5) {
         speaker = '谭企鹅';
-        line = '它咋不听你的。';
+        line = '哎，你那张符怎么自己站起来了？';
       } else if (this.stageAge >= 4.5) {
         speaker = '大仙';
-        line = '？';
+        line = '我就烘了烘啊。';
       }
     } else if (this.stage === 'draw_spell') {
       if (this.d1CastTriggered) {
@@ -3036,10 +3042,10 @@ export class V56ACabinWorld {
         }
       } else if (this.d2PostAge >= 0.65 && this.d2PostAge < 1.95) {
         speaker = '谭企鹅';
-        line = '诶诶诶诶？？？';
+        line = '等等！怎么是我在往上飘？';
       } else if (this.d2PostAge >= 1.95) {
         speaker = '大仙';
-        line = '在加州还会拐弯，怎么这回直奔天花板了？';
+        line = '你在加州不是挺会飞的吗？倒是拐个弯啊！';
       }
     } else if (this.stage === 'rescue_penguin') {
       if (!this.d3Rescued) {
@@ -3060,7 +3066,7 @@ export class V56ACabinWorld {
         }
       } else if (this.d3PostAge >= 0.45 && this.d3PostAge < 1.35) {
         speaker = '谭企鹅';
-        line = '差点飞升了。';
+        line = '谢谢大仙……诶，怎么杯子也上来了？';
       } else if (this.d3PostAge >= 1.35) {
         speaker = '大仙';
         line = '……';
@@ -3068,7 +3074,7 @@ export class V56ACabinWorld {
     } else if (this.stage === 'guide_starlight') {
       if (this.stageAge < 2.2) {
         speaker = '谭企鹅';
-        line = '诶，你看外面。';
+        line = '大仙，符上的光在往门缝里钻。';
       } else if (!this.d4Guided) {
         if (this.guidanceLevel >= 3) {
           tip = '顺着星尘流向，把符纸向右引往阳台门。';
@@ -3089,10 +3095,10 @@ export class V56ACabinWorld {
     } else if (this.stage === 'balcony_talisman') {
       if (this.e4TouchArmed) {
         if (this.guidanceLevel >= 3) {
-          tip = '轻触面前发亮的亲笔符。';
-          fallbackBtn = { id: 'v56aFallbackTouchTal', label: '触碰亲笔符' };
+          tip = '轻触面前发亮的符纸。';
+          fallbackBtn = { id: 'v56aFallbackTouchTal', label: '触碰符纸' };
         } else {
-          tip = '轻触面前的亲笔符';
+          tip = '轻触面前的符纸';
         }
       }
     }

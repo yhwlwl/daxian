@@ -603,7 +603,7 @@ export class V55SwissMarket {
       // Step 1: Daxian whispers: "……你拿咱直播间的道具钞在瑞士买单？"
       this.stepIdx = 1;
     } else if (t < 10.1) {
-      // Step 2: Penguin steps half-step forward taking command: "别慌，钱不行还能靠手艺——看我操作。"
+      // Step 2: Penguin steps half-step forward taking command: "别慌，我还有一招。大仙，借你点本事。"
       this.stepIdx = 2;
       const u = Math.min(1, (t - 6.9) / 0.8);
       this.animPenguin.x = 0.66 + u * 0.03;
@@ -697,7 +697,7 @@ export class V55SwissMarket {
       this.stepIdx = 0;
       if (t > 2.4) this.fireCueOnce('correct_pop', () => this.cb.onSound?.('pop'));
     } else if (t < 7.4) {
-      // Beat 1: Daxian "看吧，卦象从不骗人。祝你早日把围巾买下来。"
+      // Beat 1: Daxian "老板，明天给她留块蛋糕呗。总不能天天光隔着街看吧？"
       this.stepIdx = 1;
       // Vendor begins taking cake box out of glass case -> onto counter
       if (t > 5.0) {
@@ -757,9 +757,9 @@ export class V55SwissMarket {
     } else if (t < 5.6) {
       this.talismanOnCounter = false;
       this.swissMarkProgress = 1;
-      this.stepIdx = 1; // Daxian: "这趟买卖划算。不过这次怎么过去？"
+      this.stepIdx = 1; // Daxian: "木屋在山上呢。你别告诉我又要开传送门。"
     } else {
-      this.stepIdx = 2; // Penguin: "坐火车，前面就是雪国列车。放心，这次不用我认路。" -> show CTA
+      this.stepIdx = 2; // Penguin: "听，火车来了！这次有铁轨帮我认路。" -> show CTA
       this.commitMarketRewardsOnce();
     }
   }
@@ -1428,7 +1428,7 @@ export class V55SwissMarket {
     if (this.phase === 'arrive' && this.phaseAge >= 3.0) {
       html = `
         <div class="v55-dialogue-dock">
-          <p class="v55-line"><strong>大仙：</strong>总算传对地方了……好香，是热红酒和蛋糕？</p>
+          <p class="v55-line"><strong>大仙：</strong>这回是瑞士了吧？咦，哪儿飘来的酒香？</p>
         </div>
       `;
     } else if (this.phase === 'order') {
@@ -1447,7 +1447,7 @@ export class V55SwissMarket {
       } else if (this.stepIdx === 2) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>别慌，钱不行还能靠手艺——看我操作。</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>别慌，我还有一招。大仙，借你点本事。</p>
           </div>
         `;
       }
@@ -1455,13 +1455,13 @@ export class V55SwissMarket {
       if (this.stepIdx === 0) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>老板！东方神秘大师，算得准得很！算一卦换块蛋糕，怎么样？</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>老板，她算得可准了！要是说中了，这顿能不能算你请？</p>
           </div>
         `;
       } else if (this.stepIdx === 1) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>瑞士摊主：</strong>Really? Then guess who I've been thinking about.</p>
+            <p class="v55-line"><strong>瑞士摊主：</strong>Deal. Guess who I've got a crush on.</p>
           </div>
         `;
       } else if (this.stepIdx === 2) {
@@ -1505,7 +1505,7 @@ export class V55SwissMarket {
       } else if (this.stepIdx >= 2) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>老板别误会！大师是说你们只适合合伙做生意，不是那种喜欢！</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>老板别误会！大仙说的是生意上的缘分！</p>
           </div>
         `;
       }
@@ -1519,7 +1519,7 @@ export class V55SwissMarket {
       } else if (this.stepIdx >= 2) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>谭企鹅：</strong>大师，咱别硬圆了，再仔细瞅瞅他刚才眼神往哪飘？</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>大仙，先别圆了。你看，他又往对面瞟了。</p>
           </div>
         `;
       }
@@ -1527,7 +1527,7 @@ export class V55SwissMarket {
       if (this.stepIdx === 1) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>大仙：</strong>看吧，卦象从不骗人。祝你早日把围巾买下来。</p>
+            <p class="v55-line"><strong>大仙：</strong>老板，明天给她留块蛋糕呗。总不能天天光隔着街看吧？</p>
           </div>
         `;
       } else if (this.stepIdx >= 2) {
@@ -1541,14 +1541,14 @@ export class V55SwissMarket {
       if (this.stepIdx === 1) {
         html = `
           <div class="v55-dialogue-dock">
-            <p class="v55-line"><strong>大仙：</strong>这趟买卖划算。不过这次怎么过去？</p>
+            <p class="v55-line"><strong>大仙：</strong>木屋在山上呢。你别告诉我又要开传送门。</p>
           </div>
         `;
       } else if (this.stepIdx >= 2) {
         html = `
           <div class="v55-dialogue-dock has-cta">
-            <p class="v55-line"><strong>大仙：</strong>这趟买卖划算。不过这次怎么过去？</p>
-            <p class="v55-line"><strong>谭企鹅：</strong>坐火车，前面就是雪国列车。放心，这次不用我认路。</p>
+            <p class="v55-line"><strong>大仙：</strong>木屋在山上呢。你别告诉我又要开传送门。</p>
+            <p class="v55-line"><strong>谭企鹅：</strong>听，火车来了！这次有铁轨帮我认路。</p>
             <div class="v55-actions-row">
               <button type="button" class="v55-cta-btn" id="v55BoardTrainBtn">捧着热红酒上车</button>
             </div>

@@ -544,7 +544,7 @@ export class V54Ferris {
       return;
     }
     if (this.phase === 'departure') {
-      this.ui.innerHTML = '<div class="v54-ride-note"><p class="v55-line"><strong>大仙：</strong>落日看够了，下一站去瑞士雪山。</p></div>';
+      this.ui.innerHTML = '<div class="v54-ride-note"><p class="v55-line"><strong>大仙：</strong>太阳都下班了。谭大师，这回能把我们送到瑞士了吧？</p></div>';
       return;
     }
     if (this.photoOpen && this.photo) {

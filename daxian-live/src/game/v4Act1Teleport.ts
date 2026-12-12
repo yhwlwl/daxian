@@ -29,7 +29,7 @@ const SELF_DIVINATION_OUTCOMES = [
     id: 'fortune_3',
     rank: '顺风签',
     title: '说走就走',
-    line: '别窝屋里了，今晚出门大吉。反正有镜头，说飞就飞。',
+    line: '宜出行，忌改天。好家伙，连签都在催我收拾行李。',
   },
 ] as const;
 
@@ -96,26 +96,26 @@ export class V4Act1Overlay {
     if (this.tan.customRules.length > 0) {
       const rule = this.tan.customRules[this.tan.customRules.length - 1];
       return {
-        tanLine: `出门可以，先确认一下——刚才新立的「${rule}」，出了国门还算不算数？`,
+        tanLine: `对了，刚才新立的「${rule}」，出了国门还算不算数？`,
         daxianReply: '当然全球生效，出了国门也归本仙管。',
       };
     }
     if (this.chronicle.tanRuleOutcome === 'muted') {
       return {
-        tanLine: '行行行，刚才话多被禁言算我的。这趟出门换我带你去个热闹地儿。',
-        daxianReply: '先看你带路靠不靠谱。',
+        tanLine: '保证不偏！能不能先给我解个禁？我得念咒啊。',
+        daxianReply: '准了。只许念咒，别贫。',
       };
     }
     if (this.chronicle.tanRuleOutcome === 'reminded') {
       return {
-        tanLine: '刚才差点喊串了称呼，多亏你提醒。签摇完了？走吧，直接飞。',
-        daxianReply: '行规记牢就行，第一站看你安排。',
+        tanLine: '道……大仙，这回我没喊错吧？',
+        daxianReply: '嗯。地名也给我记这么牢。',
       };
     }
     if (this.chronicle.tanRuleOutcome === 'forgiven') {
       return {
-        tanLine: '刚才没跟我计较，够大气。这趟圣诞出门向导费算我请你的。',
-        daxianReply: '算你识相，第一站听你安排。',
+        tanLine: '刚才你放我一马，这趟我免费给你当导游。',
+        daxianReply: '好家伙，你本来还想收钱？',
       };
     }
     if (this.stats.ruleEnforced) {
@@ -125,8 +125,8 @@ export class V4Act1Overlay {
       };
     }
     return {
-      tanLine: '签摇完了？今晚别宅屋里了，第一站我带你去暖和点的地方。',
-      daxianReply: '行，正好出去透口气。',
+      tanLine: '放心，我刚查了，洛杉矶今天不用穿羽绒服。',
+      daxianReply: '那我就穿这身了。到了要是下雪，你等着。',
     };
   }
 
@@ -232,10 +232,10 @@ export class V4Act1Overlay {
         </div>
 
         <div class="v4-dialogue-stack">
-          <div class="v4-line tan"><b>谭道友：</b>洛杉矶那边我熟，我带路。</div>
+          <div class="v4-line tan"><b>谭道友：</b>去雪山之前，要不要先拐去洛杉矶吹吹海风？那边我熟。</div>
           <div class="v4-line host"><b>大仙：</b>真的假的？</div>
-          <div class="v4-line tan"><b>谭道友：</b>包的。我会传送之术——先说好，不能保证百发百中，万一传到美国或者南极去了呢？</div>
-          <div class="v4-line host"><b>大仙：</b>那更好了。行，咱们飞过去吧。</div>
+          <div class="v4-line tan"><b>谭道友：</b>包的。就是我这传送术偶尔有点偏，上回一睁眼，回南极了。</div>
+          <div class="v4-line host"><b>大仙：</b>你那叫回家。先去洛杉矶，可别把我们也带回你家啊。</div>
           <div class="v4-line tan"><b>谭道友：</b>${this.escapeHtml(ruleBanter.tanLine)}</div>
           <div class="v4-line host"><b>大仙：</b>${this.escapeHtml(ruleBanter.daxianReply)}</div>
         </div>
@@ -394,7 +394,7 @@ export class V4Act1Overlay {
           }
           <div class="v4-cast-lines">
             <div class="v4-line host"><b>大仙：</b>镜头拿稳了，今天改户外特别直播。</div>
-            <div class="v4-line tan"><b>谭道友：</b>等等，你真打算直接拿手写这张符开传送啊？</div>
+            <div class="v4-line tan"><b>谭道友：</b>${talismanUrl ? '就靠这张符，带我们仨飞？' : '这符还是空的，也能带我们仨飞？'}</div>
           </div>
         </div>
 

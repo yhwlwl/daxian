@@ -1201,7 +1201,7 @@ export class BroadcastSimulation {
       this.ensureCallerQueued('tandaoyou', announce);
       if (announce && !this.tan.isMuted() && !f.tanFinaleQueued) {
         f.tanFinaleQueued = true;
-        this.tan.say('替大家算了一晚上，压轴这卦该给自己算了吧——今晚咱们飞出去看看？');
+        this.tan.say('大仙，你光顾着给别人算了。你那趟旅行，打算什么时候去啊？');
       }
       this.setPersistentGuide({
         id: 'guide-act8-finale',
@@ -3725,7 +3725,7 @@ export class BroadcastSimulation {
       this.sendVirtualGift('物理系阿哲', 'rocket', '超级火箭', '愿赌服输。', 900);
     } else {
       this.recordChronicleMoment(`暗盒猜「${guessedLabel}」，其实是「${s.item}」`);
-      reaction = `开盖揭晓：你猜「${guessedLabel}」，其实是【${s.item}】${s.emoji}。不过挺好玩的，锦鲤照送。`;
+      reaction = `你说是${guessedLabel}，我一开盖，里头躺了个${s.item}${s.emoji}。行，逗乐我了，锦鲤照送。`;
       rewardNote = '🎏 物理系阿哲 送出转运锦鲤';
       this.cb.onDaxianReact('laugh', '铁盒子挡信号了，不准不要钱。', 3.4);
       this.sendVirtualGift('物理系阿哲', 'koi', '转运锦鲤', '挺好玩的，关注了。', 440);
@@ -3815,7 +3815,7 @@ export class BroadcastSimulation {
       this.cb.onDaxianReact('smug', '案子破了，一颗橘子也跑不了。', 3.4);
       this.sendVirtualGift('熬夜冠军小王', 'koi', '转运锦鲤', '谢大仙断案！', 520);
     } else {
-      reaction = `刚查明白了，你猜「${guessedLabel}」，其实是【${s.culpritLabel}】——${s.truthLine}`;
+      reaction = `破案了！我还真去问了${guessedLabel}，结果是${s.culpritLabel}。${s.truthLine}`;
       rewardNote = '💰 熬夜冠军小王 送出橘子元宝';
       this.cb.onDaxianReact('laugh', '圣诞夜别为一颗橘子闹别扭，一人一半算了。', 3.4);
       this.sendVirtualGift('熬夜冠军小王', 'ingot', '橘子元宝', '行，听大仙的。', 380);

@@ -508,16 +508,16 @@ export class V4Act2LAOverlay {
       return;
     }
 
-    let daxianLine = '可以啊，居然真追回来了。';
+    let daxianLine = '符没丢，你也没丢。可以啊！';
     let penguinLine = '那当然。';
     if (this.hitKetchup && this.hitBalloon) {
-      daxianLine = '你这降落方式挺特别，还顺带给自己加了酱。';
+      daxianLine = '左边挂着气球，右边沾着番茄酱。你这一路挺忙啊。';
       penguinLine = '……';
     } else if (this.hitKetchup) {
       daxianLine = '你怎么还给自己加上酱了？';
       penguinLine = '……';
     } else if (this.hitBalloon) {
-      daxianLine = '你这个降落方式还挺特别。';
+      daxianLine = '你个企鹅，还得靠气球降落啊？';
       penguinLine = '……';
     }
 

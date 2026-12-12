@@ -192,9 +192,9 @@ export class V54London {
     // Strictly empty UI during portal transition & 3-second silent Piggy hold!
     let content = '';
     if (this.beat === 'arrival' && this.beatAge >= 4.5 && this.beatAge < 7.3) {
-      content = '<p class="v55-line"><strong>大仙：</strong>……这雨看着不太像瑞士啊。</p>';
+      content = '<p class="v55-line"><strong>大仙：</strong>谭大师，你看那口钟。咱是不是到伦敦了？</p>';
     } else if (this.beat === 'arrival' && this.beatAge >= 7.3) {
-      content = '<p class="v55-line"><strong>谭企鹅：</strong>咳，出发前不是说了不能保证准嘛……重切重切！</p>';
+      content = '<p class="v55-line"><strong>谭企鹅：</strong>坏了，偏了点。都跟紧我，这回直奔瑞士！</p>';
     }
     const button =
       this.beat === 'arrival' && this.beatAge >= 8.5

@@ -172,12 +172,14 @@ export class V4Act5ParticlesOverlay {
         <div class="a5-whisper">
           ${
             this.talismanDissolved
-              ? '还记得出门前给自己摇的那卦吗？既然还没到花开的季节，本仙先把星河借过来。划过夜空可以牵引星流。'
+              ? (this.chronicle.drawnTalismans.length || this.stats.latestTalismanUrl
+                ? '谭企鹅：大仙，你画的那一笔……怎么跑到天上去了？'
+                : '谭企鹅：大仙，刚才那张符……变成银河了？') + '<br>轻轻划过星河，看看星星往哪儿走。'
               : '阳台门推开的一刻，那张亲笔符在雪山月色下散成了满天星尘…'
           }
         </div>
         <button type="button" class="btn-gold a5-cta" id="a5NextConstellationBtn">
-          汇聚星光 · 看看是谁
+          把星星聚到一起
         </button>
       `;
     } else if (this.stage === 'constellation') {
@@ -187,19 +189,19 @@ export class V4Act5ParticlesOverlay {
     } else if (this.stage === 'tree') {
       bottomBody = `
         <div class="a5-whisper">
-          雪山脚下升起一整棵星光圣诞树——左右拖动可 360° 欣赏，指尖划过可拨动光尘，想看多久都行。
+          大仙：你看，树顶那颗星，刚才还挂在我耳朵上呢。<br>左右拖动，绕着树看看。
         </div>
         <div class="a5-btn-row">
           <button type="button" class="btn-ghost a5-sub-btn" id="a5SnapTreeBtn">${this.photoSaved ? '📸 已存留影' : '📸 拍张留影'}</button>
           <button type="button" class="btn-gold a5-cta" id="a5NextGiftBtn">
-            🎁 欣赏够了 · 收拢成圣诞礼盒
+            把星光装进礼盒
           </button>
         </div>
       `;
     } else if (this.stage === 'gift') {
       bottomBody = `
         <div class="a5-whisper">
-          缎带底下，露出了一角信封。
+          谭企鹅：这回别算了。拆开看看，给你的。
         </div>
         <button type="button" class="btn-gold a5-cta a5-pulse-cta" id="a5OpenGiftBtn">
           🎁 亲手拆开圣诞礼物
