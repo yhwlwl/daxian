@@ -44,8 +44,8 @@ const ALL_ORNAMENTS: OrnamentSpec[] = [
  *
  * Continuous 4-stage cinematic evolution (zero disjointed panel cuts, zero forced timers):
  * 1. 粒子银河: 亲笔符在星空中分解为三维螺旋银河，手指滑动实时牵引星尘漩涡
- * 2. 大仙星座: 按景深聚合大仙兔星尘肖像
- * 3. 粒子圣诞树: 星座升腾聚合成 6 层体积光 3D 圣诞树，360° 自由旋转、拨动粒子、悬挂本局纪念挂件
+ * 2. 三小只合影: 按景深聚合三只角色的星光合影
+ * 3. 粒子圣诞树: 星座升腾聚合成 11 层体积光 3D 圣诞树，360° 自由旋转、拨动粒子、悬挂本局纪念挂件
  * 4. 圣诞礼物: 圣诞树旋聚成发光 3D 缎带礼盒，亲手拆开释放漫天星光超新星
  *
  * Also powers Act 7's 粒子实验室 (`labMode: true`) with live form/palette/bloom sliders.
@@ -161,7 +161,7 @@ export class V4Act5ParticlesOverlay {
           ? '1 / 4 · 借来星河'
           : '1 / 4 · 亲笔符起势'
         : this.stage === 'constellation'
-          ? '2 / 4 · 大仙星座'
+          ? '2 / 4 · 三小只合影'
           : this.stage === 'tree'
             ? '3 / 4 · 雪山粒子树'
             : this.stage === 'gift'
@@ -186,7 +186,7 @@ export class V4Act5ParticlesOverlay {
       `;
     } else if (this.stage === 'constellation') {
       bottomBody = `
-        <div class="a5-whisper">谭企鹅：你这耳朵都快伸到隔壁山头去了。<br>轻拖转动，松手让星光归位。</div>
+        <div class="a5-whisper">谭企鹅：猪猪！说好一起跳，你怎么扑镜头上了？<br>轻拖转动，松手让星光归位。</div>
         <button type="button" class="btn-gold a5-cta" id="a5NextTreeBtn">升起雪山圣诞树</button>`;
     } else if (this.stage === 'tree') {
       bottomBody = `
@@ -258,11 +258,6 @@ export class V4Act5ParticlesOverlay {
     clearTimeout(this.dissolveTimer);
     this.talismanDissolved = true;
     this.stage = 'constellation';
-    const watchers = document.createElement('div');
-    watchers.className = 'watchers';
-    watchers.innerHTML =
-      '<img alt="" src="./assets/v54/rabbit_act/04.webp"><img alt="" src="./assets/v54/penguin_point/04.webp"><img alt="" src="./assets/v54/pig_sniff/05.webp">';
-    this.canvasHost.appendChild(watchers);
     this.waitForStars = window.setTimeout(() => {
       if (this.stage !== 'constellation' || this.engine?.portraitReady) return;
       this.root.classList.remove('star-flight');
@@ -279,7 +274,7 @@ export class V4Act5ParticlesOverlay {
     this.cb.onSound?.('magic');
     this.engine?.transitionTo('constellation', 0.56);
     this.cb.score?.('reveal');
-    this.cb.onMoment?.('在雪山夜空认出了戴着粗框眼镜的大仙兔');
+    this.cb.onMoment?.('在雪山夜空看见了三小只的合影');
     this.renderHud();
     this.root.classList.add('star-flight');
     let last = 0;
@@ -350,7 +345,6 @@ export class V4Act5ParticlesOverlay {
 
     this.hudSlot.querySelector('#a5OpenGiftBtn')?.addEventListener('click', () => {
       this.stage = 'supernova';
-      this.canvasHost.querySelector('.watchers')?.remove();
 
       this.cb.onSound?.('rocket');
       this.cb.onSound?.('christmas');
@@ -374,7 +368,7 @@ export class V4Act5ParticlesOverlay {
   private renderLabHud(): void {
     const forms: Array<{ id: MiracleStageId; label: string }> = [
       { id: 'galaxy', label: '🌌 粒子银河' },
-      { id: 'constellation', label: '✨ 大仙星座' },
+      { id: 'constellation', label: '✨ 三小只合影' },
       { id: 'tree', label: '🎄 圣诞树' },
       { id: 'gift', label: '🎁 发光礼盒' },
       { id: 'supernova', label: '🌠 花谷绽放' },
@@ -452,7 +446,6 @@ export class V4Act5ParticlesOverlay {
 
     this.hudSlot.querySelector('#a5LabHangAll')?.addEventListener('click', () => {
       this.root.classList.remove('star-flight');
-      this.canvasHost.querySelector('.watchers')?.remove();
       this.cb.score?.('carol');
       this.stage = 'tree';
       this.engine?.transitionTo('tree', 0.72);

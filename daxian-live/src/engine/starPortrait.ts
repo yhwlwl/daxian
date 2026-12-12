@@ -1,52 +1,63 @@
 import * as THREE from 'three';
 import {orbit,seed as random} from './starlight';
 
-// Attributes are baked from the original front view. No portrait texture is drawn.
-export function readPortrait(raw: ArrayBuffer) {
-  const data = new DataView(raw),
-    n = data.byteLength / 9;
-  if (!Number.isInteger(n) || n < 10000) throw new Error('Incomplete star data');
-  const pos = new Float32Array(n * 3),
-    rgb = new Float32Array(n * 3),
-    seed = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const k = i * 9,
-      x = data.getUint16(k, true),
-      y = data.getUint16(k + 2, true);
-    let z = (data.getUint8(k + 4) - 55) / 143;
-    const r = data.getUint8(k + 5) / 255,
-      g = data.getUint8(k + 6) / 255,
-      b = data.getUint8(k + 7) / 255;
-    const edge = data.getUint8(k + 8) / 255;
-    const eye = y >= 216 && y <= 286 && x > 80 && x < 238;
-    if (eye) {
-      const ex = x < 159 ? 119 : 201;
-      const d = ((x - ex) / 35) ** 2 + ((y - 251) / 31) ** 2;
-      z += r > g * 1.45 && r < 0.8 ? 0.145 : 0.082 * Math.sqrt(Math.max(0, 1 - d));
+// Sample the same poses used on the trip. Each character owns a separate
+// depth range and a stable set of vertices throughout the morph.
+const cast = [
+  {url:'v55/rabbit_market_b/03', count:17100, x:-.88, bottom:-1.13, height:3.87, angle:-.11, z:0},
+  {url:'v56a/penguin_cabin/04', count:14600, x:1, bottom:-1.14, height:2.56, angle:.04, z:.16},
+  {url:'v55/pig_return_b/04', count:8047, x:.05, bottom:-2.28, height:1.45, angle:.08, z:.81},
+];
+
+export async function readPortrait(signal:AbortSignal, retry:boolean) {
+  const layers=await Promise.all(cast.map(async actor=>{
+    const res=await fetch('./assets/'+actor.url+'.webp',{signal,cache:retry?'reload':'default'});
+    if(!res.ok)throw Error('Missing star pose');
+    const bitmap=await createImageBitmap(await res.blob());
+    const canvas=document.createElement('canvas');
+    canvas.width=bitmap.width;canvas.height=bitmap.height;
+    const ctx=canvas.getContext('2d')!;
+    ctx.drawImage(bitmap,0,0);bitmap.close();
+    return ctx.getImageData(0,0,canvas.width,canvas.height);
+  }));
+  const n=43747,pos=new Float32Array(n*3),rgb=new Float32Array(n*3),seed=new Float32Array(n*3);
+  let i=0;
+  for(const [index,actor] of cast.entries()){
+    const {width:w,height:h,data}=layers[index];
+    const pixels:number[]=[];
+    let left=w,right=0,top=h,base=0;
+    for(let j=0;j<w*h;j++){
+      if(data[4*j+3]<155)continue;
+      const x=j%w,y=Math.floor(j/w);
+      pixels.push(j);
+      left=Math.min(x,left);right=Math.max(x,right);top=Math.min(y,top);base=Math.max(y,base);
     }
-    if (y >= 284 && y < 302 && r > 0.64) z += 0.09;
-    if (Math.hypot(x - 158, y - 414) < 16) z += 0.135;
-    const compensate = 1 - z / 11.4;
-    pos.set([(x - 157) * 0.0136 * compensate, (333 - y) * 0.0136 * compensate, z], i * 3);
-    const light = r > 0.6 && g > 0.45 && b > 0.38;
-    const c = light ? [r * r * 0.99, g * g * 1.02, b * b * 1.13] : [r * r * 1.35, g * g * 1.22, b * b * 1.04];
-    if (eye && g > r * 1.04) {
-      c[0] *= 0.48;
-      c[1] *= 1.24;
-      c[2] *= 1.42;
+    if(!pixels.length)throw Error('Empty star pose');
+    const scale=actor.height/(base-top), c=Math.cos(actor.angle),s=Math.sin(actor.angle);
+    for(let m=0;m<actor.count;m++,i++){
+      const j=pixels[Math.floor((m+random(i))*pixels.length/actor.count)];
+      const x=(j%w-(left+right)/2+random(i+2)-.5)*scale*(index===1?-1:1);
+      const y=((base+top)/2-Math.floor(j/w)+random(i+11)-.5)*scale;
+      const edge=[-2,2,-2*w,2*w].some(d=>data[(j+d)*4+3]<130)?1:0;
+      const z=actor.z+.49*Math.sqrt(Math.max(0,1-(2*x/((right-left)*scale))**2-(2*y/actor.height)**2))+.075*random(i+51);
+      const k=1-z/11.4;
+      pos.set([(actor.x+c*x-s*y)*k,(actor.bottom+actor.height/2+s*x+c*y)*k,z],3*i);
+      const light=[1,.61,.28];
+      for(let a=0;a<3;a++)rgb[3*i+a]=Math.pow(data[j*4+a]/255,2)*.84+edge*light[a]*.69+(a===2?.025:.01);
+      seed.set([random(i+68),edge,index],3*i);
     }
-    if (eye && g < r * 0.64) {
-      c[0] *= 0.82;
-      c[1] *= 0.73;
-      c[2] *= 0.68;
-    }
-    rgb.set([c[0] + edge * 0.68, c[1] + edge * 0.46, c[2] + edge * 0.17], 3 * i);
-    seed.set([Math.random(), edge, y < 211 ? 0.01 : y < 340 ? 0.32 : 0.18], 3 * i);
+  }
+  // A crescent trail catching the trio in mid-jump.
+  for(;i<n;i++){
+    const a=(random(i)-.5)*2.72,d=random(i+54)**4, r=2.21+d*.38+.036*random(i+18);
+    pos.set([r*Math.sin(a),-.89-r*.79*Math.cos(a),-.25+.38*Math.sin(a*3)],3*i);
+    rgb.set([1.4-d,.78,.26+d],3*i);
+    seed.set([random(i+91),.6,3],3*i);
   }
   return {pos,rgb,seed};
 }
 
-// One vertex per sample of the baked rabbit, from paper through the tree.
+// One vertex per sample of the trio, from paper through the tree.
 // Geometry can start flying before the binary portrait has even downloaded.
 export function createPortrait(tree:{pos:Float32Array,col:Float32Array},paper?:ImageData|null){
   const n=43747,geo=new THREE.BufferGeometry();
@@ -106,8 +117,12 @@ export function createPortrait(tree:{pos:Float32Array,col:Float32Array},paper?:I
       vec3 axis=vec3(.444,-.6656,-.60);
       src=src*c+cross(axis,src)*s+axis*dot(axis,src)*(1.-c);
       vec3 dst=position*fit;
-      float hem=1.-smoothstep(-2.99,-2.67,position.y);
-      dst.y-=hem*a*a*.23;
+
+      float rhythm=t*1.85+seed.z*1.64;
+      if(seed.z<2.5) {
+        dst.y+=fit*(.065+.034*seed.z)*sin(rhythm);
+        dst.x+=fit*.032*cos(rhythm);
+      }
       dst.x+=smoothstep(2.12,2.96,position.y)*sign(position.x)*.062*sin(t*2.7+dst.x)*exp(-abs(reveal-7.6)*2.);
       vec3 p=mix(src,dst,gathered);
       p.z+=sin(gathered*3.14159)*(a-.45)*1.34;
@@ -136,15 +151,15 @@ export function createPortrait(tree:{pos:Float32Array,col:Float32Array},paper?:I
       color=mix(color,vec3(.78,.91,1.28),smoothstep(.78,1.,a));
       color=mix(mix(vec3(1.7,.89,.27),vec3(1.4,.15,.04),info.w),color,smoothstep(.17,.76,k));
 
-      star=step(.997,a)*mix(1.,step(.14,tint.r)*(1.-step(.3,seed.z)),gathered);
+      star=step(.997,a)*mix(1.,step(.14,tint.r)*(1.-step(.3,seed.z)*.65),gathered);
       col=mix(color*(.48+pulse*.39),tint*(.65+pulse*.42),gathered);
       col=mix(col,vec3(1.72,1.14,.54),star*pulse*gathered);
       col+=vec3(.55,.36,.12)*exp(-pow(abs((reveal-5.58)*3.+position.y*.54-position.x*.26),2.))*seed.y*gathered;
       col=mix(col,pineColor,exitK);
       float galSize=(1.21+pow(a,6.)*2.25+star*8.*pulse)*pixels*mix(.55,1.,smoothstep(.04,.86,k));
-      float faceSize=size*(1.42+a*1.18+star*9.*pulse+seed.y*.32);
+      float faceSize=size*(1.84+a*1.12+star*9.*pulse+seed.y*.32);
       gl_PointSize=clamp(mix(galSize,faceSize,gathered)*11.4/max(1.,-view.z),1.2,30.);
-      opacity=mix((.30+.39*pulse)*(.1+.90*k),(.46+.48*pulse)*(1.-.88*hem),gathered);
+      opacity=mix((.30+.39*pulse)*(.1+.90*k),(.65+.35*pulse),gathered);
       opacity*=smoothstep(birth,birth+.035,paper)*(1.-smoothstep(.62,1.,exitK));
       if(opacity<.001)gl_PointSize=1.;
     }`,
@@ -213,10 +228,10 @@ export function createOrbit() {
    if(age<.00025){
      flare=1.;
      float eye=1.-smoothstep(3.38,4.84,clock);
-     p=mix(vec3(.9,2.65,-.08),vec3(-.54,1.43,.98),eye);
+     p=mix(vec3(-.49,2.62,.34),vec3(-.54,1.43,.98),eye);
      sz=mix(96.,51.,eye);
      rgb=vec3(1.55,1.02,.47);
-     alpha=eye*smoothstep(.91,2.18,clock)+exp(-pow(abs((clock-7.39)*3.7),2.));
+     alpha=.48*smoothstep(6.9,7.5,clock)+eye*smoothstep(.91,2.18,clock)+exp(-pow(abs((clock-7.39)*3.7),2.));
    }else if(age>.86 && clock>4.){
      vec3 dir=position.zyx*vec3(71.,83.,43.);
      p=touch+vec3(sin(dir.x),cos(dir.x),sin(dir.z))*(.13+.58*seed);

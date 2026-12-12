@@ -45,8 +45,8 @@ interface PaletteDef {
 
 const PALETTE_CONFIG: Record<MiraclePaletteId, PaletteDef> = {
   classic: {
-    foliageA: [0.04, 0.38, 0.24],
-    foliageB: [0.18, 0.84, 0.54],
+    foliageA: [0.015, 0.18, 0.15],
+    foliageB: [0.09, 0.73, 0.44],
     frost: [0.74, 0.94, 0.96],
     ribbonA: [1.0, 0.82, 0.30],
     ribbonB: [1.0, 0.52, 0.24],
@@ -219,6 +219,7 @@ const SPARKLE_VERTEX_SHADER = /* glsl */ `
   varying float vRole;
   varying float vTwinkle;
 
+  uniform float crown;
   float easeInOutCubic(float t) {
     return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) * 0.5;
   }
@@ -263,6 +264,12 @@ const SPARKLE_VERTEX_SHADER = /* glsl */ `
     }
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    // Keep the crown legible even when the tree turns edge-on.
+    if (gl_VertexID >= 2450 && gl_VertexID < 3180 && crown>0.) {
+      vec4 pivot=modelViewMatrix*vec4(0.,2.86,0.,1.);
+      vec3 local=pos-vec3(0.,2.86,0.);
+      mvPosition.xyz=mix(mvPosition.xyz,pivot.xyz+local*length(modelViewMatrix[0].xyz),crown);
+    }
     gl_Position = projectionMatrix * mvPosition;
 
     float relZ = mvPosition.z + uCamZ;
@@ -776,26 +783,25 @@ export class MiracleParticles3DEngine {
       // ---- 4A. CROWN JEWEL: 9,200 LUSH SCULPTED EMERALD-JADE PINE BOUGH PARTICLES! ----
       {
         if (i < 8600) {
-          // 12 sculpted evergreen pine tiers with 7-lobe drooping scalloped boughs + frosted snow tips!
-          const t = i / 8600;
-          const tierCount = 12;
-          const tierIdx = Math.floor(t * tierCount);
-          const tierLocal = t * tierCount - tierIdx;
-          const yNorm = (tierIdx + tierLocal * 0.84) / tierCount;
-          const y = -2.38 + yNorm * 5.04;
-          const maxR = (1.0 - Math.pow(yNorm, 0.88)) * 2.52 + 0.08;
-          const angle = Math.random() * Math.PI * 2;
-          const lobe = 0.82 + 0.22 * Math.sin(angle * 7.0 + tierIdx * 1.15);
-          // Volumetric fill denser toward exterior boughs so silhouette looks lush, organic & feathery!
-          const radialFill = Math.pow(Math.random(), 0.42);
-          const r = maxR * lobe * radialFill;
-          const tipDroop = radialFill * radialFill * (1 - yNorm) * 0.28;
+          // Stagger whorls and hang individual sprays from a curved branch.
+          // More samples go to the much longer lower tiers.
+          const tier=Math.floor(11*(1-Math.sqrt(1-i/8600)));
+          const f=tier/11, count=15-Math.floor(8*f);
+          const arm=i%count, axis=arm*2*Math.PI/count+tier*2.4;
+          const reach=.87+.13*Math.sin(arm*17.7+tier*7.6);
+          const radialFill=Math.pow(Math.random(),.54);
+          const side=(Math.random()-.5)*2;
+          const angle=axis+side*3.9/count*(1.21-radialFill*.93)+.07*Math.sin(5*radialFill+axis);
+          const r=(2.24-2.09*f)*radialFill*reach;
+          const y=-1.28+3.94*f+(1-f)*.15*Math.cos(arm*4.25+tier);
+          const tipDroop=(1.03-.73*f)*radialFill**1.58*(.91+.33*Math.sin(3*axis+tier))
+            +.24*Math.abs(side)+Math.random()*.17;
 
           bTree.pos[i3] = Math.cos(angle) * r;
           bTree.pos[i3 + 1] = y - tipDroop + (Math.random() - 0.5) * 0.08;
           bTree.pos[i3 + 2] = Math.sin(angle) * r;
 
-          const edgeMix = Math.min(1, Math.pow(radialFill, 1.3));
+          const edgeMix = Math.min(1, Math.pow(radialFill, 2.1));
           if (radialFill > 0.93 && Math.random() < 0.35) {
             // Delicate icy snow dusting on outer pine tips
             bTree.col[i3] = pal.frost[0];
@@ -807,7 +813,7 @@ export class MiracleParticles3DEngine {
             bTree.col[i3] = pal.foliageA[0] + (pal.foliageB[0] - pal.foliageA[0]) * edgeMix;
             bTree.col[i3 + 1] = pal.foliageA[1] + (pal.foliageB[1] - pal.foliageA[1]) * edgeMix;
             bTree.col[i3 + 2] = pal.foliageA[2] + (pal.foliageB[2] - pal.foliageA[2]) * edgeMix;
-            bTree.size[i] = 5.4 + edgeMix * 4.2;
+            bTree.size[i] = 4.7 + edgeMix * 3.6;
             bTree.alpha[i] = 0.58 + edgeMix * 0.30;
           }
         } else {
@@ -817,7 +823,7 @@ export class MiracleParticles3DEngine {
           const yNorm = j / 600;
           const r = (0.28 + (1 - yNorm) * 0.10) * Math.sqrt(Math.random());
           bTree.pos[i3] = Math.cos(ang) * r;
-          bTree.pos[i3 + 1] = -2.62 + yNorm * 0.55;
+          bTree.pos[i3 + 1] = -2.47 + yNorm * 1.16;
           bTree.pos[i3 + 2] = Math.sin(ang) * r;
           bTree.col[i3] = 0.44; bTree.col[i3 + 1] = 0.24; bTree.col[i3 + 2] = 0.12;
           bTree.size[i] = 6.2;
@@ -946,10 +952,10 @@ export class MiracleParticles3DEngine {
           // Twin Counter-Rotating Liquid-Gold & Rose-Amber Helical Light Garlands!
           const isRibbonA = i < 1080;
           const frac = isRibbonA ? i / 1080 : (i - 1080) / 770;
-          const turns = isRibbonA ? 5.6 : -4.2;
-          const ang = frac * Math.PI * 2 * turns + (isRibbonA ? 0 : Math.PI);
-          const y = -2.30 + frac * 4.88;
-          const r = (1.0 - Math.pow(frac, 0.88)) * 2.60 + 0.14;
+          const turns = isRibbonA ? 4.4 : 4.4;
+          const ang = frac * Math.PI * 2 * turns + (isRibbonA ? 0 : .35);
+          const y = -1.92 + frac * 4.41 + .16*(1-frac)*Math.sin(ang*3);
+          const r = (1.0 - Math.pow(frac, 0.88)) * 2.00 + 0.07;
           const spread = (Math.random() - 0.5) * 0.08;
 
           sTree.pos[i3] = Math.cos(ang) * (r + spread);
@@ -958,14 +964,14 @@ export class MiracleParticles3DEngine {
 
           const rc = isRibbonA ? pal.ribbonA : pal.ribbonB;
           sTree.col[i3] = rc[0]; sTree.col[i3 + 1] = rc[1]; sTree.col[i3 + 2] = rc[2];
-          sTree.size[i] = isRibbonA ? 7.6 : 6.6;
+          sTree.size[i] = isRibbonA ? 6.4 : 4.2;
           sTree.role[i] = 0.64;
         } else if (i < 2450) {
           // 600 Sparkling Jewel Fairy Bauble Orbs with 4-point optical cinema star flares!
           const frac = Math.pow(Math.random(), 0.76);
-          const y = -2.20 + frac * 4.62;
+          const y = -2.01 + frac * 4.39;
           const ang = Math.random() * Math.PI * 2;
-          const r = (1.0 - Math.pow(frac, 0.88)) * 2.52 + 0.15;
+          const r = (1.0 - Math.pow(frac, 0.88)) * 1.91 + 0.08;
           sTree.pos[i3] = Math.cos(ang) * r;
           sTree.pos[i3 + 1] = y;
           sTree.pos[i3 + 2] = Math.sin(ang) * r;
@@ -980,7 +986,7 @@ export class MiracleParticles3DEngine {
           } else {
             sTree.col[i3] = 1.0; sTree.col[i3 + 1] = 0.96; sTree.col[i3 + 2] = 0.88;
           }
-          sTree.size[i] = 11.2 + Math.random() * 5.2;
+          sTree.size[i] = 8.2 + Math.random() * 5.2;
           sTree.role[i] = 0.96;
         } else if (i < 3180) {
           // Sculpted Radiant 5-Point Golden Crown Star at Tree Apex (pure sparkling starlight, ZERO flat wireframe!)
@@ -1002,27 +1008,20 @@ export class MiracleParticles3DEngine {
           sTree.pos[i3 + 1] = 2.86 + sy;
           sTree.pos[i3 + 2] = sz;
           sTree.col[i3] = 1.0; sTree.col[i3 + 1] = 0.90; sTree.col[i3 + 2] = 0.42;
-          sTree.size[i] = j % 5 === 0 ? 12.6 : 6.4;
+          sTree.size[i] = j % 5 === 0 ? 6.2 : 3.8;
           sTree.role[i] = j % 5 === 0 ? 0.98 : 0.68;
         } else if (i < 3960) {
-          // Concentric Golden Magic Rune Circles & Reflected Stardust Pool beneath Tree Base!
-          const j = i - 3180;
-          const ringChoice = j % 3;
-          const ang = Math.random() * Math.PI * 2;
-          const r =
-            ringChoice === 0
-              ? 1.56 + (Math.random() - 0.5) * 0.10
-              : ringChoice === 1
-              ? 2.52 + (Math.random() - 0.5) * 0.14
-              : 0.65 + Math.sqrt(Math.random()) * 2.55;
-          sTree.pos[i3] = Math.cos(ang) * r;
-          sTree.pos[i3 + 1] = -2.62 + (Math.random() - 0.5) * 0.04;
-          sTree.pos[i3 + 2] = Math.sin(ang) * r;
-          const warm = ringChoice < 2;
+          // Scattered falling needles, with no horizontal floor.
+          const ang=Math.random()*Math.PI*2;
+          const r=.22+Math.random()*1.82;
+          sTree.pos[i3]=Math.cos(ang)*r;
+          sTree.pos[i3+1]=-1.78-.52*r*Math.random()-.93*Math.random()**3;
+          sTree.pos[i3+2]=Math.sin(ang)*r;
+          const warm = i % 3 === 0;
           sTree.col[i3] = warm ? 1.0 : 0.42;
           sTree.col[i3 + 1] = warm ? 0.82 : 0.78;
           sTree.col[i3 + 2] = warm ? 0.34 : 1.0;
-          sTree.size[i] = warm ? 6.4 : 4.2;
+          sTree.size[i] = warm ? 4.8 : 3.4;
           sTree.role[i] = warm ? 0.60 : 0.35;
         } else {
           // Gently Orbiting Winter Snowflakes & Rising Warm Candlelight Embers around Tree!
@@ -1259,6 +1258,7 @@ export class MiracleParticles3DEngine {
       vertexShader: SPARKLE_VERTEX_SHADER,
       fragmentShader: SPARKLE_FRAGMENT_SHADER,
       uniforms: {
+        crown:{value:0},
         uVeil:{value:1},
         uTime: { value: 0 },
         uMorph: { value: 1 },
@@ -1291,11 +1291,8 @@ export class MiracleParticles3DEngine {
   private async loadPortrait() {
     for(let attempt=0;attempt<2;attempt++){
       try{
-        const res=await fetch('./assets/v56b/stars.bin',{signal:this.lifetime.signal,cache:attempt?'reload':'default'});
-        if(!res.ok)continue;
-        const raw=await res.arrayBuffer();
+        const {pos,rgb,seed:marks}=await readPortrait(this.lifetime.signal,attempt>0);
         if(this.destroyed)return;
-        const {pos,rgb,seed:marks}=readPortrait(raw);
         const geo=this.portrait!.geometry;
         if(pos.length!==geo.attributes.position.array.length)continue;
         for(const [k,v] of Object.entries({position:pos,tint:rgb,seed:marks})){
@@ -1466,7 +1463,7 @@ export class MiracleParticles3DEngine {
     const goldenAngle = 2.3999632;
     const hFrac = 0.14 + (slotIdx % 9) * 0.086;
     const y = -1.92 + hFrac * 3.82;
-    const coneR = (1.0 - Math.pow(hFrac, 0.88)) * 2.40 + 0.16;
+    const coneR = (1.0 - Math.pow(hFrac, 0.88)) * 1.85 + 0.04;
     const theta = slotIdx * goldenAngle + 0.45;
     const basePos = new THREE.Vector3(Math.cos(theta) * coneR, y, Math.sin(theta) * coneR);
 
@@ -1671,7 +1668,7 @@ export class MiracleParticles3DEngine {
       const opening=smooth(this.paperTime,.3,1);
       const skyWeight=sky?opening:this.skyExit?1-settle:0;
       const aspect=this.camera!.aspect;
-      const fit=Math.min(1,aspect*2.34,this.camZ/11.4);
+      const fit=Math.min(1,aspect*1.86,this.camZ/11.4);
       const canvas=this.renderer!.domElement;
       if(sky&&!this.reduced)this.skyAge+=dt;
       if(face&&!this.dragging){
@@ -1721,7 +1718,9 @@ export class MiracleParticles3DEngine {
           group.rotation.x+=(this.rotX-group.rotation.x)*Math.min(1,dt*4.5);
           group.rotation.y=this.rotY;
           group.rotation.z=0;
-          group.scale.setScalar(1);
+          const treeMix=this.currentStage==='tree'?smooth(this.morphProgress,0,1):this.previous==='tree'?1-smooth(this.morphProgress,0,1):0;
+          group.scale.setScalar(1+treeMix*(Math.min(1,aspect*2.12,this.camZ/10.3)-1));
+          if(this.sparkleMat)this.sparkleMat.uniforms.crown.value=treeMix;
         }
         group.updateMatrixWorld();
       }
@@ -1751,10 +1750,10 @@ export class MiracleParticles3DEngine {
 
       const auraFade = Math.max(0, Math.min(1, (this.morphProgress - 0.35) / 0.55));
       if (this.treeHeartAuraMat) {
-        this.treeHeartAuraMat.opacity = (0.38 + Math.sin(this.elapsed * 1.8) * 0.06) * auraFade;
+        this.treeHeartAuraMat.opacity = (0.24 + Math.sin(this.elapsed * 1.8) * 0.06) * auraFade;
       }
       if (this.treeStarAuraMat) {
-        this.treeStarAuraMat.opacity = (0.64 + Math.sin(this.elapsed * 2.8) * 0.14) * auraFade;
+        this.treeStarAuraMat.opacity = (0.32 + Math.sin(this.elapsed * 2.8) * 0.08) * auraFade;
       }
 
       this.ornamentSprites.forEach((item) => {
@@ -1768,7 +1767,7 @@ export class MiracleParticles3DEngine {
         const frontNorm = Math.max(0, Math.min(1, (this.tmpWorldPos.z + 2.2) / 4.2));
         const shade = 0.44 + frontNorm * 0.34;
         item.sprite.material.color.setRGB(shade, shade, shade);
-        item.sprite.material.opacity = 0.48 + frontNorm * 0.52;
+        item.sprite.material.opacity = 0.10 + frontNorm * 0.90;
         item.group.renderOrder = this.tmpWorldPos.z >= 0 ? 4 : 0;
       });
 
@@ -1785,7 +1784,7 @@ export class MiracleParticles3DEngine {
       updateUniforms(this.sparkleMat);
 
       if(this.bloomPass){
-        this.bloomPass.strength=THREE.MathUtils.lerp(this.bloomLevel,.31,sky?1:(this.skyExit?1-settle:0));
+        this.bloomPass.strength=THREE.MathUtils.lerp((face?.22:this.currentStage==="tree"?this.bloomLevel*.68:this.bloomLevel),.31,sky?1:(this.skyExit?1-settle:0));
       }
       if (this.composer) {
         this.composer.render();
@@ -1877,7 +1876,7 @@ export class MiracleParticles3DEngine {
       }
       const yaw=this.rotY+Math.sin(.28*t)*.26*skyFraction+.26*t*(stage==='tree'?smooth(arc,0,1):this.previous==='tree'?1-smooth(arc,0,1):0);
       const ca=Math.cos(yaw),sa=Math.sin(yaw);
-      const faceFit=Math.min(1,W/H*2.34,cam/11.4);
+      const faceFit=Math.min(1,W/H*1.86,cam/11.4);
       const lookup=(id:MiracleStageId,i:number,j:number)=>{
         if(id==='galaxy'){
           const r=sources[j*4+2],f=smooth(r,.25,2),v=seed(j);

@@ -28,7 +28,7 @@ const CHAPTERS: DebugChapter[] = [
   { id: 'act4_snowball', label: '雪仗', note: '第四幕' },
   { id: 'act4_cabin', label: '木屋', note: '第四幕' },
   { id: 'act5_galaxy', label: '银河', note: '第五幕' },
-  { id: 'act5_constellation', label: '大仙星座', note: '第五幕' },
+  { id: 'act5_constellation', label: '三小只合影', note: '第五幕' },
   {id:'cabin_fire',label:'冷屋',note:'预览'},
   {id:'cabin_explore',label:'暖屋',note:'预览'},
   {id:'talisman_anomaly',label:'符异动',note:'预览'},
