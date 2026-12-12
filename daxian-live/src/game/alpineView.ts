@@ -1,3 +1,4 @@
+import { macroFrame, macroLens, foreground, falls } from './firstLight';
 export interface AlpineAudio {
   score?: (cue: string) => void;
   isMuted?: () => boolean;
@@ -23,13 +24,15 @@ function image(name: string) {
   return img;
 }
 const frame = (seq: string, i: number) => image('v54/' + seq + '/0' + i);
+let warming: HTMLVideoElement | undefined;
 const poses: Record<string, number[]> = {
   rabbit_sit: [1, 2, 6, 7, 8],
   penguin_sit: [1, 2, 3, 5, 6, 7, 8],
   pig_run: [1, 2, 3, 4, 5, 6, 7, 8],
   pig_sniff: [1, 2, 3, 4, 5, 6, 7, 8],
 };
-export function preloadValley() {
+export function preloadValley(macro = false) {
+  if (macro && !matchMedia('(prefers-reduced-motion:reduce)').matches) warming ??= macroLens();
   const key = innerWidth > innerHeight ? 'wide' : 'tall';
   image('v56b/crocus');
   image('v56b/' + key);
@@ -53,7 +56,7 @@ function meltField(tall: boolean) {
       y = Math.floor(i / w) / h;
     const ridge =
       0.035 * Math.sin(15 * x + 8 * y) + 0.016 * Math.sin(51 * x - 19 * y) + 0.011 * Math.sin(i * 37);
-    const d = Math.hypot((x - 0.62) * (tall ? 0.73 : 1.22), y - (tall ? 0.81 : 0.86));
+    const d = Math.hypot((x - 0.62) * (tall ? 0.73 : 1.22), y - (tall ? 0.861 : 0.86));
     const river = Math.abs(x - 0.48 - 0.087 * Math.sin(49 * y));
     const slope = 1 - y + ridge;
     times[i] = Math.min(
@@ -81,6 +84,15 @@ export class AlpineView {
   private id = 0;
   private last = 0;
   private age = 0;
+  private lens?: HTMLVideoElement;
+  private runTime = 0;
+  private noLens = false;
+  private playLens() {
+    if (!this.lens || this.noLens) return;
+    this.lens.play().catch(() => {
+      if (!document.hidden && !this.paused) this.noLens = true;
+    });
+  }
   private t: number;
   private reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
   private ready = false;
@@ -99,9 +111,13 @@ export class AlpineView {
   ) {
     this.t = stage === 'world' ? 16 : stage === 'opening' ? 0 : -1;
     preloadValley();
+    if (!this.reduced && stage !== 'world') {
+      this.lens = warming ?? macroLens();
+      warming = undefined;
+    }
     this.canvas.className = 'valleyCanvas';
     this.bud.className = 'bud';
-    this.bud.id = 'firstFlower';
+    if (stage === 'dawn') this.bud.id = 'firstFlower';
     this.bud.ariaLabel = '轻触第一朵花';
     this.caption.className = 'valleyCaption';
     this.retry.className = 'valleyRetry';
@@ -134,6 +150,8 @@ export class AlpineView {
     document.addEventListener(
       'visibilitychange',
       () => {
+        if (document.hidden) this.lens?.pause();
+        else if (this.t >= 0 && this.runTime < 5) this.playLens();
         this.last = 0;
       },
       { signal },
@@ -181,6 +199,7 @@ export class AlpineView {
     this.bud.hidden = true;
     this.t = 0;
     this.onBloom?.();
+    this.playLens();
   }
   private tick = (now: number) => {
     if (this.abort.signal.aborted) return;
@@ -196,7 +215,18 @@ export class AlpineView {
         this.bud.textContent = this.age >= 5 ? '看看那朵花' : '';
       } else if (this.t < 16) {
         const prev = this.t;
-        this.t = Math.min(16, this.t + dt * (this.reduced ? 1.45 : 1));
+        if (!this.runTime && this.lens?.paused) this.playLens();
+        this.runTime += dt;
+        if (this.lens && this.runTime > 0.86 && this.lens.currentTime < 0.04) this.noLens = true;
+        const macro = this.lens && !this.noLens;
+        this.t = Math.min(
+          16,
+          macro
+            ? this.runTime < 5.5
+              ? this.runTime * 0.69
+              : this.runTime - 1.705
+            : this.t + dt * (this.reduced ? 1.45 : 1),
+        );
         if (prev < 1.52 && this.t >= 1.52) this.audio.score?.('drop');
         if (prev < 4.25 && this.t >= 4.25) this.audio.score?.('rise');
         if (prev < 10 && this.t >= 10) this.audio.score?.('chirp');
@@ -205,7 +235,7 @@ export class AlpineView {
           return;
         }
       }
-      this.caption.hidden = this.t < 3.2 || this.t > 8.4;
+      this.caption.hidden = this.t < 4 || this.t > 8.6;
       if (!this.caption.hidden && !this.caption.textContent)
         this.caption.textContent = '大仙：既然现在还没到花开的时候，那本仙先给你们预览一下。';
       this.draw();
@@ -225,10 +255,10 @@ export class AlpineView {
       1.015 +
       (this.reduced || photo || t >= 16
         ? 0
-        : 0.23 * (1 - ease(3, 12, t)) + 0.71 * ease(0, 1.7, t) * (1 - ease(1.9, 6, t)));
+        : 0.23 * (1 - ease(3, 12, t)) + 0.54 * ease(0, 1.7, t) * (1 - ease(1.9, 4.55, t)));
     const w = Math.max(W, H * ratio) * zoom,
       h = Math.max(H, Math.min(W / ratio, H * 1.12)) * zoom;
-    const fy = tall ? 0.81 : 0.86;
+    const fy = tall ? 0.861 : 0.86;
     const x =
       (W - w) / 2 + (photo ? 0 : (this.pan * W) / this.canvas.clientWidth) - 0.12 * w * (1 - 1 / zoom);
     const y = (H - h) * (0.5 + 0.45 * ease(1, 1.25, zoom));
@@ -247,6 +277,7 @@ export class AlpineView {
       c.drawImage(this.mask, -left, -y);
     } else if (t >= 12) c.drawImage(image(bg), 0, 0, w, h);
     const light = ease(3, 11, t);
+    if (t > 7) falls(c, w, h, tall, now, ease(7, 10, t));
     if (t < 13) {
       const mist = c.createLinearGradient(0, h * 0.23, 0, h * 0.77);
       mist.addColorStop(0, '#eff5ff00');
@@ -295,7 +326,7 @@ export class AlpineView {
       c.globalAlpha = 1;
     }
     const unit = Math.min(w * 0.292, h * 0.198);
-    const ground = h * (tall ? 0.765 : 0.845);
+    const ground = h * 0.765;
     const chase = now * (this.reduced ? 0.24 : 0.75);
     const bx = 0.645 + 0.105 * Math.sin(chase),
       by = ground - unit * (0.49 + 0.08 * Math.cos(chase * 3));
@@ -345,8 +376,8 @@ export class AlpineView {
         t < 0
           ? 0.81 - 0.137 * moving
           : t < 4
-            ? 0.673 + 0.047 * ease(1, 4, t)
-            : 0.673 + 0.047 * (1 - ease(4, 7, t)) + 0.09 * Math.sin(chase - 0.44) * ease(5, 8, t);
+            ? 0.727 + 0.047 * ease(1, 4, t)
+            : 0.727 + 0.047 * (1 - ease(4, 7, t)) + 0.09 * Math.sin(chase - 0.44) * ease(5, 8, t);
       const sniff = t < 0 ? moving >= 0.99 : t < 2 || Math.abs(Math.cos(chase - 0.44)) < 0.26;
       actor(
         sniff ? 'pig_sniff' : 'pig_run',
@@ -376,22 +407,6 @@ export class AlpineView {
       }
       c.restore();
     }
-    // Foreground plants grow in clumps and move independently of the vista.
-    for (let i = 0; people && i < 28; i++) {
-      const start = 3 + 3 * Math.abs(Math.sin(i * 71));
-      if (t < start) continue;
-      const a = i < 14 ? 0.16 : 0.82;
-      const X = w * (a + 0.095 * Math.sin(i * 12.1)),
-        Y = h * (0.925 + 0.05 * Math.sin(i * 1.55));
-      this.flower(
-        X,
-        Y,
-        unit * (0.07 + 0.068 * Math.abs(Math.sin(i * 22.8))) * ease(start, start + 2, t),
-        1,
-        now + i,
-        i % 3,
-      );
-    }
     const flowerX = w * 0.62,
       flowerY = h * fy;
     const size = unit * (0.29 + 0.13 * ease(0, 1.8, t) - 0.184 * ease(3, 10, t));
@@ -401,6 +416,8 @@ export class AlpineView {
       this.bud.style.top = (100 * (flowerY + y - size)) / H + '%';
     }
     c.restore();
+    if (t > 0) foreground(c, t, now, photo ? 0 : this.pan / this.canvas.clientWidth, photo || this.reduced);
+    if (t >= 0 && this.lens && !this.noLens && this.runTime < 5.8) macroFrame(c, this.lens, this.runTime);
   }
   private flower(x: number, y: number, s: number, bloom: number, time: number, index: number, first = false) {
     if (s < 1) return;
@@ -504,11 +521,18 @@ export class AlpineView {
   }
   pause(flag: boolean) {
     this.paused = flag;
+    if (flag) this.lens?.pause();
+    else if (this.t >= 0 && this.runTime < 5) this.playLens();
     this.last = 0;
   }
   destroy() {
     cancelAnimationFrame(this.id);
     this.abort.abort();
+    this.lens?.pause();
+    if (this.lens) {
+      this.lens.removeAttribute('src');
+      this.lens.load();
+    }
     this.canvas.remove();
     this.caption.remove();
     this.bud.remove();

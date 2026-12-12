@@ -101,7 +101,14 @@ export class V4Act7WorldOverlay {
       <button id="a7RestartBtn">重新开播</button>
      </div>
     </div>
-    <div class="vistaPreview" hidden></div>`;
+    <div class="vistaPreview" hidden></div>
+    <dialog class="vistaRestart" aria-labelledby="restartTitle">
+      <form method="dialog">
+        <h2 id="restartTitle">再开一场直播？</h2>
+        <p>本局进度会重置，留念和圣诞来信都会保留。</p>
+        <div><button value="cancel" autofocus>留在花谷</button><button value="restart">重新开播</button></div>
+      </form>
+    </dialog>`;
     this.sub.className = 'vistaSub';
     this.sub.hidden = true;
     this.root.appendChild(this.sub);
@@ -135,8 +142,14 @@ export class V4Act7WorldOverlay {
     get('reBloom').onclick = () => this.launch('flower');
     get('a7SavePosterBtn').onclick = () => this.preview(true);
     get('purePhoto').onclick = () => this.preview(false);
+    const restart = this.root.querySelector<HTMLDialogElement>('.vistaRestart')!;
     get('a7RestartBtn').onclick = () => {
-      if (confirm('重新开播会重置本局，留念和来信会保留。继续吗？')) this.cb.onRestartStory();
+      restart.returnValue = '';
+      restart.showModal();
+    };
+    restart.onclose = () => {
+      if (restart.returnValue === 'restart') this.cb.onRestartStory();
+      else get('vistaMenu').focus();
     };
     menu.addEventListener('click', () => toggle());
     const line = this.root.querySelector<HTMLElement>('.vistaLine')!;
@@ -218,7 +231,7 @@ export class V4Act7WorldOverlay {
     if (!url) return;
     const sheet = this.root.querySelector<HTMLElement>('.vistaPreview')!;
     sheet.hidden = false;
-    sheet.innerHTML = `<img alt="阿尔卑斯山的春天"><div><a download="Alps-2026${people ? '' : '-landscape'}.jpg">下载原图</a><button>返回花谷</button></div>`;
+    sheet.innerHTML = `<img alt="阿尔卑斯山的春天"><div><a download="阿尔卑斯山的春天-2026${people ? '-合影' : '-纯风景'}.jpg">下载原图</a><button>返回花谷</button></div>`;
     sheet.querySelector('img')!.src = url;
     sheet.querySelector('a')!.href = url;
     sheet.querySelector('button')!.onclick = () => {

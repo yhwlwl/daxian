@@ -1485,12 +1485,19 @@ export class LiveStudioRenderer {
 
     // Subtle rotating Bagua / celestial compass ring
     ctx.strokeStyle = 'rgba(255, 224, 132, 0.32)';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([14, 10]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 225, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.shadowColor = '#ffd580';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 1.25;
+    for (let k = 0; k < 3; k++) {
+      const start = k * Math.PI * 2 / 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 225, start, start + 1.54);
+      ctx.stroke();
+      ctx.fillStyle = '#ffdfa7';
+      ctx.beginPath();
+      ctx.arc(225 * Math.cos(start), 225 * Math.sin(start), 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -2019,6 +2026,16 @@ export class LiveStudioRenderer {
       ctx.strokeStyle = hov ? '#ffe17d' : '#c98e4b';
       ctx.lineWidth = hov ? 2.5 : 1.5;
       ctx.stroke();
+      const rim = ctx.createLinearGradient(-27, 0, 27, 0);
+      for (const [offset, tone] of [[0, '#613209'], [.23, '#d99337'], [.4, '#ffedb2'], [.65, '#ce8831'], [.94, '#80501e'], [1, '#ffcb71']] as const) {
+        rim.addColorStop(offset, tone);
+      }
+      ctx.fillStyle = rim;
+      for (const y of [-20, 27]) {
+        ctx.beginPath();
+        ctx.roundRect(-28, y, 56, 5, 2);
+        ctx.fill();
+      }
       // Gold band + 签 character
       ctx.fillStyle = '#f5c451';
       ctx.font = '700 22px "Ma Shan Zheng", serif';
@@ -2043,7 +2060,11 @@ export class LiveStudioRenderer {
       // Yellow talisman parchment stack
       ctx.save();
       ctx.rotate(-0.08);
-      ctx.fillStyle = '#f2c14e';
+      const paper = ctx.createLinearGradient(-24, -24, 28, 30);
+      paper.addColorStop(0, '#fff1ae');
+      paper.addColorStop(.5, '#ffcf56');
+      paper.addColorStop(1, '#a9611c');
+      ctx.fillStyle = paper;
       ctx.strokeStyle = hov ? '#fff2b2' : '#9c6615';
       ctx.lineWidth = hov ? 2.5 : 1.8;
       ctx.beginPath();
@@ -2066,8 +2087,15 @@ export class LiveStudioRenderer {
       // Wooden brush resting diagonally across
       ctx.save();
       ctx.rotate(0.58);
-      ctx.fillStyle = '#5c2a18';
+      const handle = ctx.createLinearGradient(-4, 0, 4, 0);
+      handle.addColorStop(0, '#321306');
+      handle.addColorStop(.33, '#cb8450');
+      handle.addColorStop(.8, '#612817');
+      handle.addColorStop(1, '#26130a');
+      ctx.fillStyle = handle;
       ctx.fillRect(-4, -44, 8, 66);
+      ctx.fillStyle = '#edb85d';
+      ctx.fillRect(-4, 16, 8, 5);
       ctx.fillStyle = '#d62828';
       ctx.beginPath();
       ctx.moveTo(-4, 22);
@@ -2161,6 +2189,11 @@ export class LiveStudioRenderer {
       ctx.arc(0, -8, 31, 0, Math.PI * 2);
       ctx.fill();
 
+      ctx.strokeStyle = 'rgba(250,226,255,.76)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, -8, 29, -.5, 1.28);
+      ctx.stroke();
       // Internal swirling golden nebula dots
       for (let i = 0; i < 6; i++) {
         const a = this.elapsed * (1.8 + this.crystalCharge * 5) + i * 1.05;

@@ -47,8 +47,8 @@ export const MARKET_LAYOUT = {
   /** Across-street stall pan coordinates (-1..+1) and world X ratios inside streetBg */
   stalls: {
     sausage: { pan: -0.92, xNorm: 0.215, yNorm: 0.495 },
-    scarf: { pan: 0.0, xNorm: 0.465, yNorm: 0.495 },
-    nutcracker: { pan: 0.54, xNorm: 0.72, yNorm: 0.495 },
+    scarf: { pan: 0.0, xNorm: 0.532, yNorm: 0.461 },
+    nutcracker: { pan: 0.54, xNorm: 0.72, yNorm: 0.466 },
   },
   stationArchXNorm: 0.92,
   counterLineYRatio: 0.675,

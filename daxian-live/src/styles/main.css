@@ -6632,6 +6632,8 @@ body {
 
 /* Give the travel scenes room in short landscape viewports. */
 @media (orientation: landscape) and (max-height: 500px) {
+  .live-shell:has(.v4-act1-overlay) > .studio-canvas { object-fit: cover }
+  .v4-act1-overlay {animation:none; background:#180e0b url('/assets/studio_bg_cutout.png') center / cover}
   .live-shell:has(.v4-act1-overlay),
   .live-shell:has(.v4-act2-shell) {
     width: 100%;
@@ -7667,3 +7669,33 @@ body {
 }
 
 
+
+#v55MarketUi .v55-choice-col {
+  display:grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap:6px;
+}
+#v55MarketUi .v55-choice-btn {
+  padding:6px;
+  text-align:center;
+  font-size:13px;
+  line-height:1.4;
+  text-wrap:balance;
+}
+#v55MarketUi .v55-soft-hint {
+  position:absolute;
+  top:16%;
+}
+@media (orientation:landscape) {
+  .v4-overlay:is(.v55-act3-root,.v56a-act4-root) {
+    position:fixed;
+    inset:0;
+  }
+  #v55MarketUi .v55-dialogue-dock {
+    align-self:flex-end;
+    width:min(30vw,340px);
+    padding:10px;
+  }
+  #v55MarketUi .v55-choice-col {grid-template-columns:1fr}
+  #v55MarketUi .v55-choice-btn {min-height:40px}
+}

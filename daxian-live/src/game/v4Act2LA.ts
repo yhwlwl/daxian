@@ -339,6 +339,8 @@ export class V4Act2LAOverlay {
 
     this.root = document.createElement('div');
     this.root.className = 'v4-overlay v4-scene-overlay';
+    this.root.style.animation = 'none';
+    this.root.style.background = "center / cover no-repeat url('./assets/v54/coast.webp'), #172b47";
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
     container.appendChild(this.root);
 

@@ -348,6 +348,7 @@ class DaxianLiveApp {
     this.guideBtn = document.getElementById('guideBtn') as HTMLButtonElement;
     this.muteBtn = document.getElementById('muteBtn') as HTMLButtonElement;
     if (this.sound.isMuted()) this.muteBtn.textContent = '🔇';
+    this.muteBtn.ariaLabel = this.muteBtn.title = this.sound.isMuted() ? '开启声音' : '静音';
     this.chatListEl = document.getElementById('chatList')!;
     this.joinTickerEl = document.getElementById('joinTicker')!;
     this.giftStackEl = document.getElementById('giftStack')!;
@@ -581,6 +582,14 @@ class DaxianLiveApp {
     this.introGuideModal.classList.add('hidden');
   }
 
+  private restartStory(): void {
+    // Stop autosave before reload triggers beforeunload and visibilitychange.
+    // The permanent Christmas world has a separate key and survives a restart.
+    this.sim.destroy();
+    clearSavedBroadcast();
+    window.location.reload();
+  }
+
   private bindUIEvents(): void {
     document.getElementById('goLiveBtn')!.addEventListener('click', () => {
       clearSavedBroadcast();
@@ -610,8 +619,7 @@ class DaxianLiveApp {
             onToggleMute:()=>{ this.sound.setMuted(!this.sound.isMuted());return this.sound.isMuted() },
             onArchiveUpdated: () => {},
             onRestartStory: () => {
-              clearSavedBroadcast();
-              window.location.reload();
+              this.restartStory();
             },
           },
           true
@@ -679,6 +687,7 @@ class DaxianLiveApp {
       const next = !this.sound.isMuted();
       this.sound.setMuted(next);
       this.muteBtn.textContent = next ? '🔇' : '🔊';
+      this.muteBtn.ariaLabel = this.muteBtn.title = next ? '开启声音' : '静音';
     });
 
     const openQueueDrawer = () => {
@@ -717,8 +726,7 @@ class DaxianLiveApp {
       this.studio.speak('自由玩模式开了，想摇签、画符、猜猪还是进圣诞小世界都行。', 3.4);
     });
     document.getElementById('restartLiveBtn')!.addEventListener('click', () => {
-      clearSavedBroadcast();
-      window.location.reload();
+      this.restartStory();
     });
 
     this.souvenirModal.querySelectorAll('.s-tab').forEach((btn) => {
@@ -1466,6 +1474,7 @@ class DaxianLiveApp {
         const next = !this.sound.isMuted();
         this.sound.setMuted(next);
         this.muteBtn.textContent = next ? '🔇' : '🔊';
+        this.muteBtn.ariaLabel = this.muteBtn.title = next ? '开启声音' : '静音';
         return next;
       },
       onChroniclePatch: (patch) => this.sim.patchChronicle(patch),
@@ -1485,8 +1494,7 @@ class DaxianLiveApp {
       onArchiveUpdated: () => {},
       onRestartStory: () => {
         // Clears ONLY mainline story_save — Permanent World Archive stays preserved forever!
-        clearSavedBroadcast();
-        window.location.reload();
+        this.restartStory();
       },
     });
   }

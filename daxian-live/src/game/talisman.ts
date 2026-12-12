@@ -60,7 +60,7 @@ export class TalismanDrawer {
         </div>
         <div class="talisman-actions">
           <button type="button" class="btn-ghost" data-action="clear">重写一张</button>
-          <button type="button" class="btn-gold" data-action="stamp">盖「大仙印」出发</button>
+          <button type="button" class="btn-gold" data-action="stamp">${this.onUseBlank ? '盖「大仙印」出发' : '盖「大仙印」成符'}</button>
           ${this.onUseBlank ? '<button type="button" class="btn-ghost" data-action="blank">先用空白黄符</button>' : ''}
         </div>
       </div>

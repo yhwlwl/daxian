@@ -199,6 +199,7 @@ export function snowball(container, previous, host, save, done) {
     $('message').hidden = true;
     last = performance.now();
   }
+  const touchPlay = () => globalThis.navigator?.maxTouchPoints > 0 || globalThis.matchMedia?.('(pointer: coarse)').matches;
   function intro() {
     sound('quiet');
     score = [0, 0];
@@ -207,7 +208,9 @@ export function snowball(container, previous, host, save, done) {
     mode = 'intro';
     show(
       '雪山对决',
-      '谭企鹅：敢不敢跟专业的比一场？<br>三局两胜 · 每局 45 秒<br>左手移动，右手轻点自动瞄准，拖动修正。长按 0.38 秒松手，越墙打两点！',
+      '谭企鹅：到木屋啦！进门前，比场雪仗？<br>三局两胜，打完一起进屋烤火。<br>' +
+        (touchPlay() ? '左手移动，右手轻点投球、拖动瞄准。' : '方向键或 WASD 移动，鼠标投球，空格闪避。') +
+        '<br>按住蓄满再松手，用两枚雪球越墙高抛。',
       [['开始打雪仗', startMatch]],
       true,
     );
@@ -536,7 +539,7 @@ export function snowball(container, previous, host, save, done) {
         giant: true,
         trail: [],
       });
-      toast('企鹅：接我这招！', 1.2);
+      toast('谭企鹅：接我这招！', 1.2);
       return [gx, gy];
     }
     if (ai.wind > 0) {
@@ -680,7 +683,7 @@ export function snowball(container, previous, host, save, done) {
         if (a === E && ai.giant > 0) {
           ai.giant = 0;
           dust(E.x, E.y, '#fff', 30);
-          toast('企鹅被自己的雪球裹住了！');
+          toast('谭企鹅被自己的雪球裹住了！');
         }
         hurt(a, s.giant || s.power ? 2 : 1);
         s.dead = true;
@@ -740,7 +743,7 @@ export function snowball(container, previous, host, save, done) {
       '●'.repeat(P.ammo) + '○'.repeat(P.maxAmmo - P.ammo) + ' ' + P.ammo + '/' + P.maxAmmo;
     $('dash').disabled = P.dashCd > 0.05;
     $('dash').innerHTML =
-      P.dashCd > 0.05 ? `闪避<br>${P.dashCd.toFixed(1)}s` : '闪避<br><small>SPACE</small>';
+      P.dashCd > 0.05 ? `闪避<br>${P.dashCd.toFixed(1)}s` : touchPlay() ? '闪避' : '闪避<br><small>空格</small>';
     $('status').textContent = held
       ? now - held.t >= 0.38 && P.ammo >= 2
         ? '大雪球就绪 · 松手发射'
@@ -826,6 +829,12 @@ export function snowball(container, previous, host, save, done) {
   function backdrop() {
     if (field.naturalWidth) c.drawImage(field, 0, 0, W, H);
     else roundrect(0, 0, W, H, 0, '#dbeafa');
+    const dusk = c.createLinearGradient(0, 0, 0, H * .34);
+    dusk.addColorStop(0, 'rgba(11,22,64,.58)');
+    dusk.addColorStop(.6, 'rgba(28,47,102,.17)');
+    dusk.addColorStop(1, 'rgba(31,54,100,.06)');
+    c.fillStyle = dusk;
+    c.fillRect(0, 0, W, H);
     c.strokeStyle = '#7a9abd77';
     c.setLineDash([3, 5]);
     c.lineWidth = 1;
@@ -1264,7 +1273,7 @@ export function snowball(container, previous, host, save, done) {
     mode = 'pause';
     sound('quiet');
     resetInput();
-    show('暂停一下', '企鹅正在假装热身。', [
+    show('暂停一下', '谭企鹅正在假装热身。', [
       ['继续对决', play],
       ['重新开始', intro],
     ]);

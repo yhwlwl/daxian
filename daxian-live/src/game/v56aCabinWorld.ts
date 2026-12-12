@@ -414,10 +414,10 @@ export class V56ACabinWorld {
       {
         id: 'teacup',
         img: imgCup,
-        restX: 0.445,
-        restY: 0.528,
-        x: 0.445,
-        y: 0.528,
+        restX: 0.507,
+        restY: 0.52,
+        x: 0.507,
+        y: 0.52,
         vx: 0,
         vy: 0,
         rot: 0,
@@ -653,7 +653,7 @@ export class V56ACabinWorld {
       this.piggyPos = { x: CABIN_LAYOUT.piggyCushion.x + 0.14, y: 0.86 };
       this.piggyTarget = { x: 0.62, y: 0.855 };
       this.piggyPose = 'yawn';
-      this.targetCamX = 0.80;
+      this.targetCamX = 0.84;
       this.camX = 0.80;
       this.targetCamZoom = 1.0;
     } else if (stage === 'balcony_talisman') {
@@ -1598,6 +1598,9 @@ export class V56ACabinWorld {
           this.talGlow = 0.34;
           this.targetCamX = 0.34;
           this.setStage('cabin_explore');
+          if (this.progress.swissV55CakeBoxAcquired) {
+            this.sayBriefly('谭企鹅', '草莓蛋糕我搁窗边了。大仙，最大的那颗给你留着。', 3.6);
+          }
         }
       }
       return;
@@ -1846,7 +1849,7 @@ export class V56ACabinWorld {
         this.talPos.x = lerp(this.talPos.x, 0.845, dt * 4);
         this.talPos.y = lerp(this.talPos.y, 0.47 + Math.sin(this.totalAge * 2.5) * 0.01, dt * 4);
         this.piggyPose = 'yawn';
-        this.targetCamX = 0.80;
+        this.targetCamX = 0.84;
         if (this.d4PostAge >= 1.55) {
           this.setStage('balcony_door');
         }
@@ -2095,6 +2098,8 @@ export class V56ACabinWorld {
     }
     c.restore();
 
+    c.fillStyle = 'rgba(10, 27, 68, 0.31)';
+    c.fillRect(0, 0, w, h);
     // Falling snow outside
     c.fillStyle = 'rgba(235, 245, 255, 0.78)';
     for (const sf of this.snowFlakes) {
@@ -2224,17 +2229,22 @@ export class V56ACabinWorld {
       c.beginPath();
       c.ellipse(
         (tl.x + br.x) * 0.5,
-        br.y,
-        (br.x - tl.x) * 0.52,
-        (br.y - tl.y) * 1.02,
+        br.y - (br.y - tl.y) * 0.04,
+        (br.x - tl.x) * 0.442,
+        (br.y - tl.y) * 0.90,
         0,
         Math.PI,
         Math.PI * 2
       );
-      c.lineTo(br.x, br.y);
-      c.lineTo(tl.x, br.y);
+
       c.closePath();
       c.clip();
+      // Keep the wooden mullions clear when the window fogs over.
+      const ww = br.x - tl.x, wh = br.y - tl.y;
+      c.beginPath();
+      c.rect(tl.x, tl.y, ww, wh);
+      for (const x of [0.25, 0.5, 0.75]) c.rect(tl.x + ww*(x - .014), tl.y, ww*.028, wh);
+      c.clip('evenodd');
       c.drawImage(this.frostCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
       c.restore();
     }
@@ -2404,6 +2414,9 @@ export class V56ACabinWorld {
     c.save();
     c.translate(sc.x + rattleX, sc.y + rattleY);
     c.rotate(p.rot);
+    if (p.id === 'kettle' && this.fireLight < 0.99) {
+      c.filter = `brightness(${0.53 + 0.47 * this.fireLight}) saturate(${0.32 + 0.68 * this.fireLight})`;
+    }
     if (p.floating) {
       // Subtle golden weightless halo around floating prop
       const hg = c.createRadialGradient(0, 0, sz * 0.12, 0, 0, sz * 0.72);
@@ -2987,7 +3000,9 @@ export class V56ACabinWorld {
     } else if (this.stage === 'cabin_arrival') {
       if (this.stageAge >= 4.5 && this.stageAge < 6.0) {
         speaker = '谭企鹅';
-        line = '大仙，冷死了。';
+        const score = this.progress.snowScore;
+        line = score?.[0] === 2 ? '大仙，领子里全是你打的雪，好冷。'
+          : score?.[1] === 2 ? '赢是赢了，冻死我了。' : '大仙，冷死了。';
       } else if (this.stageAge >= 6.0 && this.stageAge < 7.4) {
         speaker = '大仙';
         line = '你不是企鹅吗？';
@@ -3039,7 +3054,7 @@ export class V56ACabinWorld {
         line = '诶诶诶诶？？？';
       } else if (this.d2PostAge >= 1.95) {
         speaker = '大仙';
-        line = '笑死了，你居然会飞。';
+        line = '在加州还会拐弯，怎么这回直奔天花板了？';
       }
     } else if (this.stage === 'rescue_penguin') {
       if (!this.d3Rescued) {

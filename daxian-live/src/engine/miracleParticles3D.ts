@@ -1,4 +1,4 @@
-import {createPortrait} from './starPortrait';
+import {createPortrait,createOrbit} from './starPortrait';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -99,6 +99,7 @@ const BODY_VERTEX_SHADER = /* glsl */ `
   uniform vec3 uPointer3D;
   uniform float uPointerActive;
   uniform float uSupernova;
+  uniform float uVeil;
 
   attribute vec3 aTargetPos;
   attribute vec3 aColorA;
@@ -168,7 +169,7 @@ const BODY_VERTEX_SHADER = /* glsl */ `
     gl_PointSize = clamp(perspectiveSize * (5.8 / max(1.8, -mvPosition.z)), 2.2, 24.0);
 
     vColor = col;
-    vAlpha = clamp(aAlpha * (0.68 + 0.32 * depthShade) + pointerBoost * 0.2, 0.0, 0.95);
+    vAlpha = uVeil * clamp(aAlpha * (0.68 + 0.32 * depthShade) + pointerBoost * 0.2, 0.0, 0.95);
   }
 `;
 
@@ -201,6 +202,7 @@ const SPARKLE_VERTEX_SHADER = /* glsl */ `
   uniform vec3 uPointer3D;
   uniform float uPointerActive;
   uniform float uSupernova;
+  uniform float uVeil;
 
   attribute vec3 aTargetPos;
   attribute vec3 aColorA;
@@ -279,7 +281,7 @@ const SPARKLE_VERTEX_SHADER = /* glsl */ `
     gl_PointSize = clamp(perspectiveSize * (5.8 / max(1.8, -mvPosition.z)), 1.8, 34.0);
 
     float roleAlpha = mix(0.38, 0.96, smoothstep(0.20, 0.95, aRole));
-    vAlpha = clamp(roleAlpha * (0.76 + twinkle * 0.28) * depthFade + pointerBoost * 0.35, 0.12, 1.0);
+    vAlpha = uVeil * clamp(roleAlpha * (0.76 + twinkle * 0.28) * depthFade + pointerBoost * 0.35, 0.12, 1.0);
     vColor = col;
     vRole = aRole;
     vTwinkle = twinkle;
@@ -371,6 +373,11 @@ export class MiracleParticles3DEngine {
 
   private portrait?: ReturnType<typeof createPortrait>;
   private portraitExit = false;
+  private orbit?: ReturnType<typeof createOrbit>
+  private lensClock=0
+  private readonly reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+  public get starRevealed(){return this.reduced||!this.webglAvailable||this.lensClock>=6.78}
+  public get revealClock(){return this.lensClock}
   private readonly lifetime = new AbortController();
 
   // Grounded Alpine winter-to-spring backdrop planes
@@ -432,8 +439,8 @@ export class MiracleParticles3DEngine {
   private initWebGL(): void {
     const rect = this.container.getBoundingClientRect();
     const width = Math.max(300, Math.round(rect.width || 390));
-    const height = Math.max(400, Math.round(rect.height || 844));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const height = Math.max(240, Math.round(rect.height || 844));
+    const dpr = Math.min(2, window.devicePixelRatio || 1, 1920 / Math.max(width, height));
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -478,6 +485,7 @@ export class MiracleParticles3DEngine {
     this.scene.add(this.worldGroup);
 
     this.buildAlpineBackdrop(aspect);
+    this.frameSky(width, height);
     this.buildBackgroundCosmos();
     this.buildVolumetricAuras();
     this.buildAllFormations(null);
@@ -518,7 +526,7 @@ export class MiracleParticles3DEngine {
     this.scene.add(this.nightBackdropMesh);
 
     // Expanding spring Alpine valley portal revealed from Gift Box -> continuous into Act 6!
-    const bloomTex = this.textureLoader.load('./assets/v56b/tallSnow.webp');
+    const bloomTex = this.textureLoader.load('./assets/v56b/'+(aspect>=1?'wide':'tall')+'Snow.webp');
     bloomTex.colorSpace = THREE.SRGBColorSpace;
     this.valleyPortalMat = new THREE.MeshBasicMaterial({
       map: bloomTex,
@@ -1224,6 +1232,7 @@ export class MiracleParticles3DEngine {
       vertexShader: BODY_VERTEX_SHADER,
       fragmentShader: BODY_FRAGMENT_SHADER,
       uniforms: {
+        uVeil:{value:1},
         uTime: { value: 0 },
         uMorph: { value: 1 },
         uPixelRatio: { value: dpr },
@@ -1260,6 +1269,7 @@ export class MiracleParticles3DEngine {
       vertexShader: SPARKLE_VERTEX_SHADER,
       fragmentShader: SPARKLE_FRAGMENT_SHADER,
       uniforms: {
+        uVeil:{value:1},
         uTime: { value: 0 },
         uMorph: { value: 1 },
         uPixelRatio: { value: dpr },
@@ -1289,6 +1299,7 @@ export class MiracleParticles3DEngine {
         this.portrait=createPortrait(raw);
         this.portrait.visible=false;
         this.worldGroup?.add(this.portrait);
+        if(this.webglAvailable&&!this.orbit){this.orbit=createOrbit();this.portrait.add(this.orbit)}
         const shape=this.bodyFormations?.constellation;
         const pos=this.portrait.geometry.getAttribute('position');
         if(shape)for(let i=0;i<BODY_COUNT;i++){
@@ -1350,6 +1361,7 @@ export class MiracleParticles3DEngine {
   }
 
   public transitionTo(stage: MiracleStageId, speed = 0.72): void {
+    if(stage==='constellation')this.lensClock=this.reduced?9:0
     this.portraitExit=this.currentStage==='constellation' && stage!=='constellation';
     this.currentStage = stage;
     this.dragging=false;this.pointerActive=0;
@@ -1379,6 +1391,11 @@ export class MiracleParticles3DEngine {
     if (this.galaxyAuraSprite) this.galaxyAuraSprite.visible = stage === 'galaxy';
     if (this.giftAuraSprite) this.giftAuraSprite.visible = stage === 'gift';
 
+    if(stage!=='constellation'&&this.camera){
+      this.camera.position.set(0,.25,this.camZ)
+      this.camera.lookAt(0,.12,0)
+      if(this.nightBackdropMesh)(this.nightBackdropMesh.material as THREE.MeshBasicMaterial).color.setHex(0x4c5d80)
+    }
     if (stage === 'constellation') {
       this.rotY = this.rotVelY = 0;
       this.rotX = 0.02;
@@ -1499,13 +1516,31 @@ export class MiracleParticles3DEngine {
     }
   }
 
+  // Shift the optical centre into the open side of a landscape HUD.
+  // Keep the entire drawing surface interactive, including behind the dialogue.
+  private frameSky(width: number, height: number) {
+    if (!this.camera || !this.nightBackdropMesh) return;
+    const ratio = width / height;
+    const offset = ratio >= 1.2 ? .17 : 0;
+    this.camera.setViewOffset(width, height, width * offset, 0, width, height);
+    const plane = this.nightBackdropMesh;
+    const span = 25 * Math.max(1, ratio);
+    plane.scale.x = span / (plane.geometry as THREE.PlaneGeometry).parameters.width;
+    plane.position.x = span * offset;
+  }
+
   private onResize = (): void => {
     if (this.destroyed || !this.renderer || !this.camera || !this.composer) return;
     const rect = this.container.getBoundingClientRect();
     const w = Math.max(300, Math.round(rect.width || 390));
-    const h = Math.max(400, Math.round(rect.height || 844));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.camera.aspect = w / h;
+    const h = Math.max(240, Math.round(rect.height || 844));
+    const dpr = Math.min(2, window.devicePixelRatio || 1, 1920 / Math.max(w, h));
+    if(this.valleyPortalMat&&(this.camera.aspect>=1)!==(w>=h)){
+      this.valleyPortalMat.map?.dispose()
+      const next=this.textureLoader.load('./assets/v56b/'+(w>=h?'wide':'tall')+'Snow.webp')
+      next.colorSpace=THREE.SRGBColorSpace;this.valleyPortalMat.map=next
+    }
+    this.frameSky(w, h);
     this.camZ=this.camera.aspect<.72?11.4:8.5;
     this.camera.position.z=this.camZ;
     this.camera.lookAt(0,.12,0);
@@ -1526,7 +1561,7 @@ export class MiracleParticles3DEngine {
     window.addEventListener('resize', this.onResize);
 
     dom.addEventListener('pointerdown', (e) => {
-      if(this.dragging)return;
+      if(this.dragging||(this.currentStage==='constellation'&&!this.starRevealed))return;
       this.dragging = true;
       this.pointerId = e.pointerId;
       this.lastPx = e.clientX;
@@ -1578,6 +1613,7 @@ export class MiracleParticles3DEngine {
       this.lastTime = now;
       this.elapsed += dt;
 
+      if(this.currentStage==='constellation'&&!document.hidden&&this.portrait)this.lensClock+=dt
       if (this.morphProgress < 1) {
         this.morphProgress = Math.min(1, (now - this.morphStartMs) / Math.max(1, this.morphDurationMs));
       }
@@ -1620,14 +1656,34 @@ export class MiracleParticles3DEngine {
         if(portrait.visible){
           const u=portrait.material.uniforms;
           u.t.value=this.elapsed;
-          u.phase.value=here?this.morphProgress:1-this.morphProgress;
+          const clock=this.lensClock;
+          u.reveal.value=clock;
+          u.phase.value=here?THREE.MathUtils.smoothstep(clock,1.01,5.75):1-this.morphProgress;
           u.force.value=this.pointerActive;
           u.touch.value.copy(this.pointer3D);
           const canvas=this.renderer!.domElement;
           const scale=Math.min(1,canvas.clientWidth/canvas.clientHeight*2.34,this.camZ/11.4);
           portrait.scale.setScalar(scale);
           u.touch.value.divideScalar(scale);
-          u.size.value=Math.max(.49,canvas.height*scale/844);
+          u.size.value=Math.max(.48,canvas.height*scale/844);
+          if(this.orbit){
+            const o=this.orbit.material.uniforms
+            o.clock.value=clock;o.presence.value=here&&!this.reduced?1:0
+            o.size.value=u.size.value;o.touch.value.copy(u.touch.value);o.power.value=u.force.value
+          }
+          // Push into the lens, then return to the original idle camera.
+          if(this.camera&&here){
+            const f=THREE.MathUtils.smoothstep
+            const push=f(clock,0,2.01)*(1-f(clock,2.77,6.64))
+            const anchor=push*f(clock,.38,1.84)
+            const close=canvas.clientWidth<canvas.clientHeight?2.66:3.12
+            const lift=this.worldGroup?.position.y||0
+            const cam=this.camera
+            cam.position.set(-.69*scale*anchor,.25+push*(lift+1.4*scale-.25),this.camZ+(close*scale-this.camZ)*push)
+            cam.lookAt(-.54*anchor*scale,.12+push*(lift+1.43*scale-.12),0)
+            cam.rotateZ(-.19*push)
+            if(this.nightBackdropMesh)(this.nightBackdropMesh.material as THREE.MeshBasicMaterial).color.setHex(0x4c5d80).multiplyScalar(1-.92*push)
+          }
         }
       }
       if (this.worldGroup) {
@@ -1665,6 +1721,8 @@ export class MiracleParticles3DEngine {
       const updateUniforms = (mat: THREE.ShaderMaterial | null) => {
         if (!mat) return;
         mat.uniforms.uTime.value = this.elapsed;
+        mat.uniforms.uVeil.value=this.currentStage==='constellation'&&this.portrait?
+          1-THREE.MathUtils.smoothstep(this.lensClock,.7,1.51)+THREE.MathUtils.smoothstep(this.lensClock,4.7,6.6):1
         mat.uniforms.uMorph.value = this.morphProgress;
         mat.uniforms.uPointer3D.value.copy(this.pointer3D);
         mat.uniforms.uPointerActive.value = this.pointerActive;
@@ -1696,37 +1754,77 @@ export class MiracleParticles3DEngine {
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
-    const pts = Array.from({ length: 420 }, (_, i) => ({
-      a: i * 0.31,
-      h: i / 420,
-      r: (1 - i / 420) * 125,
-    }));
-
-    const draw = (now: number) => {
-      if (this.destroyed) return;
-      const t = now * 0.001;
-      ctx.fillStyle = '#040715';
-      ctx.fillRect(0, 0, c.width, c.height);
-      if(this.currentStage==='constellation' && this.portrait){
-        const position=this.portrait.geometry.getAttribute('position'),tint=this.portrait.geometry.getAttribute('tint');
-        for(let i=0;i<position.count;i+=3){
-          ctx.fillStyle='rgb('+Math.round(tint.getX(i)*240)+','+Math.round(tint.getY(i)*240)+','+Math.round(tint.getZ(i)*240)+')'
-          ctx.fillRect(195+position.getX(i)*83+Math.sin(i+t),380-position.getY(i)*83+Math.cos(t+i),2,2)
-        }
-        this.rafId=requestAnimationFrame(draw);return
-      }
-      pts.forEach((p, idx) => {
-        const ang = p.a + t * 0.8;
-        const x = c.width * 0.5 + Math.cos(ang) * p.r;
-        const y = c.height * 0.72 - p.h * 340;
-        ctx.fillStyle = idx % 3 === 0 ? '#ffd86b' : '#28c882';
-        ctx.beginPath();
-        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      this.rafId = requestAnimationFrame(draw);
+    // Project the same stage data on devices without usable WebGL2.
+    this.buildAllFormations(null);
+    if(this.opts.talismanUrl) this.sampleTalismanImage(this.opts.talismanUrl);
+    const sky = new Image();
+    sky.src = ASSETS.world.alpsNight;
+    const colors = new WeakMap<Float32Array, string[]>();
+    let lastFrame = 0;
+    c.onpointerdown = e => {
+      c.setPointerCapture(e.pointerId);
+      this.pointerId = e.pointerId;
+      this.dragging = true;
     };
-    this.rafId = requestAnimationFrame(draw);
+    c.onpointermove = e => {
+      if(this.dragging && this.pointerId === e.pointerId) this.rotY += e.movementX * .009;
+    };
+    c.onlostpointercapture = () => {this.dragging=false};
+    const draw = (now:number) => {
+      if(this.destroyed) return;
+      this.rafId = requestAnimationFrame(draw);
+      if(document.hidden || now - lastFrame < 40) return;
+      lastFrame = now;
+      const stage = this.currentStage;
+      const t = this.reduced ? 0 : now * .001;
+      const wide = c.clientWidth >= 1.2 * c.clientHeight;
+      const W = Math.round(760 * c.clientWidth / Math.max(1,c.clientHeight)), H=760;
+      if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+      ctx.fillStyle='#040715';
+      ctx.fillRect(0,0,W,H);
+      if(sky.naturalWidth){
+        const s = Math.max(W/sky.naturalWidth,H/sky.naturalHeight);
+        ctx.globalAlpha=.38;
+        ctx.drawImage(sky,(W-sky.naturalWidth*s)/2,(H-sky.naturalHeight*s)/2,sky.naturalWidth*s,sky.naturalHeight*s);
+        ctx.globalAlpha=1;
+      }
+      if(!this.dragging) this.rotY *= .88;
+      const face = stage==='constellation' ? this.portrait?.geometry : null;
+      const yaw = this.rotY + (face ? .07*Math.sin(t) : stage==='tree'? t*.17 : Math.sin(.4*t)*.3);
+      const ca = Math.cos(yaw),sa = Math.sin(yaw);
+      const cx=W*(wide ? .33:.5),cy=H*(wide ? .51:.445);
+      const unit=Math.min(W/(stage==='galaxy'?7.2:4.4), H*(wide ? .134:.108));
+      const cloud = (p:Float32Array, col:Float32Array, spark:boolean) => {
+        let rgb=colors.get(col);
+        if(!rgb){
+          rgb=[];
+          for(let k=0;k<col.length;k+=3){
+            const channel=(i:number)=>Math.min(255,Math.floor(255*Math.sqrt(Math.max(col[i],0))));
+            rgb.push('rgb('+channel(k)+','+channel(k+1)+','+channel(k+2)+')');
+          }
+          colors.set(col,rgb);
+        }
+        ctx.globalCompositeOperation=spark?'lighter':'source-over';
+        for(let i=0;i<rgb.length;i+=face?3:1){
+          const k=i*3, y=p[k+1], x=p[k]*ca+p[k+2]*sa, z=p[k+2]*ca-p[k]*sa;
+          const s=unit*10/Math.max(4,10-z);
+          const shimmer=.5+.5*Math.sin(i*37+t*2);
+          const r=face?2.12:spark?1+1.6*shimmer:3.4;
+          ctx.globalAlpha=face ? .88*Math.min(1,Math.max(0,(y+3.1)*2)):spark ? .18+shimmer*.6:.71;
+          ctx.fillStyle=rgb[i];
+          ctx.fillRect(cx+s*x,cy-y*s,r,r);
+        }
+        ctx.globalAlpha=1;
+        ctx.globalCompositeOperation='source-over';
+      };
+      if(face) cloud(face.getAttribute('position').array as Float32Array,face.getAttribute('tint').array as Float32Array,false);
+      else {
+        const body=this.bodyFormations![stage], sparks=this.sparkleFormations![stage];
+        cloud(body.pos,body.col,false);
+        cloud(sparks.pos,sparks.col,true);
+      }
+    };
+    this.rafId=requestAnimationFrame(draw);
   }
 
   public destroy(): void {
@@ -1770,6 +1868,8 @@ export class MiracleParticles3DEngine {
     this.sparkleGeo?.dispose();
     this.sparkleMat?.dispose();
     this.lifetime.abort();
+    this.orbit?.geometry.dispose()
+    this.orbit?.material.dispose()
     this.portrait?.geometry.dispose();
     this.portrait?.material.dispose();
     this.bgPoints?.geometry.dispose();

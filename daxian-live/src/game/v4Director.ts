@@ -180,6 +180,7 @@ export class V4StoryDirector {
         {
           onSound: (sfx) => this.host.onSound(sfx),
           onProgressChange: (p) => this.patchProgress(p),
+          score:this.host.score,
           onTalismanAdded: (url, lbl) => this.host.onTalismanAdded(url, lbl),
           onMoment: (m) => this.host.onMoment(m),
           onComplete: () => this.advanceTo('act2_la'),

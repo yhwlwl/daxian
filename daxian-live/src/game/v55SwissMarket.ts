@@ -441,7 +441,9 @@ export class V55SwissMarket {
     this.rafId = requestAnimationFrame(this.loop);
   };
 
+  private guessLift = 0;
   private update(dt: number): void {
+    this.guessLift += ((this.phase === 'guess' ? 1 : 0) - this.guessLift) * Math.min(1, dt * 9);
     const springDt = Math.min(0.05, dt);
     this.totalAge += dt;
     this.phaseAge += dt;
@@ -904,11 +906,13 @@ export class V55SwissMarket {
       : -this.cameraPan * Math.min(48, w * 0.08);
     const heroPanShift = isWalkingAway ? 0 : fgPanShift;
     const counterY = h * MARKET_LAYOUT.counterLineYRatio;
-    const heroBaseY = h * MARKET_LAYOUT.heroBaselineRatio;
+    const wide = w > h * 1.2;
+    const heroBaseY = h * MARKET_LAYOUT.heroBaselineRatio -
+      (wide ? 0 : this.guessLift * Math.max(38, 134 - h * .09));
 
     const hasCounterImg = this.imgCounterFg.complete && this.imgCounterFg.naturalWidth > 0;
     const cw = hasCounterImg
-      ? Math.min(w * 1.06, Math.max(w * 0.96, h * 0.90))
+      ? Math.min(h * 1.06, w * 1.06, Math.max(w * 0.96, h * 0.90))
       : w * 0.88;
     const ch = hasCounterImg
       ? (cw * this.imgCounterFg.naturalHeight) / this.imgCounterFg.naturalWidth
@@ -1011,7 +1015,29 @@ export class V55SwissMarket {
     unit: number
   ): void {
     const c = this.ctx;
-    const npcSize = Math.max(76, Math.min(132, layout.bgWidth * 0.088));
+    const npcSize = Math.min(this.h * .16, Math.max(76, Math.min(132, layout.bgWidth * 0.083)));
+    const shelf = (x: number, y: number) => {
+      c.save();
+      c.translate(x, y - npcSize * .13);
+      c.scale(npcSize, npcSize);
+      const oak = c.createLinearGradient(0, 0, 0, .125);
+      oak.addColorStop(0, '#f7c18c');
+      oak.addColorStop(.12, '#9c5635');
+      oak.addColorStop(.35, '#44251b');
+      oak.addColorStop(.52, '#8c4e2f');
+      oak.addColorStop(1, '#502a1a');
+      c.fillStyle = oak;
+      c.beginPath();
+      c.roundRect(-.55, 0, 1.1, .14, .024);
+      c.fill();
+      c.fillStyle = '#e0a568';
+      for (const k of [-.46,.46]) {
+        c.beginPath();
+        c.arc(k,.082,.012,0,2*Math.PI);
+        c.fill();
+      }
+      c.restore();
+    };
 
     // 1. Sausage Uncle (left)
     const sx = layout.bgLeft + layout.bgWidth * MARKET_LAYOUT.stalls.sausage.xNorm;
@@ -1045,6 +1071,8 @@ export class V55SwissMarket {
     }
     drawSmoothSprite(c, this.v55Frames.npc_scarf, gFrame, gx, gy, npcSize, 0.96, { loop: false });
 
+    shelf(gx, gy);
+
     // 3. Nutcracker Grandpa (right)
     const nx = layout.bgLeft + layout.bgWidth * MARKET_LAYOUT.stalls.nutcracker.xNorm;
     const ny = layout.bgTop + layout.bgHeight * MARKET_LAYOUT.stalls.nutcracker.yNorm;
@@ -1066,6 +1094,7 @@ export class V55SwissMarket {
       nFrame = this.observePulseAge < 1.1 ? 1 : 2;
     }
     drawSmoothSprite(c, this.v55Frames.npc_nutcracker, nFrame, nx, ny, npcSize, 0.96, { loop: false });
+    shelf(nx, ny);
   }
 
   private drawVendor(vx: number, vy: number, size: number): void {
@@ -1545,7 +1574,7 @@ export class V55SwissMarket {
   private renderHotspots(): void {
     const active = this.phase === 'guess' && !this.guessLocked;
     const bucketPan = Math.round(this.cameraPan * 4);
-    const key = active ? `1_${bucketPan}` : '0';
+    const key = active ? `1_${bucketPan}_${this.w}_${this.h}` : '0';
     if (key === this.lastHotspotsKey) return;
     this.lastHotspotsKey = key;
 

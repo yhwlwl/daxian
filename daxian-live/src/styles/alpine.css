@@ -68,6 +68,7 @@
   pointer-events: none;
 }
 .vistaTools button,
+.vistaRestart button,
 .vistaPreview button,
 .vistaPreview a,
 .valleyRetry,
@@ -246,7 +247,7 @@
     animation: none;
   }
 }
-@media (max-height: 520px) and (orientation: landscape) {
+@media (min-aspect-ratio: 6/5) {
   .live-shell:has(> .v4-act5-overlay) {
     height: 100dvh;
     width: 100vw;
@@ -254,9 +255,31 @@
     border: 0;
     border-radius: 0;
   }
-  .v4-act5-overlay .v4-act5-stage {
-    width: 63%;
+  .v4-act5-overlay .v4-act5-hud {
+    background: linear-gradient(90deg, transparent 54%, rgba(6, 11, 24, 0.4));
   }
+  .v4-act5-stage .watchers {
+    bottom: 6%;
+    height: 13%;
+  }
+  .v4-act5-overlay .a5-bottom-panel {
+    margin-bottom: 4vh;
+  }
+  .valleyCaption {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    padding: 7px 12px;
+  }
+  .valleyCaption,
+  .vistaLine {
+    font-size: 13px;
+  }
+  .vistaTools nav {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .vistaOptions {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 50px);
+  }
+
   .v4-act5-overlay .a5-bottom-panel {
     align-self: flex-end;
     width: 38%;
@@ -278,5 +301,58 @@
   }
 }
 
-.alpineView.sanctuary { background-image:url('/assets/v56b/tall.webp') }
-@media(orientation:landscape){.alpineView.sanctuary{background-image:url('/assets/v56b/wide.webp')}}
+.alpineView.sanctuary {
+  background-image: url('/assets/v56b/tall.webp');
+}
+@media (orientation: landscape) {
+  .alpineView.sanctuary {
+    background-image: url('/assets/v56b/wide.webp');
+  }
+}
+.v4-act5-overlay .watchers,
+.v4-act5-hud .a5-bottom-panel,
+.a5-top-bar .a5-stage-pill,
+.a5-step-dots {
+  transition: opacity 0.55s ease;
+}
+.star-flight .a5-bottom-panel,
+.star-flight .watchers,
+.star-flight .a5-stage-pill,
+.star-flight .a5-step-dots {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+.vistaRestart {
+  margin: auto;
+  width: min(86vw, 342px);
+  padding: 25px;
+  background: linear-gradient(150deg, #21374bea, #11202bea);
+  border: 1px solid #ffe2ad61;
+  border-radius: 24px;
+  color: #ffebc6;
+  box-shadow: 0 22px 80px #06132861;
+  text-align: center;
+}
+.vistaRestart::backdrop {
+  background: #081b344d;
+  backdrop-filter: blur(7px);
+}
+.vistaRestart h2 {
+  font: 600 21px serif;
+}
+.vistaRestart p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #fff9ee;
+  margin: 13px 0 20px;
+}
+.vistaRestart form > div {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+.vistaRestart button[value='cancel'] {
+  background: #fce2ae;
+  color: #272037;
+}

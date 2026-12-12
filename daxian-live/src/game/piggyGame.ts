@@ -168,8 +168,8 @@ export class PiggyGameOverlay {
 
     const subtitle =
       this.round === 1
-        ? '六只盲盒位置已开局锁死！凭直觉揪出【小红猪】吧！'
-        : '加赛局！四只盲盒已锁死，凭直觉揪出【柠檬猪】！';
+        ? '小红猪藏好了。大仙，猜它躲在哪一只？'
+        : '加赛一局！这回换柠檬猪来躲。';
 
     this.root.innerHTML = `
       <div class="piggy-panel" role="dialog" aria-label="每日猜猪盲盒">
@@ -190,7 +190,7 @@ export class PiggyGameOverlay {
               ? '<button type="button" class="btn-gold small" data-action="next">🍋 再战：找柠檬猪！</button>'
               : this.finishedRound
               ? '<button type="button" class="btn-gold small" data-action="done">收摊回直播间</button>'
-              : '<span class="piggy-lock-tag">🔒 盒位已锁 · 收起可续玩</span>'
+              : '<span class="piggy-lock-tag">收起来也能接着猜</span>'
           }
         </div>
       </div>

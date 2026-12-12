@@ -464,7 +464,7 @@ export class BroadcastSimulation {
       this.setPersistentGuide({
         id: 'guide-act1-shake',
         from: '谭道友',
-        text: '先摇支签热热身，第一位观众快到了。',
+        text: '摇一支今晚的开场签。',
         escalatedText: '点左下角发光的签筒，或者直接点右边按钮摇签。',
         actionLabel: '🎋 摇一签',
         propHint: 'shaker',
@@ -1055,7 +1055,7 @@ export class BroadcastSimulation {
       this.setPersistentGuide({
         id: 'guide-act1-shake',
         from: '谭道友',
-        text: '先摇支签热热身，第一位观众快到了。',
+        text: '摇一支今晚的开场签。',
         escalatedText: '点左下角发光的签筒，或点右边按钮摇签。',
         actionLabel: '🎋 摇一签',
         propHint: 'shaker',
@@ -1110,7 +1110,7 @@ export class BroadcastSimulation {
         from: '谭道友',
         text: hasPaused
           ? '刚才那局猜猪进度留着呢，接着翻？'
-          : '六个盲盒摆好了，来把《每日猜猪》？',
+          : '凭直觉挑一只，找找小红猪。',
         escalatedText: '点桌角发光的小红猪或右侧按钮开盒。',
         actionLabel: hasPaused ? '🐷 继续猜猪' : '🐷 每日猜猪',
         propHint: 'piggy',
@@ -1205,7 +1205,7 @@ export class BroadcastSimulation {
       this.setPersistentGuide({
         id: 'guide-act8-finale',
         from: '谭道友',
-        text: '替大家算了一晚上，压轴这卦该给自己算了吧——今晚咱们飞出去看看？',
+        text: '今晚最后一卦，轮到大仙自己了。',
         escalatedText: '点右侧「压轴自算」，先给自己摇一卦。',
         actionLabel: '压轴自算',
         persistent: true,
@@ -1476,13 +1476,13 @@ export class BroadcastSimulation {
         tag: '每日猜猪',
         mood: 'happy',
         blurred: false,
-        sealedSecretLabel: '🔒 六盒位置已锁',
+        sealedSecretLabel: '小红猪藏好了',
         secretRevealed: false,
         talismanSlappedUrl: this.tan.isSealed()
           ? this.tan.state.sealedTalismanUrl || undefined
           : undefined,
         speakingUntil: Date.now() + 3000,
-        lastLine: `${this.tan.callDaxian()}，六个盲盒我都锁好了，开翻吧。`,
+        lastLine: `${this.tan.callDaxian()}，这回你先挑哪只？`,
         turns: 0,
         probesUsed: 0,
         resolved: false,
@@ -2907,7 +2907,7 @@ export class BroadcastSimulation {
       if (parsed.globalIntents.askSurrender) {
         this.callerSpeak('服了服了，大仙今晚直觉还挺准。', 'laughing');
       } else {
-        this.callerSpeak('刚挺好玩的，点「挂麦下一位」就能接下一个了。', 'laughing');
+        this.callerSpeak('哈哈哈哈谢谢大仙，我先撤啦，麦让给下一位！', 'laughing');
       }
       return;
     }
@@ -3223,7 +3223,7 @@ export class BroadcastSimulation {
         );
         return;
       }
-      this.callerSpeak('刚挺好玩的，点「挂麦下一位」就能接下一个了。', 'laughing');
+      this.callerSpeak('哈哈哈哈谢谢大仙，我先撤啦，麦让给下一位！', 'laughing');
       return;
     }
 

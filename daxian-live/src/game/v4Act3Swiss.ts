@@ -119,7 +119,8 @@ export class V4Act3SwissOverlay {
   }
 
   private syncMuteButton(muted: boolean): void {
-    this.muteBtn.textContent = muted ? '已静音' : '声音开';
+    this.muteBtn.textContent = muted ? '开启声音' : '静音';
+    this.muteBtn.setAttribute('aria-label', this.muteBtn.textContent);
     this.muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
   }
 

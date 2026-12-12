@@ -26,7 +26,7 @@ export class V4Act6BloomOverlay {
     this.root.onpointerdown = (e) => e.stopPropagation();
     container.appendChild(this.root);
     this.cb.score?.('quiet');
-    preloadValley();
+    preloadValley(!opts.letterOnly);
     if (opts.stage) this.dawn(opts.stage);
     else this.openLetter();
   }

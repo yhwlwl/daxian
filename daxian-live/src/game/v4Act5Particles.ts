@@ -68,6 +68,7 @@ export class V4Act5ParticlesOverlay {
   private supernovaTimer = 0;
   private buttonTimer = 0;
   private waitForStars = 0;
+  private flyFrame = 0;
 
   constructor(
     container: HTMLElement,
@@ -166,7 +167,7 @@ export class V4Act5ParticlesOverlay {
         <div class="a5-whisper">
           ${
             this.talismanDissolved
-              ? '还记得开播前那卦吗？既然还没到花开的季节，本仙先把星河借过来。划过夜空可以牵引星流。'
+              ? '还记得出门前给自己摇的那卦吗？既然还没到花开的季节，本仙先把星河借过来。划过夜空可以牵引星流。'
               : '阳台门推开的一刻，那张亲笔符在雪山月色下散成了满天星尘…'
           }
         </div>
@@ -231,10 +232,7 @@ export class V4Act5ParticlesOverlay {
       mute.textContent = this.cb.onToggleMute?.() ? '开启声音' : '静音';
     });
     const next = this.hudSlot.querySelector<HTMLButtonElement>('.a5-cta');
-    if (
-      next &&
-      (this.stage === 'constellation' || this.stage === 'gift' || (this.stage === 'tree' && !this.photoSaved))
-    ) {
+    if (next && (this.stage === 'gift' || (this.stage === 'tree' && !this.photoSaved))) {
       next.disabled = true;
       clearTimeout(this.buttonTimer);
       this.buttonTimer = window.setTimeout(
@@ -263,20 +261,41 @@ export class V4Act5ParticlesOverlay {
       this.canvasHost.appendChild(watchers);
       this.waitForStars = window.setTimeout(() => {
         if (this.stage !== 'constellation' || this.engine?.portraitReady) return;
+        this.root.classList.remove('star-flight');
         const text = this.hudSlot.querySelector('.a5-whisper')!;
         text.innerHTML = '<button type="button" class="btn-ghost">重新加载星光</button>';
         text.querySelector('button')!.onclick = async () => {
           await this.engine?.retryPortrait();
-          if (this.engine?.portraitReady) text.textContent = '轻拖转动，松手让星光归位。';
+          if (this.engine?.portraitReady) {
+            text.textContent = '轻拖转动，松手让星光归位。';
+            this.root.classList.add('star-flight');
+          }
         };
       }, 3000);
       this.cb.onSound?.('magic');
       this.engine?.transitionTo('constellation', 0.56);
+      this.cb.score?.('reveal');
       this.cb.onMoment?.('在雪山夜空认出了戴着粗框眼镜的大仙兔');
       this.renderHud();
+      this.root.classList.add('star-flight');
+      let last = 0;
+      const update = () => {
+        if (!this.engine || this.stage !== 'constellation') return;
+        const age = this.engine.revealClock;
+        if (age >= 2.18 && last < 2.18 && age < 3) this.cb.onSound?.('glint');
+        if (age >= 5.6 && last < 5.6 && age < 6.5) this.cb.onSound?.('christmas');
+        last = age;
+        if (this.engine.portraitReady && this.engine.starRevealed) {
+          this.root.classList.remove('star-flight');
+          return;
+        }
+        this.flyFrame = requestAnimationFrame(update);
+      };
+      update();
     });
 
     this.hudSlot.querySelector('#a5NextTreeBtn')?.addEventListener('click', () => {
+      this.root.classList.remove('star-flight');
       this.canvasHost.querySelector('.watchers')?.remove();
       this.cb.score?.('carol');
       this.stage = 'tree';
@@ -419,6 +438,7 @@ export class V4Act5ParticlesOverlay {
     });
 
     this.hudSlot.querySelector('#a5LabHangAll')?.addEventListener('click', () => {
+      this.root.classList.remove('star-flight');
       this.canvasHost.querySelector('.watchers')?.remove();
       this.cb.score?.('carol');
       this.stage = 'tree';
@@ -446,6 +466,7 @@ export class V4Act5ParticlesOverlay {
   }
 
   public destroy(): void {
+    cancelAnimationFrame(this.flyFrame);
     clearTimeout(this.dissolveTimer);
     clearTimeout(this.buttonTimer);
     clearTimeout(this.waitForStars);

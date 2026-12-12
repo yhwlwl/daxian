@@ -1189,7 +1189,7 @@ export class V55SnowTrain {
 
     // Near Layer (1.25x): Fast passing snow-laden pines & rail fence silhouettes
     if (this.imgFgTrees.complete && this.imgFgTrees.naturalWidth > 0) {
-      this.drawTilingLayer(this.imgFgTrees, wx, wy, ww, wh, this.routeDist * 1.25 * ww + yawPx * 1.2, true);
+      this.drawTilingLayer(this.imgFgTrees, wx, wy, ww, wh, this.routeDist * 1.25 * ww + yawPx * 1.2);
     }
 
     // Crisp winter stars / drifting snowflakes outside window
@@ -1279,7 +1279,7 @@ export class V55SnowTrain {
     const rPos = this.cabToScreen(TRAIN_LAYOUT.daxianSeat.x, TRAIN_LAYOUT.daxianSeat.y);
     const pPos = this.cabToScreen(TRAIN_LAYOUT.penguinSeat.x, TRAIN_LAYOUT.penguinSeat.y);
     const rx = rPos.x;
-    const ry = rPos.y;
+    const ry = rPos.y + 0.013 * g.cabH;
     const px = pPos.x;
     const py = pPos.y;
     const rSize = Math.min(180, g.cabW * 0.34);
@@ -1505,7 +1505,7 @@ export class V55SnowTrain {
   private drawInteriorPiggy(unit: number): void {
     const c = this.ctx;
     const g = this.computeCabinGeometry();
-    const pigSize = Math.min(110, g.cabW * 0.21);
+    const pigSize = Math.min(94, g.cabW * 0.177);
     let pFrame = 7;
     let normX: number = TRAIN_LAYOUT.heaterVent.x;
     let normY: number = TRAIN_LAYOUT.heaterVent.y;

@@ -1,14 +1,10 @@
 import { ASSETS } from './assets';
 import { TalismanDrawer } from './talisman';
-import { drawSmoothSprite } from './v54Animator';
-import {
-  BroadcastChronicle,
-  BroadcastStats,
-  TanState,
-  V4StoryProgress,
-} from '../types';
+import { PortalFlight } from './portalFlight';
+import { BroadcastChronicle, BroadcastStats, TanState, V4StoryProgress } from '../types';
 
 export interface V4Act1Callbacks {
+  score?: (s: string) => void;
   onSound?: (sfx: 'shaker' | 'glint' | 'magic' | 'christmas' | 'stamp' | 'mic' | 'boing' | 'burp') => void;
   onProgressChange: (patch: Partial<V4StoryProgress>) => void;
   onTalismanAdded: (dataUrl: string, label: string) => void;
@@ -55,6 +51,14 @@ export class V4Act1Overlay {
   // overlay must also be visible here before the next act fetches a new snapshot.
   private newlyDrawnTalismanUrl: string | null = null;
   private warping = false;
+  private skies?: HTMLImageElement[];
+  private loadSkies() {
+    return (this.skies ??= ['v57/sky', 'v54/coast_aerial', 'v54/coast_aerial_portrait'].map((path) => {
+      const img = new Image();
+      img.src = './assets/' + path + '.webp';
+      return img;
+    }));
+  }
   private rafId = 0;
   private ritualTimers: number[] = [];
   private destroyed = false;
@@ -65,7 +69,7 @@ export class V4Act1Overlay {
     stats: BroadcastStats,
     tan: TanState,
     chronicle: BroadcastChronicle,
-    cb: V4Act1Callbacks
+    cb: V4Act1Callbacks,
   ) {
     this.progress = progress;
     this.stats = stats;
@@ -142,8 +146,9 @@ export class V4Act1Overlay {
 
   private renderSelfDivine(): void {
     const rolled = this.progress.act1DivinationLine;
-    const picked = SELF_DIVINATION_OUTCOMES.find((item) => item.id === this.progress.act1FortuneId)
-      || (rolled ? SELF_DIVINATION_OUTCOMES.find((item) => rolled.includes(item.title)) : undefined);
+    const picked =
+      SELF_DIVINATION_OUTCOMES.find((item) => item.id === this.progress.act1FortuneId) ||
+      (rolled ? SELF_DIVINATION_OUTCOMES.find((item) => rolled.includes(item.title)) : undefined);
     this.root.innerHTML = `
       <div class="v4-act1-backdrop"></div>
       <div class="v4-act1-card">
@@ -185,8 +190,7 @@ export class V4Act1Overlay {
 
     const doShake = () => {
       this.cb.onSound?.('shaker');
-      const pick =
-        SELF_DIVINATION_OUTCOMES[Math.floor(Math.random() * SELF_DIVINATION_OUTCOMES.length)];
+      const pick = SELF_DIVINATION_OUTCOMES[Math.floor(Math.random() * SELF_DIVINATION_OUTCOMES.length)];
       const line = `${pick.rank} · ${pick.title}｜${pick.line}`;
       this.progress.act1DivinationLine = line;
       this.progress.act1FortuneId = pick.id;
@@ -260,9 +264,11 @@ export class V4Act1Overlay {
   }
 
   private later(delay: number, action: () => void): void {
-    this.ritualTimers.push(window.setTimeout(() => {
-      if (!this.destroyed) action();
-    }, delay));
+    this.ritualTimers.push(
+      window.setTimeout(() => {
+        if (!this.destroyed) action();
+      }, delay),
+    );
   }
 
   private renderRitual(): void {
@@ -270,13 +276,14 @@ export class V4Act1Overlay {
     const showPenguin = step !== 'eyes';
     const rabbitFrame = step === 'eyes' ? '02' : step === 'summon' ? '05' : step === 'burp' ? '06' : '03';
     const penguinFrame = step === 'summon' ? '01' : step === 'burp' ? '02' : '01';
-    const line = step === 'eyes'
-      ? '谭道友：规矩很简单，先闭上眼睛，心里默念——“谭企鹅吃得多”。越真诚越灵。'
-      : step === 'summon'
-        ? '大仙：哇靠，我已经看到谭企鹅了……他咋这么肥。'
-        : step === 'mantra'
-          ? '谭道友：别分心，再默念一句“我要做神”。等你听见他吃饱打嗝，就吉时已到。'
-          : '';
+    const line =
+      step === 'eyes'
+        ? '谭道友：规矩很简单，先闭上眼睛，心里默念——“谭企鹅吃得多”。越真诚越灵。'
+        : step === 'summon'
+          ? '大仙：哇靠，我已经看到谭企鹅了……他咋这么肥。'
+          : step === 'mantra'
+            ? '谭道友：别分心，再默念一句“我要做神”。等你听见他吃饱打嗝，就吉时已到。'
+            : '';
     this.root.innerHTML = `
       <div class="v4-act1-backdrop"></div>
       <div class="v54-ritual-scene" id="v54RitualScene" style="background-image:linear-gradient(180deg,rgba(30,15,10,.27),rgba(25,13,10,.62)),url('./assets/studio_bg_cutout.png')">
@@ -368,6 +375,7 @@ export class V4Act1Overlay {
   }
 
   private renderTalismanCast(): void {
+    this.loadSkies();
     const talismanUrl = this.getLatestTalismanUrl();
     this.root.innerHTML = `
       <div class="v4-act1-backdrop"></div>
@@ -414,32 +422,57 @@ export class V4Act1Overlay {
         () => {
           this.activeDrawer = null;
         },
-        { onUseBlank: () => { this.activeDrawer = null; if (!this.warping) void this.runSpatialWarpTransition(); } }
+        {
+          onUseBlank: () => {
+            this.activeDrawer = null;
+            if (!this.warping) void this.runSpatialWarpTransition();
+          },
+        },
       );
     });
 
-    const cast = () => { if (!this.warping) void this.runSpatialWarpTransition(); };
+    const cast = () => {
+      if (!this.warping) void this.runSpatialWarpTransition();
+    };
     this.root.querySelector('#act1CastWarpBtn')?.addEventListener('click', cast);
     this.root.querySelector('.v4-cast-talisman-img')?.addEventListener('click', cast);
   }
 
-  /** Smooth Canvas spatial portal opening & 60 FPS three-traveler entry into LA coast */
+  /** Flight from the studio into the Los Angeles arrival */
   private async runSpatialWarpTransition(): Promise<void> {
     this.warping = true;
     const button = this.root.querySelector('#act1CastWarpBtn') as HTMLButtonElement | null;
-    if (button) { button.disabled = true; button.textContent = '正在赶往加州海边…'; }
-    const urls = ['./assets/v54/coast.webp', './assets/studio_bg_cutout.png',
+    if (button) {
+      button.disabled = true;
+      button.textContent = '正在赶往加州海边…';
+    }
+    const urls = [
+      './assets/v54/coast.webp',
+      './assets/studio_bg_cutout.png',
       ...['rabbit_walk', 'penguin_walk', 'pig_run'].flatMap((folder) =>
-        Array.from({ length: 8 }, (_, i) => `./assets/v54/${folder}/${String(i + 1).padStart(2, '0')}.webp`))];
+        Array.from({ length: 8 }, (_, i) => `./assets/v54/${folder}/${String(i + 1).padStart(2, '0')}.webp`),
+      ),
+    ];
     let loaded: HTMLImageElement[];
     try {
-      loaded = await Promise.all(urls.map((url) => new Promise<HTMLImageElement>((resolve, reject) => {
-        const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('asset load failed')); img.src = url;
-      })));
+      loaded = await Promise.all(
+        urls.map(
+          (url) =>
+            new Promise<HTMLImageElement>((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => resolve(img);
+              img.onerror = () => reject(new Error('asset load failed'));
+              img.src = url;
+            }),
+        ),
+      );
     } catch {
       if (this.destroyed) return;
       this.warping = false;
-      if (button) { button.disabled = false; button.textContent = '海边信号还没连上，点此重试'; }
+      if (button) {
+        button.disabled = false;
+        button.textContent = '海边信号还没连上，点此重试';
+      }
       return;
     }
     if (this.destroyed) return;
@@ -460,160 +493,61 @@ export class V4Act1Overlay {
     }
     canvas.classList.remove('hidden');
 
-    const rect = this.root.getBoundingClientRect();
-    const w = Math.max(1, Math.round(rect.width || 390));
-    const h = Math.max(1, Math.round(rect.height || 844));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       this.finishAct1();
       return;
     }
-
-    const talImg = new Image();
-    const talUrl = this.getLatestTalismanUrl();
-    if (talUrl) talImg.src = talUrl;
-
-    let elapsed = 0;
-    let last = performance.now();
-    const duration = 3900;
-
+    const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const tal = new Image(),
+      src = this.getLatestTalismanUrl();
+    if (src) tal.src = src;
+    const [sky, ...aerial] = this.loadSkies();
+    await Promise.race([
+      Promise.allSettled([sky, ...aerial, ...(src ? [tal] : [])].map((img) => img.decode())),
+      new Promise((resolve) => window.setTimeout(resolve, 1500)),
+    ]);
+    if (this.destroyed) return;
+    const shot = new PortalFlight(
+      studio,
+      sky,
+      aerial.map((i) => (i.naturalWidth ? i : coast)),
+      travelers,
+      tal,
+    );
+    this.cb.score?.('flight');
+    let t = 0,
+      prev = 0;
     const frame = (now: number) => {
-      if (document.hidden) { last = now; this.rafId = requestAnimationFrame(frame); return; }
-      elapsed += Math.min(200, Math.max(0, now - last));
-      last = now;
-      const t = Math.min(1, elapsed / duration);
-      const portalT = Math.max(0, Math.min(1, (t - 0.14) / 0.86));
-      const ease = portalT * portalT * (3 - 2 * portalT);
-
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, w, h);
-
-      // Retain studio interior beneath the opening portal
-      if (studio.complete && studio.naturalWidth > 0) {
-        const studioScale = Math.max(w / studio.naturalWidth, h / studio.naturalHeight);
-        const sw = studio.naturalWidth * studioScale, sh = studio.naturalHeight * studioScale;
-        ctx.drawImage(studio, (w - sw) / 2, (h - sh) / 2, sw, sh);
-      }
-
-      const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 10, w * 0.5, h * 0.48, h * 0.72);
-      bgGrad.addColorStop(0, `rgba(255, 232, 165, ${0.20 + ease * 0.65})`);
-      bgGrad.addColorStop(0.45, `rgba(220, 125, 45, ${0.32 + ease * 0.48})`);
-      bgGrad.addColorStop(1, `rgba(18, 11, 24, ${0.55 + ease * 0.35})`);
-      ctx.globalAlpha = Math.min(0.88, 0.14 + ease * 0.74);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalAlpha = 1;
-
-      const cx = w * 0.5;
-      const cy = h * 0.48;
-      const opening = Math.max(8, Math.max(w, h) * (0.02 + ease * 0.78));
-
-      // Coast preview visible inside portal circle (aligned to landing left side)
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.beginPath();
-      ctx.arc(0, 0, opening, 0, Math.PI * 2);
-      ctx.clip();
-      if (coast.complete && coast.naturalWidth > 0) {
-        const coastScale = Math.max(h / coast.naturalHeight, (opening * 2) / coast.naturalHeight);
-        const cw = coast.naturalWidth * coastScale, ch = coast.naturalHeight * coastScale;
-        ctx.drawImage(coast, -w * 0.5, -h * 0.48, cw, ch);
-      }
-      ctx.restore();
-
-      // Spiraling light rings framing the portal edge
-      ctx.save();
-      ctx.translate(cx, cy);
-      for (let i = 0; i < 14; i++) {
-        const ringPhase = (i / 14 + t * 1.9) % 1;
-        const radius = opening * (0.88 + ringPhase * 0.35);
-        ctx.save();
-        ctx.rotate(t * 4.8 + i * 0.45);
-        ctx.strokeStyle = i % 2 === 0
-          ? `rgba(255, 224, 130, ${(1 - ringPhase) * 0.75})`
-          : `rgba(120, 225, 255, ${(1 - ringPhase) * 0.52})`;
-        ctx.lineWidth = 2 + (1 - ringPhase) * 3.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, radius, 0, Math.PI * 1.35);
-        ctx.stroke();
-        ctx.restore();
-      }
-      ctx.restore();
-
-      // Three travelers walk smoothly WITH velocity-driven 60fps strides right INTO the portal
-      if (t >= 0.22 && t < 0.94) {
-        const enter = Math.max(0, Math.min(1, (t - 0.22) / 0.64));
-        const unit = Math.min(w / 390, h / 650, 1.5);
-        const stride = (elapsed * 0.009) * 8;
-        const specs = [
-          { x0: w * 0.22, y0: h * 0.80, size: 148, foot: 0.97, delay: 0.0 },
-          { x0: w * 0.74, y0: h * 0.81, size: 112, foot: 0.95, delay: 0.08 },
-          { x0: w * 0.14, y0: h * 0.84, size: 92, foot: 0.84, delay: 0.15 },
-        ];
-        // Clip characters into expanding portal after crossing portal plane
-        specs.forEach((sp, i) => {
-          const p = Math.max(0, Math.min(1, (enter - sp.delay) / (1 - sp.delay)));
-          const pe = p * p * (3 - 2 * p);
-          const ax = sp.x0 + (cx + (i - 1) * 16 * (1 - pe) - sp.x0) * pe;
-          const ay = sp.y0 + (cy + 36 * (1 - pe) - sp.y0) * pe;
-          const sz = sp.size * unit * (1 - 0.62 * pe);
-          const alpha = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
-          drawSmoothSprite(ctx, travelers[i], stride + i * 1.7, ax, ay, sz, sp.foot, {
-            alpha,
-            stepBounceAmp: 5 * unit * (1 - pe * 0.5),
-            stridePhase: stride + i * 1.7,
-            breathPhase: elapsed * 0.003 + i,
-            drawShadow: pe < 0.55,
-          });
-        });
-      }
-
-      // Floating glowing talisman rising to ignite portal then dissolving into sparkles
-      const talT = Math.min(1, t / 0.34);
-      const talEase = talT * talT * (3 - 2 * talT);
-      const talFade = t < 0.30 ? 1 : Math.max(0, 1 - (t - 0.30) / 0.22);
-      if (talFade > 0.01) {
-        const ty = h * 0.72 + (cy - h * 0.72) * talEase;
-        const scale = 0.56 - talEase * 0.24;
-        ctx.save();
-        ctx.translate(cx, ty);
-        ctx.rotate(t * Math.PI * 1.6);
-        ctx.globalAlpha = talFade;
-        ctx.shadowColor = 'rgba(255, 214, 110, 0.85)';
-        ctx.shadowBlur = 18;
-        const tw = 150 * scale;
-        const th = 225 * scale;
-        if (talUrl && talImg.complete && talImg.naturalWidth > 0) {
-          ctx.drawImage(talImg, -tw * 0.5, -th * 0.5, tw, th);
-        } else {
-          ctx.fillStyle = '#f2ce70';
-          ctx.fillRect(-tw * 0.5, -th * 0.5, tw, th);
-        }
-        ctx.restore();
-      }
-
-      // Caption near bottom
-      ctx.font = '800 15px "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = `rgba(255, 250, 232, ${Math.min(1, t * 2.4)})`;
-      ctx.fillText(t < 0.58 ? '空间扭曲中 · 切入户外特别直播' : '即将抵达 · 洛杉矶海滨', w * 0.5, h * 0.84);
-
-      if (t > 0.78) {
-        const flash = (t - 0.78) / 0.22;
-        ctx.fillStyle = `rgba(255, 210, 145, ${flash * 0.24})`;
-        ctx.fillRect(0, 0, w, h);
-      }
-      ctx.restore();
-
-      if (t < 1) {
+      if (this.destroyed) return;
+      if (document.hidden) {
+        prev = 0;
         this.rafId = requestAnimationFrame(frame);
-      } else {
-        this.finishAct1();
+        return;
       }
+      const w = canvas.clientWidth || innerWidth,
+        h = canvas.clientHeight || innerHeight;
+      const dpr = Math.min(2, devicePixelRatio, 1800 / Math.max(w, h));
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const dt = prev ? Math.min(0.1, (now - prev) / 1000) : 0;
+      prev = now;
+      if (!reduced) {
+        for (const [cue, sound] of [
+          [1.4, 'glint'],
+          [3.33, 'boing'],
+          [4.92, 'magic'],
+          [7.97, 'glint'],
+        ] as const)
+          if (t < cue && t + dt >= cue) this.cb.onSound?.(sound);
+      }
+      t += dt;
+      shot.draw(ctx, w, h, t, reduced);
+      if (t < (reduced ? 3.2 : 10.9)) this.rafId = requestAnimationFrame(frame);
+      else this.finishAct1();
     };
     this.rafId = requestAnimationFrame(frame);
   }
@@ -625,14 +559,11 @@ export class V4Act1Overlay {
   }
 
   private escapeHtml(str: string): string {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   public destroy(): void {
+    if (this.warping) this.cb.score?.('quiet');
     this.destroyed = true;
     this.ritualTimers.forEach((id) => window.clearTimeout(id));
     cancelAnimationFrame(this.rafId);
