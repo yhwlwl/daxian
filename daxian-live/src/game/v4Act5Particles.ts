@@ -114,7 +114,7 @@ export class V4Act5ParticlesOverlay {
 
     this.engine = new MiracleParticles3DEngine(this.canvasHost, {
       talismanUrl: talUrl,
-      initialStage: initial3DStage,
+      initialStage: initial3DStage === 'constellation' ? 'galaxy' : initial3DStage,
       palette: this.palette,
     });
 
@@ -123,11 +123,14 @@ export class V4Act5ParticlesOverlay {
         this.hungIds.add(o.id);
         this.engine?.hangOrnament(o, i);
       });
+    } else if (this.opts.initialStage === 'constellation') {
+      this.enterConstellation();
+      return;
     } else if (this.opts.fromBalconyStardust) {
       // Seamless continuation from V5.6A balcony stardust river directly into existing Milky Way Galaxy!
       this.cb.onSound?.('glint');
       this.engine?.triggerBurstSpin();
-    } else {
+    } else if (!this.opts.initialStage) {
       // Hold player's glowing 3D talisman over moonlit Alps briefly, then dissolve into Milky Way!
       this.cb.onSound?.('magic');
       this.dissolveTimer = window.setTimeout(() => {
@@ -247,58 +250,61 @@ export class V4Act5ParticlesOverlay {
     this.bindStoryHudEvents();
   }
 
+  private enterConstellation(): void {
+    clearTimeout(this.dissolveTimer);
+    this.talismanDissolved = true;
+    this.stage = 'constellation';
+    const watchers = document.createElement('div');
+    watchers.className = 'watchers';
+    watchers.innerHTML =
+      '<img alt="" src="./assets/v54/rabbit_act/04.webp"><img alt="" src="./assets/v54/penguin_point/04.webp"><img alt="" src="./assets/v54/pig_sniff/05.webp">';
+    this.canvasHost.appendChild(watchers);
+    this.waitForStars = window.setTimeout(() => {
+      if (this.stage !== 'constellation' || this.engine?.portraitReady) return;
+      this.root.classList.remove('star-flight');
+      const text = this.hudSlot.querySelector('.a5-whisper')!;
+      text.innerHTML = '<button type="button" class="btn-ghost">重新加载星光</button>';
+      text.querySelector('button')!.onclick = async () => {
+        await this.engine?.retryPortrait();
+        if (this.engine?.portraitReady) {
+          text.textContent = '轻拖转动，松手让星光归位。';
+          this.root.classList.add('star-flight');
+        }
+      };
+    }, 3000);
+    this.cb.onSound?.('magic');
+    this.engine?.transitionTo('constellation', 0.56);
+    this.cb.score?.('reveal');
+    this.cb.onMoment?.('在雪山夜空认出了戴着粗框眼镜的大仙兔');
+    this.renderHud();
+    this.root.classList.add('star-flight');
+    let last = 0;
+    const update = () => {
+      if (!this.engine || this.stage !== 'constellation') return;
+      const age = this.engine.revealClock;
+      if (age >= 2.18 && last < 2.18 && age < 3) this.cb.onSound?.('glint');
+      if (age >= 5.6 && last < 5.6 && age < 6.5) this.cb.onSound?.('christmas');
+      last = age;
+      if (this.engine.portraitReady && this.engine.starRevealed) {
+        this.root.classList.remove('star-flight');
+        return;
+      }
+      this.flyFrame = requestAnimationFrame(update);
+    };
+    update();
+  }
+
   private bindStoryHudEvents(): void {
     this.hudSlot.querySelector('#a5ReplayExitBtn')?.addEventListener('click', () => {
       this.opts.onExitLab?.();
     });
 
-    this.hudSlot.querySelector('#a5NextConstellationBtn')?.addEventListener('click', () => {
-      clearTimeout(this.dissolveTimer);
-      this.talismanDissolved = true;
-      this.stage = 'constellation';
-      const watchers = document.createElement('div');
-      watchers.className = 'watchers';
-      watchers.innerHTML =
-        '<img alt="" src="./assets/v54/rabbit_act/04.webp"><img alt="" src="./assets/v54/penguin_point/04.webp"><img alt="" src="./assets/v54/pig_sniff/05.webp">';
-      this.canvasHost.appendChild(watchers);
-      this.waitForStars = window.setTimeout(() => {
-        if (this.stage !== 'constellation' || this.engine?.portraitReady) return;
-        this.root.classList.remove('star-flight');
-        const text = this.hudSlot.querySelector('.a5-whisper')!;
-        text.innerHTML = '<button type="button" class="btn-ghost">重新加载星光</button>';
-        text.querySelector('button')!.onclick = async () => {
-          await this.engine?.retryPortrait();
-          if (this.engine?.portraitReady) {
-            text.textContent = '轻拖转动，松手让星光归位。';
-            this.root.classList.add('star-flight');
-          }
-        };
-      }, 3000);
-      this.cb.onSound?.('magic');
-      this.engine?.transitionTo('constellation', 0.56);
-      this.cb.score?.('reveal');
-      this.cb.onMoment?.('在雪山夜空认出了戴着粗框眼镜的大仙兔');
-      this.renderHud();
-      this.root.classList.add('star-flight');
-      let last = 0;
-      const update = () => {
-        if (!this.engine || this.stage !== 'constellation') return;
-        const age = this.engine.revealClock;
-        if (age >= 2.18 && last < 2.18 && age < 3) this.cb.onSound?.('glint');
-        if (age >= 5.6 && last < 5.6 && age < 6.5) this.cb.onSound?.('christmas');
-        last = age;
-        if (this.engine.portraitReady && this.engine.starRevealed) {
-          this.root.classList.remove('star-flight');
-          return;
-        }
-        this.flyFrame = requestAnimationFrame(update);
-      };
-      update();
-    });
+    this.hudSlot
+      .querySelector('#a5NextConstellationBtn')
+      ?.addEventListener('click', () => this.enterConstellation());
 
     this.hudSlot.querySelector('#a5NextTreeBtn')?.addEventListener('click', () => {
       this.root.classList.remove('star-flight');
-      this.canvasHost.querySelector('.watchers')?.remove();
       this.cb.score?.('carol');
       this.stage = 'tree';
       this.cb.onSound?.('christmas');
@@ -340,6 +346,7 @@ export class V4Act5ParticlesOverlay {
 
     this.hudSlot.querySelector('#a5OpenGiftBtn')?.addEventListener('click', () => {
       this.stage = 'supernova';
+      this.canvasHost.querySelector('.watchers')?.remove();
 
       this.cb.onSound?.('rocket');
       this.cb.onSound?.('christmas');

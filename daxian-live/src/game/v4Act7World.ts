@@ -170,6 +170,7 @@ export class V4Act7WorldOverlay {
       );
     }
     sign.onclick = () => {
+      this.timers.forEach((id) => clearTimeout(id));
       this.archive.signedOffOnce = true;
       this.archive.completedAt = new Date().toISOString();
       const saved = this.persist();
@@ -177,8 +178,8 @@ export class V4Act7WorldOverlay {
       toggle();
       get('vistaMenu').textContent = '留念 · 重温';
       this.cb.onSound?.('christmas');
-      say(saved ? '已下播 · 随时可以回来' : '已下播 · 浏览器空间不足，请先保存纪念图');
-      this.timers.push(window.setTimeout(() => say(''), 2500));
+      say(saved ? '大仙，圣诞快乐。' : '已下播 · 浏览器空间不足，请先保存纪念图');
+      this.timers.push(window.setTimeout(() => say(''), 4800));
     };
   }
   private persist() {

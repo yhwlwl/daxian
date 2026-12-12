@@ -1,3 +1,4 @@
+import { sceneReady } from './sceneReady';
 import {
   ActorAnimState,
   advanceStride,
@@ -120,6 +121,7 @@ export class V55SwissMarket {
   private lastTs = 0;
   private rafId = 0;
   private destroyed = false;
+  private loader = new AbortController();
 
   // Responsive viewport
   private w = 390;
@@ -256,9 +258,7 @@ export class V55SwissMarket {
     this.v54Fallback = loadV54Frames(V54_FALLBACK_FOLDERS);
 
     this.initParticles();
-    this.bindEvents();
     this.resize();
-    this.cb.onAmbience?.('market');
 
     if (!this.progress.swissLanded) {
       this.progress.swissLanded = true;
@@ -269,10 +269,20 @@ export class V55SwissMarket {
       });
     }
 
-    this.renderHotspots();
-    this.renderUi();
-    this.lastTs = performance.now();
-    this.rafId = requestAnimationFrame(this.loop);
+    const required = [
+      this.imgStreetBg, this.imgCounterFg, this.imgEavesFg, this.propKettle, this.propCakeBox,
+      ...this.v55Frames.vendor_a, ...this.v55Frames.rabbit_market_a, ...this.v55Frames.penguin_market_a,
+      this.v55Frames.npc_scarf[0], this.v55Frames.npc_sausage[0], this.v55Frames.npc_nutcracker[0],
+    ];
+    void sceneReady(this.stageEl, required, '瑞士的圣诞市集正在亮灯……', this.loader.signal, () => {
+      this.bindEvents();
+      this.resize();
+      this.cb.onAmbience?.('market');
+      this.renderHotspots();
+      this.renderUi();
+      this.lastTs = performance.now();
+      this.rafId = requestAnimationFrame(this.loop);
+    });
   }
 
   private initParticles(): void {
@@ -1611,6 +1621,7 @@ export class V55SwissMarket {
 
   public destroy(): void {
     this.destroyed = true;
+    this.loader.abort();
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.resize);
   }

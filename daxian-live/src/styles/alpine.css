@@ -2,6 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 85;
+  animation: none;
   background: #1b3154 url('/assets/v56b/tallSnow.webp') center/cover;
   color: white;
   touch-action: none;
@@ -39,13 +40,15 @@
 }
 .valleyCanvas {
   touch-action: none;
+}
+.sanctuary > .valleyCanvas {
   cursor: grab;
 }
 .valleyCaption,
 .vistaLine {
   pointer-events: none;
   position: absolute;
-  bottom: calc(12dvh + env(safe-area-inset-bottom));
+  top: max(12dvh, 66px);
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
@@ -71,10 +74,9 @@
 .vistaRestart button,
 .vistaPreview button,
 .vistaPreview a,
-.valleyRetry,
 .valleySound,
 .valleyExit,
-.alpineView .bud.hint {
+.alpineView .bud span {
   pointer-events: auto;
   background: #142e3a88;
   border: 1px solid #ffffff6b;
@@ -105,37 +107,58 @@
   left: max(16px, env(safe-area-inset-left));
   right: auto;
 }
-.bud,
-.valleyRetry {
+.alpineView .bud {
   position: absolute;
   transform: translate(-50%, -50%);
-  background: none;
+  background: transparent;
+  padding: 0;
   border: 0;
-  min-height: 82px;
-  min-width: 82px;
-  cursor: pointer;
-}
-.valleyRetry {
-  left: 50%;
-  top: 50%;
-  background: #15354adc;
-}
-.alpineView .bud.hint {
-  min-height: 38px;
-  transform: translate(-50%, 40px);
-  width: max-content;
-}
-.alpineView .bud:before {
-  content: '';
-  position: absolute;
   width: 84px;
   height: 84px;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  cursor: pointer;
 }
-.alpineView .bud.hint:before {
-  top: -40px;
+.alpineView .bud span {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%) translateY(100%);
+  opacity: 0;
+  transition: opacity 0.75s;
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 7px 13px;
+}
+.alpineView .bud.hint span {
+  opacity: 1;
+}
+body:has(.debug-chapter-panel) :is(.valleySound, #vistaMute) {
+  right: calc(max(12px, env(safe-area-inset-right)) + 72px);
+}
+body:has(.debug-chapter-panel) .a5-top-bar {
+  padding-right: 70px;
+}
+body:has(.debug-chapter-panel) .a5-step-dots {
+  display: none;
+}
+.sceneWait {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  font: 500 15px/1.7 serif;
+  color: #fff5db;
+  text-shadow: 0 1px 6px #0d1939;
+  letter-spacing: 0.08em;
+  background: linear-gradient(#0a203f99, #112d4bd9);
+  pointer-events: auto;
+}
+@media (orientation: landscape), (max-height: 610px) {
+  .alpineView .bud span {
+    left: 93%;
+    bottom: 50%;
+    transform: translateY(50%);
+  }
 }
 .vistaTools nav,
 .vistaOptions {
@@ -215,7 +238,7 @@
 .v4-act5-stage .watchers {
   position: absolute;
   pointer-events: none;
-  bottom: clamp(120px, 17%, 168px);
+  bottom: clamp(144px, 18%, 184px);
   left: 4%;
   height: 8%;
   display: flex;
@@ -266,7 +289,7 @@
     margin-bottom: 4vh;
   }
   .valleyCaption {
-    bottom: max(6px, env(safe-area-inset-bottom));
+    top: max(17%, 56px);
     padding: 7px 12px;
   }
   .valleyCaption,
@@ -315,8 +338,10 @@
 .a5-step-dots {
   transition: opacity 0.55s ease;
 }
+.star-flight .watchers {
+  opacity: 0;
+}
 .star-flight .a5-bottom-panel,
-.star-flight .watchers,
 .star-flight .a5-stage-pill,
 .star-flight .a5-step-dots {
   visibility: hidden;

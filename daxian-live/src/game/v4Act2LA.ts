@@ -1,3 +1,4 @@
+import { sceneReady } from './sceneReady';
 import { ASSETS } from './assets';
 import {
   ActorAnimState,
@@ -87,6 +88,9 @@ interface CaptureSnapshot {
 }
 
 const WIND_FRAME_FOLDERS = [
+  'penguin_takeoff',
+  'penguin_fly',
+  'penguin_catch_dive',
   'rabbit_walk',
   'penguin_walk',
   'pig_run',
@@ -96,9 +100,6 @@ const WIND_FRAME_FOLDERS = [
   'penguin_wipe',
   'rabbit_catch',
   'penguin_slide_v2',
-  'penguin_takeoff',
-  'penguin_fly',
-  'penguin_catch_dive',
   'pig_sniff',
   'pig_confetti',
   'pig_ribbon',
@@ -375,6 +376,8 @@ export class V4Act2LAOverlay {
     }
   }
 
+  private windLoader = new AbortController();
+
   private loadWindAssets(): void {
     if (this.windAssetsLoaded) return;
     this.windAssetsLoaded = true;
@@ -382,6 +385,7 @@ export class V4Act2LAOverlay {
   }
 
   private renderCurrentPhase(): void {
+    this.windLoader.abort();
     cancelAnimationFrame(this.rafId);
     this.coastWorld?.destroy();
     this.coastWorld = null;
@@ -463,10 +467,20 @@ export class V4Act2LAOverlay {
       if (ctx) {
         this.wCtx = ctx;
         this.sizeWindCanvas();
-        this.bindWindCanvasEvents(this.wCanvas);
-        this.lastTime = performance.now();
-        this.syncFlightUi(true);
-        this.loopWindPhysics();
+        this.windLoader = new AbortController();
+        const required = [
+          this.imgBg, this.imgBalloons, this.imgKetchupBottle, this.imgHotdog,
+          ...this.actionFrames.penguin_takeoff, ...this.actionFrames.penguin_fly,
+          ...this.actionFrames.penguin_catch_dive, ...this.actionFrames.rabbit_walk,
+          ...this.actionFrames.pig_run, this.actionFrames.rabbit_landing[7], ...this.actionFrames.rabbit_catch.slice(0,2),
+        ];
+        void sceneReady(this.stageHost, required, '海风起了，谭企鹅正在热身……', this.windLoader.signal, () => {
+          if (!this.wCanvas || this.destroyed) return;
+          this.bindWindCanvasEvents(this.wCanvas);
+          this.lastTime = performance.now();
+          this.syncFlightUi(true);
+          this.loopWindPhysics();
+        });
       }
     }
   }
@@ -1660,7 +1674,7 @@ export class V4Act2LAOverlay {
           drawShadow: !isAirFrame,
           loop: false,
         },
-        this.actionFrames.penguin_walk
+        this.actionFrames.penguin_fly
       );
 
       this.drawTalismanSprite(ctx, w * this.talX, h * this.talY, 32 * scale, 48 * scale, this.talAngle, scale, false);
@@ -1741,7 +1755,7 @@ export class V4Act2LAOverlay {
           drawShadow: false,
           loop: !recoilActive,
         },
-        this.actionFrames.penguin_walk
+        this.actionFrames.penguin_fly
       );
 
       if (this.hitKetchup) {
@@ -2133,6 +2147,7 @@ export class V4Act2LAOverlay {
 
   public destroy(): void {
     this.destroyed = true;
+    this.windLoader.abort();
     this.coastWorld?.destroy();
     this.coastWorld = null;
     this.ferris?.destroy();
