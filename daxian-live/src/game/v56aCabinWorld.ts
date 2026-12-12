@@ -1,5 +1,6 @@
 import { sceneReady } from './sceneReady';
 import { V58CabinPaper } from './v58CabinPaper';
+import { clipBalconyPaper, drawBalconyDissolve } from './v58BalconyDissolve';
 import {
   ActorAnimState,
   advanceStride,
@@ -87,6 +88,9 @@ interface FloatingProp {
   phase: number;
   floating: boolean;
   rattleAmp: number;
+  liftIn?: number;
+  settling?: boolean;
+  contacts?: number;
   isPiggyCushion?: boolean;
 }
 
@@ -236,6 +240,8 @@ export class V56ACabinWorld {
   private penguinTilt = 0;
   private penguinSpinVel = 0;
   private penguinGroundShadowY = 0.845;
+  private penguinTouchDown = false;
+  private roomImpulseAge = -10;
   private animPenguin: ActorAnimState = createActorState(0.91, 0.81, -1, 1.3);
 
   private piggyPos = { x: 0.92, y: 0.85 };
@@ -256,7 +262,6 @@ export class V56ACabinWorld {
   private talCurl = 0;
   private talGlow = 0;
   private talDried = false;
-  private talMarksLit = 0; // 0..1 on balcony close-up
 
   // D1..D4 interactive mechanics state
   private drawPoints: Array<{ x: number; y: number; life: number }> = [];
@@ -807,20 +812,23 @@ export class V56ACabinWorld {
   }
 
   private activateAllPropsFloating(): void {
+    const delay: Record<string, number> = { ticket: 0, coaster: .08, teacup: .15, snowglobe: .22, kettle: .32, cushion: .43 };
+    this.roomImpulseAge = 0;
     for (const p of this.props) {
-      p.floating = true;
-      p.vy = -0.14 * p.weight;
-      p.vrot = (Math.random() - 0.5) * 0.9;
+      p.liftIn = delay[p.id] ?? 0;
+      p.settling = false;
+      p.rattleAmp = this.quiet ? 0 : .70;
     }
-    this.piggyPose = 'float_sleep';
   }
 
   private settleAllProps(): void {
     for (const p of this.props) {
-      p.floating = false;
-      this.emitEnergyStream(p.x, p.y, CABIN_LAYOUT.balconyDoorHandle.x, CABIN_LAYOUT.balconyDoorHandle.y, 0.85, '#ffe28a', 3.0);
+      p.liftIn = undefined;
+      if (!p.floating) continue;
+      p.settling = true;
+      p.contacts = 0;
+      p.vy = Math.max(0, p.vy);
     }
-    this.cb.onSound?.('float_settle');
   }
 
   // ==================== GEOMETRY & COORDINATE CONVERSION ====================
@@ -842,12 +850,15 @@ export class V56ACabinWorld {
     const isPortrait = this.h > this.w * 1.05;
 
     // One contiguous plate. Compose portrait shots around the action, not a repeated ceiling.
-    const zoom=this.quiet?1:Math.max(1,this.camZoom);
+    // Brief camera recoil shares the room transform, never moves a target under an active pointer.
+    const jolt = this.quiet || this.activePointerId !== null || (this.roomImpulseAge < 0 || this.roomImpulseAge > .8)
+      ? 0 : Math.sin(this.roomImpulseAge * 19) * Math.exp(-this.roomImpulseAge * 7.8);
+    const zoom=this.quiet?1:Math.max(1,this.camZoom + Math.abs(jolt) * .016);
     const baseH=this.h*zoom;
     const baseW=isPortrait?Math.max(this.w,Math.min(this.w*2.65,baseH*1.42)):Math.max(this.w,baseH*aspect)*zoom;
     const focus=this.camX+(this.stage==='cabin_explore'?this.userExplorePan:0);
     const ox=clamp(this.w*.5-focus*baseW,this.w-baseW,0);
-    const oy=(this.h-baseH)*.65;
+    const oy=(this.h-baseH)*.65 + (this.h - baseH) * jolt * .17;
     return {
       drawW: baseW,
       drawH: baseH,
@@ -1109,9 +1120,6 @@ export class V56ACabinWorld {
           this.talPos.x = lerp(0.635, CABIN_LAYOUT.balconyDoorHandle.x - 0.04, this.d4GuideProgress);
           this.talPos.y = lerp(0.44, CABIN_LAYOUT.balconyDoorHandle.y, this.d4GuideProgress);
           this.talTarget = { ...this.talPos };
-          if (Math.random() < 0.5) {
-            this.emitSparks(this.talPos.x, this.talPos.y, 2, '#d8f0ff', 0.09);
-          }
           if (this.d4GuideProgress >= 0.88) {
             this.completeD4GuideStarlight();
           }
@@ -1363,6 +1371,8 @@ export class V56ACabinWorld {
     if (this.stage !== 'rescue_penguin' || this.d3Rescued) return;
     this.d3Rescued = true;
     this.d3PostAge = 0;
+    this.penguinTouchDown = false;
+    this.penguinVel.y = Math.max(0, this.penguinVel.y) * .28;
     this.d3ShortLine = '';
     this.talTarget = { x: 0.52, y: 0.44 };
     this.daxianPose = 'guide';
@@ -1404,6 +1414,7 @@ export class V56ACabinWorld {
   private triggerBalconyDissolve(): void {
     if (this.stage !== 'balcony_talisman' || !this.e4TouchArmed) return;
     this.e4TouchArmed = false;
+    this.sparks = [];
     this.cb.onSound?.('star_chime');
     this.cb.onSound?.('magic');
     this.cb.onMoment('阳台触碰亲笔符，化作漫天星尘汇入阿尔卑斯银河');
@@ -1504,6 +1515,7 @@ export class V56ACabinWorld {
 
     // Step stage choreography
     this.updateStageLogic(dt);
+    if (this.roomImpulseAge >= 0 && this.roomImpulseAge <= .8) this.roomImpulseAge += dt;
     this.updateProps(dt);
     this.updateActors(dt);
 
@@ -1718,17 +1730,25 @@ export class V56ACabinWorld {
             this.cb.onSound?.('talisman_hum');
           });
         }
+        if (this.d2PostAge >= .52 && this.d2PostAge < .65) {
+          this.fireCueOnce('d2_brace', () => impulseSquash(this.animPenguin, .23));
+        }
         if (this.d2PostAge >= 0.65) {
           this.fireCueOnce('d2_liftoff', () => {
             this.penguinAir = true;
             this.penguinPose = 'liftoff';
             this.cb.onSound?.('levitate_whoosh');
-            this.cb.onSound?.('boing');
-            this.emitSparks(this.penguinPos.x, this.penguinPos.y, 14, '#ffe280', 0.09);
+            this.roomImpulseAge = 0;
+            this.penguinGroundShadowY = this.penguinPos.y;
+            impulseSquash(this.animPenguin, -.17);
             this.renderUi();
           });
-          this.penguinPos.y = lerp(this.penguinPos.y,CABIN_LAYOUT.penguinFloatPos.y-.08*Math.sin(Math.min(Math.PI,(this.d2PostAge-.65)*3)),dt*3.3);
-          this.penguinTilt = Math.sin(this.totalAge * 4.5) * 0.24;
+          const lift = this.d2PostAge - .65;
+          const pop = 1 - Math.exp(-lift * (this.quiet ? 3 : 7.4));
+          const arc = this.quiet ? 0 : Math.sin(lift * 8.2) * Math.exp(-lift * 3.8);
+          this.penguinPos.y = lerp(this.penguinGroundShadowY, CABIN_LAYOUT.penguinFloatPos.y, pop) - .075 * arc;
+          this.penguinPos.x = CABIN_LAYOUT.penguinFloatPos.x + .033 * arc;
+          this.penguinTilt = this.quiet ? 0 : .52 * arc + Math.sin(lift * 4) * .13;
           if (this.d2PostAge >= 1.15) {
             this.penguinPose = Math.sin(this.totalAge * 4.5) > 0 ? 'float_l' : 'float_r';
             this.piggyPose = 'glance';
@@ -1776,30 +1796,40 @@ export class V56ACabinWorld {
         this.talPos.x = lerp(this.talPos.x, this.talTarget.x, dt * 4);
         this.talPos.y = lerp(this.talPos.y, this.talTarget.y, dt * 4);
 
-        // Penguin descends smoothly and plants feet!
-        this.penguinPos.y = lerp(this.penguinPos.y, CABIN_LAYOUT.penguinCastPos.y, dt * 4.2);
-        this.penguinTilt *= Math.pow(0.05, dt);
-        if (this.d3PostAge >= 0.45) {
-          this.fireCueOnce('d3_landed', () => {
-            this.penguinAir = false;
-            this.penguinPos.y = CABIN_LAYOUT.penguinCastPos.y;
+        // Continuous fall, one soft recoil on actual contact; sound is tied to the floor crossing.
+        const floor = CABIN_LAYOUT.penguinCastPos.y;
+        if (this.penguinAir) {
+          this.penguinVel.y += dt * 3.6;
+          this.penguinPos.y += this.penguinVel.y * dt;
+          this.penguinTilt *= Math.pow(.08, dt);
+          if (this.penguinPos.y >= floor) {
+            this.penguinPos.y = floor;
             this.penguinPose = 'relief';
-            impulseSquash(this.animPenguin, -0.2);
-            this.cb.onSound?.('float_settle');
-            this.renderUi();
-          });
+            if (!this.penguinTouchDown) {
+              this.penguinTouchDown = true;
+              this.penguinVel.y = this.quiet ? 0 : -Math.min(.26, this.penguinVel.y * .16);
+              this.roomImpulseAge = 0;
+              impulseSquash(this.animPenguin, .24);
+              this.cb.onSound?.('float_settle');
+              this.renderUi();
+            } else {
+              this.penguinVel.y = 0;
+            }
+            if (this.penguinVel.y === 0) {
+              this.penguinAir = false;
+              this.penguinTarget = { ...this.penguinPos };
+            }
+          }
         }
-        // NEXT INSTANT (0.85s): energy bursts from talisman to every loose prop & Piggy's cushion!
-        if (this.d3PostAge >= 0.85) {
+        if (this.penguinTouchDown && this.d3PostAge >= .72) {
           this.fireCueOnce('d3_room_float', () => {
             this.cb.onSound?.('levitate_whoosh');
-            for (const p of this.props) {
-              this.emitEnergyStream(this.talPos.x, this.talPos.y, p.x, p.y, 0.56, '#ffd872', 3.4);
-            }
             this.activateAllPropsFloating();
             this.daxianPose = 'stunned';
-            // Camera pulls slightly wider AFTER gesture is done so whole room weightlessness reads cleanly!
-            this.targetCamX = 0.50;
+            this.daxianTarget = { x: .422, y: .861 };
+            this.penguinTarget = { x: .605, y: .864 };
+            impulseSquash(this.animDaxian, .12);
+            this.targetCamX = .51;
             this.targetCamZoom = 1;
             this.renderUi();
           });
@@ -1819,7 +1849,7 @@ export class V56ACabinWorld {
       this.starSyncStrength = Math.min(1, this.starSyncStrength + dt * 0.9);
       // Synced distant starlight + outward drifting stardust stream!
       if (!this.d4Guided) {
-        if (t < 1.7) {
+        if (t < 2.15) {
           this.penguinTarget = { x: CABIN_LAYOUT.windowObservePos.x, y: CABIN_LAYOUT.windowObservePos.y };
           this.penguinPose = 'point';
           this.animPenguin.facing = 1;
@@ -1838,19 +1868,6 @@ export class V56ACabinWorld {
           if(this.activePointerId===null)this.talPos.x=lerp(this.talPos.x,.635,dt*4);
           this.targetCamZoom = 1.0;
           this.fireCueOnce('d4_ready_guide', () => this.renderUi());
-        }
-        // Outward stardust drift particles from talisman -> balcony door
-        if (Math.random() < dt * 11) {
-          this.sparks.push({
-            x: this.talPos.x + (Math.random() - 0.5) * 0.04,
-            y: this.talPos.y + (Math.random() - 0.5) * 0.04,
-            vx: 0.14 + Math.random() * 0.09,
-            vy: (CABIN_LAYOUT.balconyDoorHandle.y - this.talPos.y) * 0.35 + (Math.random() - 0.5) * 0.04,
-            size: 1.8 + Math.random() * 2.2,
-            life: 0,
-            maxLife: 1.1 + Math.random() * 0.6,
-            color: Math.random() > 0.4 ? '#ffe48e' : '#cfeaff',
-          });
         }
       } else {
         this.d4PostAge += dt;
@@ -1909,54 +1926,12 @@ export class V56ACabinWorld {
         this.cb.onSound?.('star_chime');
         this.renderUi();
       }
-      this.talMarksLit = clamp((t - 0.8) / 1.4, 0, 1);
-      if (Math.random() < dt * 9) {
-        this.emitSparks(this.w * 0.5 + (Math.random() - 0.5) * 70, this.h * 0.42 + (Math.random() - 0.5) * 90, 1, '#ffe69c', 22, true);
-      }
       return;
     }
 
     if (this.stage === 'talisman_dissolve') {
       this.balconyFade = 1;
       this.dissolveProgress = clamp(t / 5.4, 0, 1);
-      // Edge-first dissolving stardust peeling off the talisman rim into a rising diagonal river!
-      if (this.dissolveProgress < 0.94 && this.sparks.length < 110) {
-        const count = Math.min(4, Math.max(1, Math.round(dt * 64)));
-        const shrink = clamp(1 - this.dissolveProgress * 0.78, 0.15, 1);
-        const tw = Math.min(112, this.w * 0.128,this.h*.105) * shrink;
-        const th = tw * 1.54;
-        const tx = this.w * 0.5;
-        const ty = this.h * 0.42 - this.dissolveProgress * this.h * 0.035;
-        for (let i = 0; i < count; i++) {
-          const side = Math.floor(Math.random() * 4);
-          let sx = tx;
-          let sy = ty;
-          if (side === 0) {
-            sx = tx + (Math.random() - 0.5) * tw;
-            sy = ty - th * 0.5;
-          } else if (side === 1) {
-            sx = tx + (Math.random() - 0.5) * tw;
-            sy = ty + th * 0.5;
-          } else if (side === 2) {
-            sx = tx - tw * 0.5;
-            sy = ty + (Math.random() - 0.5) * th;
-          } else {
-            sx = tx + tw * 0.5;
-            sy = ty + (Math.random() - 0.5) * th;
-          }
-          this.sparks.push({
-            x: sx + (Math.random() - 0.5) * 6,
-            y: sy + (Math.random() - 0.5) * 6,
-            vx: (Math.random() - 0.28) * 155,
-            vy: -115 - Math.random() * 210,
-            size: 1.8 + Math.random() * 3.4,
-            life: 0,
-            maxLife: 0.95 + Math.random() * 0.75,
-            color: Math.random() > 0.32 ? '#ffe9a4' : '#bce8ff',
-            screenSpace: true,
-          });
-        }
-      }
       if (t >= 5.4 && !this.handoffTriggered) {
         this.handoffTriggered = true;
         this.cb.onAmbience?.('none');
@@ -1978,17 +1953,47 @@ export class V56ACabinWorld {
       if (p.rattleAmp > 0) {
         p.rattleAmp = Math.max(0, p.rattleAmp - dt * 1.1);
       }
-      if (p.floating) {
-        const ty = p.targetFloatY + Math.sin(this.totalAge * (1.8 + p.weight * 0.5) + p.phase) * 0.025;
-        p.vy += (ty - p.y) * 2.8 * dt;
-        const lane:Record<string,number>={cushion:.5,teacup:.38,kettle:.59,snowglobe:.48,coaster:.42,ticket:.64};
-        p.vx+=((lane[p.id]??p.restX)-p.x)*3*dt;
-        p.vx *= Math.pow(0.09, dt);
-        p.vy *= Math.pow(0.28, dt);
-        p.x = clamp(p.x + p.vx * dt, 0.14, 0.84);
-        p.y = clamp(p.y + p.vy * dt, 0.16, 0.91);
-        if(p.isPiggyCushion)p.rot=.05*Math.sin(this.totalAge);else p.rot += (p.vrot + Math.sin(this.totalAge * 1.4 + p.phase) * 0.25) * dt;
-        p.vrot *= Math.pow(0.35, dt);
+      if (p.liftIn !== undefined) {
+        p.liftIn -= dt;
+        if (p.liftIn <= 0) {
+          p.liftIn = undefined;
+          p.floating = true;
+          const inertia = .63 + p.weight * .26;
+          p.vy = -(this.quiet ? .38 : .86) * inertia;
+          p.vx = (p.restX - .53) * (p.isPiggyCushion ? -.73 : .35) + .048 * Math.sin(p.phase * 2);
+          p.vrot = this.quiet ? 0 : Math.sin(p.phase * 2.1) * (p.id === 'ticket' ? 4.2 : 1.45);
+          if (p.isPiggyCushion) this.piggyPose = 'float_sleep';
+        }
+      }
+      if (p.floating && p.settling) {
+        p.vy += dt * 2.8;
+        p.y += p.vy * dt;
+        p.x += (p.restX - p.x) * Math.min(1, dt * 5);
+        p.rot *= Math.pow(.07, dt);
+        if (p.y >= p.restY) {
+          p.y = p.restY;
+          p.contacts = (p.contacts ?? 0) + 1;
+          if (p.contacts === 1 && !this.quiet) {
+            p.vy = -Math.min(p.id === 'ticket' ? .18 : .27, p.vy * .19);
+            if (p.id === 'kettle' || p.isPiggyCushion) this.cb.onSound?.(p.id === 'kettle' ? 'cup_clink' : 'float_settle');
+          } else {
+            p.floating = false;
+            p.settling = false;
+            p.vy = 0;
+          }
+        }
+      } else if (p.floating) {
+        const lanes: Record<string, number> = { cushion: .51, teacup: .42, kettle: .65, snowglobe: .485, coaster: .419, ticket: .61 };
+        const drift = this.quiet ? 0 : .013 * Math.sin(this.totalAge * (1.6 + p.weight * .5) + p.phase);
+        p.vy += (p.targetFloatY - p.y + drift) * 7.6 * dt;
+        p.vx += ((lanes[p.id] ?? p.restX) - p.x) * 3.7 * dt;
+        p.vx *= Math.pow(.10, dt);
+        p.vy *= Math.pow(.034, dt);
+        p.x = clamp(p.x + p.vx * dt, .14, .84);
+        p.y = clamp(p.y + p.vy * dt, .14, .91);
+        const roll = this.quiet ? 0 : (p.isPiggyCushion ? .085 : p.id === 'ticket' ? .60 : .13) * Math.sin(this.totalAge * 1.8 + p.phase);
+        p.rot += (p.vrot + (roll - p.rot) * 3.2) * dt;
+        p.vrot *= Math.pow(.18, dt);
       } else {
         p.x = lerp(p.x, p.restX, Math.min(1, dt * 4.5));
         p.y = lerp(p.y, p.restY, Math.min(1, dt * 4.5));
@@ -2197,12 +2202,12 @@ export class V56ACabinWorld {
 
     // 4. Synced Alpine stars pulsing outside the arched window (D4 discovery!)
     if (this.starSyncStrength > 0.02) {
-      const starPulse = 0.5 + 0.5 * Math.sin(this.totalAge * 4.2);
+      const starPulse = 0.55 + 0.3 * Math.sin(this.totalAge * 2.8);
       const stPts = [
-        { x: 0.42, y: 0.22, r: 5.5 },
-        { x: CABIN_LAYOUT.windowStar.x, y: CABIN_LAYOUT.windowStar.y, r: 9.5 },
-        { x: 0.61, y: 0.19, r: 6.0 },
-        { x: 0.48, y: 0.16, r: 4.8 },
+        { x: 0.42, y: 0.22, r: 1.5 },
+        { x: CABIN_LAYOUT.windowStar.x, y: CABIN_LAYOUT.windowStar.y, r: 3.1 },
+        { x: 0.61, y: 0.19, r: 1.8 },
+        { x: 0.48, y: 0.16, r: 1.4 },
       ];
       c.save();
       c.globalCompositeOperation = 'screen';
@@ -2210,22 +2215,13 @@ export class V56ACabinWorld {
         const sc = this.roomToScreen(sp.x, sp.y);
         const rad = sp.r * (0.7 + starPulse * 0.9) * (0.6 + this.starSyncStrength * 0.6);
         const sg = c.createRadialGradient(sc.x, sc.y, 1, sc.x, sc.y, rad * 3.2);
-        sg.addColorStop(0, `rgba(255, 250, 216, ${0.95 * this.starSyncStrength})`);
-        sg.addColorStop(0.35, `rgba(176, 224, 255, ${0.52 * this.starSyncStrength})`);
+        sg.addColorStop(0, `rgba(255, 250, 216, ${0.64 * this.starSyncStrength})`);
+        sg.addColorStop(0.35, `rgba(176, 224, 255, ${0.29 * this.starSyncStrength})`);
         sg.addColorStop(1, 'rgba(140, 200, 255, 0)');
         c.fillStyle = sg;
         c.beginPath();
         c.arc(sc.x, sc.y, rad * 3.2, 0, Math.PI * 2);
         c.fill();
-        // Crisp 4-point star flare
-        c.strokeStyle = `rgba(255, 252, 224, ${0.85 * this.starSyncStrength * (0.5 + 0.5 * starPulse)})`;
-        c.lineWidth = 1.6;
-        c.beginPath();
-        c.moveTo(sc.x - rad * 1.4, sc.y);
-        c.lineTo(sc.x + rad * 1.4, sc.y);
-        c.moveTo(sc.x, sc.y - rad * 1.4);
-        c.lineTo(sc.x, sc.y + rad * 1.4);
-        c.stroke();
       }
       c.restore();
     }
@@ -2413,8 +2409,8 @@ export class V56ACabinWorld {
 
     // Ground shadow when resting or soft attenuated shadow when floating
     if (p.floating) {
-      const restSc = this.roomToScreen(p.x, p.restY);
-      const distRatio = clamp(1 - (p.restY - p.y) * 1.6, 0.25, 0.85);
+      const restSc = this.roomToScreen(p.restX * .55 + p.x * .45, p.restY);
+      const distRatio = clamp(1 - (p.restY - p.y) * 2.2, .17, .90);
       c.save();
       c.fillStyle = `rgba(18, 10, 6, ${0.22 * distRatio})`;
       c.beginPath();
@@ -2428,16 +2424,6 @@ export class V56ACabinWorld {
     c.rotate(p.rot);
     if (p.id === 'kettle' && this.fireLight < 0.99) {
       c.filter = `brightness(${0.53 + 0.47 * this.fireLight}) saturate(${0.32 + 0.68 * this.fireLight})`;
-    }
-    if (p.floating) {
-      // Subtle golden weightless halo around floating prop
-      const hg = c.createRadialGradient(0, 0, sz * 0.12, 0, 0, sz * 0.72);
-      hg.addColorStop(0, 'rgba(255, 224, 134, 0.26)');
-      hg.addColorStop(1, 'rgba(255, 224, 134, 0)');
-      c.fillStyle = hg;
-      c.beginPath();
-      c.arc(0, 0, sz * 0.72, 0, Math.PI * 2);
-      c.fill();
     }
     if (p.img.complete && p.img.naturalWidth > 0) {
       const aspect = p.img.naturalWidth / p.img.naturalHeight;
@@ -2515,22 +2501,17 @@ export class V56ACabinWorld {
 
     if (this.penguinAir) {
       // Dynamic floor contact shadow that shrinks and softens with height!
-      const alt = Math.max(0, groundSc.y - sc.y);
-      const atten = clamp(1 - alt / (g.drawH * 0.55), 0.22, 0.9);
+      const alt = Math.max(0, groundSc.y - sc.y) / g.drawH;
       const c = this.ctx;
       c.save();
-      c.fillStyle = `rgba(22, 12, 8, ${0.3 * atten})`;
-      c.beginPath();
-      c.ellipse(groundSc.x, groundSc.y + 4, size * 0.28 * atten, size * 0.055 * atten, 0, 0, Math.PI * 2);
-      c.fill();
-      // Subtle golden levitation aura beneath struggling Penguin
-      const ag = c.createRadialGradient(sc.x, sc.y - size * 0.35, 8, sc.x, sc.y - size * 0.35, size * 0.62);
-      ag.addColorStop(0, 'rgba(255, 224, 130, 0.34)');
-      ag.addColorStop(1, 'rgba(255, 224, 130, 0)');
-      c.fillStyle = ag;
-      c.beginPath();
-      c.arc(sc.x, sc.y - size * 0.35, size * 0.62, 0, Math.PI * 2);
-      c.fill();
+      c.translate(groundSc.x + size * alt * .20, groundSc.y + 3);
+      c.scale(1, .21);
+      const spread = size * (.22 + alt * .35);
+      const shade = c.createRadialGradient(0, 0, 0, 0, 0, spread);
+      shade.addColorStop(0, `rgba(29,15,12,${.39 * Math.exp(-alt * 4.2)})`);
+      shade.addColorStop(1, 'rgba(29,15,12,0)');
+      c.fillStyle = shade;
+      c.fillRect(-spread, -spread, spread * 2, spread * 2);
       c.restore();
     }
 
@@ -2790,26 +2771,21 @@ export class V56ACabinWorld {
       c.restore();
     }
 
-    // D4 guiding stream arrows from Talisman -> Balcony door
-    if (this.stage === 'guide_starlight' && !this.d4Guided && this.stageAge > 1.7) {
+    // D4 directional thread, restrained until the gesture is available.
+    if (this.stage === 'guide_starlight' && !this.d4Guided && this.stageAge > 2.15) {
       const p0 = this.roomToScreen(this.talPos.x, this.talPos.y);
       const p1 = this.roomToScreen(CABIN_LAYOUT.balconyDoorHandle.x, CABIN_LAYOUT.balconyDoorHandle.y);
-      const u = (t * 0.7) % 1;
-      const gx = lerp(p0.x, p1.x, u);
-      const gy = lerp(p0.y, p1.y, u) - Math.sin(u * Math.PI) * 18;
       c.save();
-      c.strokeStyle = `rgba(214, 240, 255, ${this.guidanceLevel >= 2 ? 0.65 : 0.36})`;
-      c.lineWidth = 2.4;
-      c.setLineDash([6, 7]);
+      const flow = c.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+      flow.addColorStop(0, '#d6efff08');
+      flow.addColorStop(.57, this.guidanceLevel >= 2 ? '#d6efffac' : '#d6efff55');
+      flow.addColorStop(1, '#d6efff14');
+      c.strokeStyle = flow;
+      c.lineWidth = this.guidanceLevel >= 2 ? 2.4 : 1.4;
       c.beginPath();
       c.moveTo(p0.x, p0.y);
       c.quadraticCurveTo((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5 - 24, p1.x, p1.y);
       c.stroke();
-      c.setLineDash([]);
-      c.fillStyle = '#e8f7ff';
-      c.beginPath();
-      c.arc(gx, gy, 5.5, 0, Math.PI * 2);
-      c.fill();
       c.restore();
     }
 
@@ -2834,7 +2810,7 @@ export class V56ACabinWorld {
     const unit = Math.min(w / 390, h / 760, 1.45);
     // Camera smoothly tilts upward over balcony eaves during talisman_dissolve -> seamlessly matches Act 5 Galaxy!
     const rise=clamp((this.dissolveProgress-.22)/.78,0,1);
-    const liftPx = rise*rise*(3-2*rise)*h*.44;
+    const liftPx = this.quiet ? 0 : rise*rise*(3-2*rise)*h*.44;
     const portrait=w<h;
     const approach=this.stage==='balcony_talisman'?clamp(this.stageAge/1.8,0,1):this.stage==='talisman_dissolve'?1:0;
 
@@ -2893,16 +2869,16 @@ export class V56ACabinWorld {
 
     // 3. Hero glowing Talisman hovering before Daxian -> edge-first stardust dissolve!
     const tx = w * 0.5;
-    const ty = h * 0.42 + Math.sin(this.totalAge * 2.4) * 6 - liftPx * 0.25;
+    const ty = h * 0.42 + (this.quiet ? 0 : Math.sin(this.totalAge * 2.4) * 4) - liftPx * 0.25;
     const tw = Math.min(74,w*.128,h*.105);
     const th = tw * 1.54;
-    const talAlpha = clamp(1 - Math.max(0, (this.dissolveProgress - 0.12) / 0.72), 0, 1);
+    const talAlpha = clamp(1 - Math.max(0, (this.dissolveProgress - 0.56) / 0.26), 0, 1);
 
     if (talAlpha > 0.01) {
       // Soft radiant moon-gold halo
       const hg = c.createRadialGradient(tx, ty, 12, tx, ty, tw * 1.65);
-      hg.addColorStop(0, `rgba(255, 236, 162, ${0.65 * talAlpha})`);
-      hg.addColorStop(0.55, `rgba(174, 218, 255, ${0.28 * talAlpha})`);
+      hg.addColorStop(0, `rgba(255, 236, 162, ${0.34 * talAlpha})`);
+      hg.addColorStop(0.55, `rgba(174, 218, 255, ${0.12 * talAlpha})`);
       hg.addColorStop(1, 'rgba(174, 218, 255, 0)');
       c.fillStyle = hg;
       c.beginPath();
@@ -2911,17 +2887,7 @@ export class V56ACabinWorld {
 
       c.save();
       c.globalAlpha = talAlpha*alpha;
-      // Edge-first shrinking inner core clip as edges turn into stardust
-      if (this.dissolveProgress > 0.02) {
-        const shrink = clamp(1 - this.dissolveProgress * 0.78, 0.15, 1);
-        c.beginPath();
-        for(let j=0;j<84;j++){
-          const a=j*Math.PI/42;
-          const r=(.5+.072*Math.sin(17*a+rise*15)+.041*Math.sin(25*a))*shrink/Math.max(Math.abs(Math.sin(a)),Math.abs(Math.cos(a)));
-          c.lineTo(tx+tw*r*Math.cos(a),ty+th*r*Math.sin(a));
-        }
-        c.clip();
-      }
+      if (this.dissolveProgress > 0.02) clipBalconyPaper(c, tx, ty, tw, th, this.dissolveProgress);
       this.paper.draw(
         c,
         this.talAssets,
@@ -2945,38 +2911,10 @@ export class V56ACabinWorld {
         },
       );
 
-      // Journey marks softly glimmering one by one on balcony close-up
-      if (this.talMarksLit > 0.05 && this.dissolveProgress < 0.2) {
-        const mg = c.createRadialGradient(tx, ty, 4, tx, ty, tw * 0.68);
-        mg.addColorStop(0, `rgba(255, 248, 206, ${0.38 * this.talMarksLit})`);
-        mg.addColorStop(1, 'rgba(255, 232, 150, 0)');
-        c.fillStyle = mg;
-        c.fillRect(tx - tw * 0.5, ty - th * 0.5, tw, th);
-      }
       c.restore();
-
     }
-    if(this.dissolveProgress>.15){
-      const k=clamp((this.dissolveProgress-.15)/.8,0,1);
-      c.save();c.globalCompositeOperation='lighter';
-      const hash=(i:number)=>{const f=Math.sin(i*127.1+7)*43758.545;return f-Math.floor(f)};
-      for(let i=0;i<1900*k;i++){
-        const u=hash(i)-.5;
-        const v=(hash(i+2100)+hash(i+4100)+hash(i+6100)-1.5);
-        const x=w*(.5+u*(.1+k*1.1));
-        const y=h*(.43+.08*k+.48*u*k+v*(.025+.16*k)+.045*Math.sin(u*8+k*3));
-        if(i%13===0){
-          const r=(.04+hash(i+8200)*.11)*w;
-          const g=c.createRadialGradient(x,y,0,x,y,r);
-          g.addColorStop(0,i%2?'#8ebeff15':'#f4b6f513');g.addColorStop(1,'#927fc000');
-          c.globalAlpha=k;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
-        }else{
-          const r=(.32+hash(i+8100)**6*2.5)*Math.min(1.7,w/390);
-          c.globalAlpha=k*(.62+.33*Math.sin(i+this.totalAge*3));
-          c.fillStyle=i%3?'#d4e3ff':'#ffe6b5';c.fillRect(x,y,r,r);
-        }
-      }
-      c.restore();
+    if (this.dissolveProgress > 0) {
+      drawBalconyDissolve(c, tx, ty, w, h, tw, th, this.dissolveProgress, this.quiet);
     }
 
     c.restore();
