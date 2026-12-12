@@ -130,11 +130,18 @@ export class V4StoryDirector {
   private host: V4DirectorHost;
   private activeOverlay: { destroy: () => void } | null = null;
   private act5FromBalcony = false;
+  private debugParticleStage?: 'galaxy' | 'constellation' | 'tree' | 'gift';
 
-  constructor(container: HTMLElement, initialProgress: V4StoryProgress, host: V4DirectorHost) {
+  constructor(
+    container: HTMLElement,
+    initialProgress: V4StoryProgress,
+    host: V4DirectorHost,
+    debugParticleStage?: 'galaxy' | 'constellation' | 'tree' | 'gift',
+  ) {
     this.container = container;
     this.progress = structuredClone(initialProgress);
     this.host = host;
+    this.debugParticleStage = debugParticleStage;
 
     if (this.progress.act === 'studio') {
       this.progress.act = 'act1_teleport';
@@ -289,6 +296,7 @@ export class V4StoryDirector {
         },
         {
           fromBalconyStardust: fromBalcony,
+          initialStage: this.debugParticleStage,
         }
       );
       return;
