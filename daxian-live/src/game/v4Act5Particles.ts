@@ -22,6 +22,8 @@ export interface V4Act5Options {
   labMode?: boolean;
   /** When true, seamlessly continues from V5.6A balcony stardust dissolve directly into Galaxy */
   fromBalconyStardust?: boolean;
+  /** QA-only entry point for inspecting a later particle form directly. */
+  initialStage?: 'galaxy' | 'constellation' | 'tree' | 'gift';
   onExitLab?: () => void;
 }
 
@@ -104,9 +106,9 @@ export class V4Act5ParticlesOverlay {
       ? 'tree'
       : this.opts.fromBalconyStardust
         ? 'galaxy'
-        : 'talisman';
-    if (this.opts.labMode || this.opts.fromBalconyStardust) {
-      this.stage = this.opts.labMode ? 'tree' : 'galaxy';
+        : this.opts.initialStage || 'talisman';
+    if (this.opts.labMode || this.opts.fromBalconyStardust || this.opts.initialStage) {
+      this.stage = this.opts.labMode ? 'tree' : this.opts.initialStage || 'galaxy';
       this.talismanDissolved = true;
     }
 
