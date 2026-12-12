@@ -1,4 +1,5 @@
 import { sceneReady } from './sceneReady';
+import { V58CabinPaper } from './v58CabinPaper';
 import {
   ActorAnimState,
   advanceStride,
@@ -11,7 +12,6 @@ import {
 import { loadV55Frames } from './v55AssetManifest';
 import {
   V55TalismanAssets,
-  drawV55Talisman,
   getCustomTalismanUrl,
   hasBalloonMark,
   hasKetchupMark,
@@ -247,6 +247,7 @@ export class V56ACabinWorld {
 
   // Talisman state (room-space coordinates)
   private talVisible = false;
+  private readonly talMantel = { x: .274, y: .292 };
   private talPos = { x: 0.44, y: 0.67 };
   private talTarget = { x: 0.44, y: 0.67 };
   private talRot = 0;
@@ -604,7 +605,7 @@ export class V56ACabinWorld {
       this.piggyTarget = { ...this.piggyPos };
       this.piggyPose = 'sleep';
       this.talVisible = true;
-      this.talPos = { x: 0.355, y: 0.665 };
+      this.talPos = { ...this.talMantel };
       this.talTarget = { ...this.talPos };
       this.talGlow = 0.32;
       this.targetCamX = 0.313;
@@ -1142,7 +1143,8 @@ export class V56ACabinWorld {
         if (!moved || Math.hypot(this.talPos.x - CABIN_LAYOUT.fireplace.x, this.talPos.y - CABIN_LAYOUT.fireplace.y) < 0.24) {
           this.beginTalismanAnomaly();
         } else {
-          this.talTarget = { x: 0.435, y: 0.68 };
+          this.talPos = { ...this.talMantel };
+          this.talTarget = { ...this.talMantel };
         }
       } else if (kind === 'pan' && !moved && this.stage === 'cabin_explore') {
         this.handleExploreTap(sp.x, sp.y);
@@ -1316,7 +1318,7 @@ export class V56ACabinWorld {
     this.daxianPose = 'press';
     this.daxianTarget = { x: 0.395, y: 0.835 };
     this.animDaxian.facing = -1;
-    this.talTarget = { x: 0.325, y: 0.62 };
+    this.talTarget = { ...this.talMantel };
     this.targetCamX = 0.313;
     this.targetCamZoom = 1.14;
     this.cb.onSound?.('talisman_hum');
@@ -1598,8 +1600,8 @@ export class V56ACabinWorld {
           this.daxianPose = 'brush';
           this.daxianTarget = { x: 0.45, y: 0.80 };
           this.talVisible = true;
-          this.talPos = { x: 0.355, y: 0.665 };
-          this.talTarget = { x: 0.355, y: 0.665 };
+          this.talPos = { ...this.talMantel };
+          this.talTarget = { ...this.talMantel };
           this.talGlow = 0.34;
           this.targetCamX = 0.313;
           this.setStage('cabin_explore');
@@ -1629,8 +1631,8 @@ export class V56ACabinWorld {
       // C: drying -> corner curls -> Daxian presses -> lifts off & hovers!
       if (t < 1.2) {
         // Warm steam drying off talisman without removing real marks!
-        this.talPos.x = lerp(this.talPos.x, 0.34, dt * 4);
-        this.talPos.y = lerp(this.talPos.y, 0.59, dt * 4);
+        this.talPos.x = lerp(this.talPos.x, this.talMantel.x, Math.min(1, dt * 5));
+        this.talPos.y = lerp(this.talPos.y, this.talMantel.y, Math.min(1, dt * 5));
         this.talGlow = 0.52;
         if (Math.random() < dt * 7) {
           this.emitSparks(this.talPos.x + (Math.random() - 0.5) * 0.05, this.talPos.y - 0.03, 1, 'rgba(255,244,220,0.8)', 0.04);
@@ -2616,44 +2618,29 @@ export class V56ACabinWorld {
     c.restore();
   }
 
-  private paper=document.createElement('canvas');
-  private ribbon(...args:Parameters<typeof drawV55Talisman>){
-    const [c,assets,state,x,y,w,h,rot=0]=args;
-    if(this.paper.width!==180){this.paper.width=180;this.paper.height=288}
-    const b=this.paper.getContext('2d')!;
-    b.clearRect(0,0,180,288);
-    drawV55Talisman(b,assets,state,90,144,174,282,0);
-    c.save();c.translate(x,y);c.rotate(rot);
-    const wave=this.totalAge*2;
-    for(let i=0;i<32;i++){
-      const t=i/32, bend=w*(.033*Math.sin(t*5+wave)+.09*t*t);
-      c.drawImage(this.paper,0,i*9,180,9,bend-w/2,(t-.5)*h,w,h/32+.48);
-    }
-    c.restore();
-  }
+  private paper = new V58CabinPaper();
 
   private drawRoomTalisman(g: RoomGeom): void {
     const c = this.ctx;
     const sc = this.roomToScreen(this.talPos.x, this.talPos.y);
-    const tw = Math.max(38, g.drawH * 0.088 * this.talScale);
+    const resting = this.stage === 'cabin_explore' || (this.stage === 'talisman_anomaly' && this.stageAge < 2.2);
+    const tw = Math.max(33, g.drawH * (resting ? 0.065 : 0.080) * this.talScale);
     const th = tw * 1.54;
-
-    // Luminous aura & D2 damping ring
-    const syncPulse = this.starSyncStrength > 0.05 ? 0.65 + 0.35 * Math.sin(this.totalAge * 4.2) : 0.85;
-    const auraR = tw * (1.2 + this.talGlow * 0.7) * syncPulse;
-    const ag = c.createRadialGradient(sc.x, sc.y, 4, sc.x, sc.y, auraR);
-    ag.addColorStop(0, `rgba(255, 232, 148, ${0.58 * this.talGlow})`);
-    ag.addColorStop(0.55, `rgba(255, 198, 86, ${0.22 * this.talGlow})`);
-    ag.addColorStop(1, 'rgba(255, 198, 86, 0)');
+    const glow = resting ? 0 : this.talGlow;
     c.save();
-    c.fillStyle = ag;
-    c.beginPath();
-    c.arc(sc.x, sc.y, auraR, 0, Math.PI * 2);
-    c.fill();
+    if (glow > 0.05) {
+      const auraR = tw * 1.12;
+      const ag = c.createRadialGradient(sc.x, sc.y, 2, sc.x, sc.y, auraR);
+      ag.addColorStop(0, `rgba(255,220,150,${0.24 * glow})`);
+      ag.addColorStop(.60, `rgba(255,200,110,${0.10 * glow})`);
+      ag.addColorStop(1, 'rgba(255,198,86,0)');
+      c.fillStyle = ag;
+      c.fillRect(sc.x - auraR, sc.y - auraR, auraR * 2, auraR * 2);
+    }
 
     // D2 hold/stabilize progress halo around spinning talisman
-    if (this.stage === 'stabilize_talisman' && !this.d2Stabilized) {
-      c.strokeStyle = 'rgba(255, 236, 174, 0.32)';
+    if (this.stage === 'stabilize_talisman' && !this.d2Stabilized && this.d2HoldCharge > 0) {
+      c.strokeStyle = 'rgba(255, 236, 174, 0.20)';
       c.lineWidth = 3;
       c.beginPath();
       c.arc(sc.x, sc.y, tw * 0.96, 0, Math.PI * 2);
@@ -2678,13 +2665,11 @@ export class V56ACabinWorld {
       c.setLineDash([]);
     }
 
-    // Slight curl skew during talisman_anomaly
-    c.translate(sc.x, sc.y);
-    if (Math.abs(this.talCurl) > 0.02) {
-      c.transform(1, this.talCurl * 0.14, -this.talCurl * 0.08, 1 - Math.abs(this.talCurl) * 0.08, 0, 0);
-    }
-
-    this.ribbon(
+    const animated = !this.quiet;
+    const wave = animated ? Math.sin(this.totalAge * 2.7) : 0;
+    const tumble = animated && (this.stage === 'stabilize_talisman' || this.d1CastTriggered)
+      ? Math.sin(this.talRot) : wave * .29;
+    this.paper.draw(
       c,
       this.talAssets,
       {
@@ -2695,22 +2680,18 @@ export class V56ACabinWorld {
         hasLondonDamp: Boolean(this.progress.laLondonCameoDone) && !this.talDried,
         swissMarkProgress: this.chronicle.swissTalismanMarked || this.progress.swissV55TalismanMarked ? 1 : 0,
       },
-      0,
-      0,
+      sc.x,
+      sc.y,
       tw,
       th,
-      this.talRot
+      {
+        roll: resting ? -.16 + this.talCurl * .1 : -.07 + tumble * .28,
+        tilt: resting ? .30 : .23 + tumble * .39,
+        curl: this.talCurl + wave * (resting ? .03 : .15),
+        warmth: resting ? 1 : this.fireLight * .7,
+        grounded: resting && this.dragKind !== 'talisman_dry',
+      },
     );
-
-    // Subtle flowing gold veins inside talisman during runaway spell
-    if (this.talGlow > 0.55) {
-      c.strokeStyle = `rgba(255, 246, 190, ${0.42 * this.talGlow * syncPulse})`;
-      c.lineWidth = 1.6;
-      c.beginPath();
-      c.moveTo(-tw * 0.25, -th * 0.34);
-      c.quadraticCurveTo(Math.sin(this.totalAge * 5) * tw * 0.22, 0, tw * 0.2, th * 0.34);
-      c.stroke();
-    }
     c.restore();
   }
 
@@ -2941,7 +2922,7 @@ export class V56ACabinWorld {
         }
         c.clip();
       }
-      this.ribbon(
+      this.paper.draw(
         c,
         this.talAssets,
         {
@@ -2956,7 +2937,12 @@ export class V56ACabinWorld {
         ty,
         tw,
         th,
-        0
+        {
+          roll: this.quiet ? -.08 : -.08 + Math.sin(this.totalAge * 2.4) * .14,
+          tilt: this.quiet ? .20 : .20 + Math.sin(this.totalAge * 2.7) * .26,
+          curl: .15 + (this.quiet ? 0 : Math.sin(this.totalAge * 3.3) * .18),
+          warmth: .20,
+        },
       );
 
       // Journey marks softly glimmering one by one on balcony close-up
