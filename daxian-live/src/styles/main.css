@@ -7699,3 +7699,165 @@ body {
   #v55MarketUi .v55-choice-col {grid-template-columns:1fr}
   #v55MarketUi .v55-choice-btn {min-height:40px}
 }
+
+/* ================= OPT-IN CHAPTER DEBUGGER ================= */
+.debug-chapter-panel {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  right: max(12px, env(safe-area-inset-right, 12px));
+  z-index: 500;
+  color: #fff7e8;
+  font-family: inherit;
+  pointer-events: auto;
+}
+
+.debug-chapter-toggle,
+.debug-chapter-close,
+.debug-chapter-button {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.debug-chapter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 218, 153, .34);
+  border-radius: 999px;
+  color: #fff5dd;
+  background: rgba(20, 18, 25, .76);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .08);
+  backdrop-filter: blur(14px) saturate(1.15);
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+
+.debug-chapter-toggle:hover,
+.debug-chapter-toggle:focus-visible {
+  border-color: rgba(255, 218, 153, .7);
+  background: rgba(43, 30, 29, .88);
+  outline: none;
+}
+
+.debug-chapter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e9a75c;
+  box-shadow: 0 0 0 3px rgba(233, 167, 92, .14), 0 0 12px rgba(233, 167, 92, .7);
+}
+
+.debug-chapter-body {
+  width: min(330px, calc(100vw - 24px));
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid rgba(255, 218, 153, .28);
+  border-radius: 16px;
+  background: rgba(18, 17, 24, .9);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, .32), inset 0 1px rgba(255, 255, 255, .08);
+  backdrop-filter: blur(18px) saturate(1.18);
+}
+
+.debug-chapter-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.debug-chapter-head > div {
+  display: grid;
+  gap: 2px;
+}
+
+.debug-chapter-head strong {
+  font-size: 14px;
+  line-height: 1.25;
+  letter-spacing: .04em;
+}
+
+.debug-chapter-head small,
+.debug-chapter-button small,
+.debug-chapter-tip {
+  color: rgba(255, 240, 211, .62);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.debug-chapter-close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  color: rgba(255, 247, 232, .78);
+  background: rgba(255, 255, 255, .08);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.debug-chapter-close:hover,
+.debug-chapter-close:focus-visible {
+  color: #fff;
+  background: rgba(255, 255, 255, .16);
+  outline: none;
+}
+
+.debug-chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.debug-chapter-button {
+  display: grid;
+  gap: 2px;
+  min-height: 48px;
+  padding: 7px 6px;
+  border: 1px solid rgba(255, 240, 211, .14);
+  border-radius: 10px;
+  color: #fff4dd;
+  background: rgba(255, 255, 255, .065);
+  text-align: center;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+
+.debug-chapter-button:hover,
+.debug-chapter-button:focus-visible {
+  border-color: rgba(255, 218, 153, .56);
+  background: rgba(255, 218, 153, .13);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.debug-chapter-button.is-active {
+  border-color: rgba(247, 190, 111, .82);
+  background: linear-gradient(145deg, rgba(194, 120, 61, .36), rgba(91, 48, 48, .35));
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 167, .1), 0 0 16px rgba(210, 137, 66, .14);
+}
+
+.debug-chapter-button span {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debug-chapter-tip {
+  margin: 10px 1px 0;
+}
+
+@media (max-width: 460px) {
+  .debug-chapter-body {
+    width: min(300px, calc(100vw - 24px));
+  }
+
+  .debug-chapter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
