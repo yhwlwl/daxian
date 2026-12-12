@@ -1,0 +1,52 @@
+<main id="app">
+  <header>
+    <div>
+      <small>ALPS / 圣诞特别场</small>
+      <h1>雪山对决</h1>
+    </div>
+    <div id="topButtons">
+      <button id="mute"></button><button id="pause">暂停</button
+      ><button id="reset">重开</button>
+    </div>
+  </header>
+  <div id="hud">
+    <div>
+      <div class="name">大仙</div>
+      <div class="hp" id="hp1"></div>
+    </div>
+    <div class="clock">
+      <b id="time">45</b><small id="round">第 1 局 · 0 : 0</small>
+    </div>
+    <div class="enemy">
+      <div class="name">谭企鹅</div>
+      <div class="hp" id="hp2"></div>
+    </div>
+  </div>
+  <div id="arena">
+    <canvas
+      id="game"
+      width="360"
+      height="410"
+      aria-label="雪地大战战场"
+    ></canvas>
+    <div id="event"></div>
+    <div id="message"><div class="panel" id="panel"></div></div>
+  </div>
+  <div id="bar">
+    <span>雪球 <b id="ammo">●●●</b></span
+    ><span id="status">滑冰区：移动更快</span>
+  </div>
+  <div id="charge"><i></i></div>
+  <div id="controls">
+    <div class="pad" id="move">
+      <div class="knob"></div>
+      <label>移动</label>
+    </div>
+    <button id="dash">闪避<br /><small>SPACE</small></button>
+    <div class="pad" id="attack">
+      <div class="knob"></div>
+      <label>瞄准 / 投掷</label>
+    </div>
+  </div>
+  <p id="tip">临近命中时闪避可反弹 · 两侧雪堆加速补给</p>
+</main>

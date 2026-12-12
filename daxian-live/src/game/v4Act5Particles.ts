@@ -8,6 +8,9 @@ import {
 import { BroadcastChronicle, BroadcastStats } from '../types';
 
 export interface V4Act5Callbacks {
+  score?: (cue: string) => void;
+  isMuted?: () => boolean;
+  onToggleMute?: () => boolean;
   onSound?: (sfx: 'magic' | 'christmas' | 'glint' | 'stamp' | 'rocket') => void;
   onTreePhotoSaved?: (dataUrl: string) => void;
   onMoment?: (moment: string) => void;
@@ -26,7 +29,6 @@ const ALL_ORNAMENTS: OrnamentSpec[] = [
   { id: 'red_piggy', label: '小红猪', url: ASSETS.world.ornaments.red_piggy },
   { id: 'snowglobe', label: '水晶球', url: ASSETS.world.ornaments.snowglobe },
   { id: 'talisman', label: '亲笔符', url: ASSETS.world.ornaments.talisman },
-  { id: 'cake', label: '草莓蛋糕', url: ASSETS.world.ornaments.cake },
   { id: 'postcard', label: 'LA明信片', url: ASSETS.world.ornaments.postcard },
   { id: 'rocket', label: '返场火箭', url: ASSETS.world.ornaments.rocket },
   { id: 'lemon_piggy', label: '柠檬猪', url: ASSETS.world.ornaments.lemon_piggy },
@@ -39,7 +41,7 @@ const ALL_ORNAMENTS: OrnamentSpec[] = [
  *
  * Continuous 4-stage cinematic evolution (zero disjointed panel cuts, zero forced timers):
  * 1. 粒子银河: 亲笔符在星空中分解为三维螺旋银河，手指滑动实时牵引星尘漩涡
- * 2. 大仙星座: 点亮并连接 20 颗主星，绘出戴眼镜的大仙兔星座轮廓
+ * 2. 大仙星座: 按景深聚合大仙兔星尘肖像
  * 3. 粒子圣诞树: 星座升腾聚合成 6 层体积光 3D 圣诞树，360° 自由旋转、拨动粒子、悬挂本局纪念挂件
  * 4. 圣诞礼物: 圣诞树旋聚成发光 3D 缎带礼盒，亲手拆开释放漫天星光超新星
  *
@@ -59,26 +61,26 @@ export class V4Act5ParticlesOverlay {
   private stage: 'galaxy' | 'constellation' | 'tree' | 'gift' | 'supernova' = 'galaxy';
   private palette: MiraclePaletteId = 'classic';
   private bloomLevel = 0.58;
-  private constellationLit = 0;
-  private constellationTotal = 25;
   private hungIds = new Set<string>();
   private photoSaved = false;
   private talismanDissolved = false;
   private dissolveTimer = 0;
   private supernovaTimer = 0;
-  private supernovaReadyForAct6 = false;
+  private buttonTimer = 0;
+  private waitForStars = 0;
 
   constructor(
     container: HTMLElement,
     stats: BroadcastStats,
     chronicle: BroadcastChronicle,
     cb: V4Act5Callbacks,
-    opts: V4Act5Options = {}
+    opts: V4Act5Options = {},
   ) {
     this.stats = stats;
     this.chronicle = chronicle;
     this.cb = cb;
     this.opts = opts;
+    cb.score?.('stars');
 
     this.root = document.createElement('div');
     this.root.className = `v4-overlay v4-act5-overlay${opts.fromBalconyStardust ? ' is-stardust-handoff' : ''}`;
@@ -111,17 +113,6 @@ export class V4Act5ParticlesOverlay {
       talismanUrl: talUrl,
       initialStage: initial3DStage,
       palette: this.palette,
-      onConstellationProgress: (lit, total, done) => {
-        this.constellationLit = lit;
-        this.constellationTotal = total;
-        if (done) {
-          this.cb.onSound?.('christmas');
-          this.cb.onMoment?.('在阿尔卑斯雪山夜空点亮戴方框眼镜的大仙兔星座');
-        } else {
-          this.cb.onSound?.('glint');
-        }
-        this.renderHud();
-      },
     });
 
     if (this.opts.labMode) {
@@ -154,13 +145,7 @@ export class V4Act5ParticlesOverlay {
     }
 
     const stageIdx =
-      this.stage === 'galaxy'
-        ? 1
-        : this.stage === 'constellation'
-        ? 2
-        : this.stage === 'tree'
-        ? 3
-        : 4;
+      this.stage === 'galaxy' ? 1 : this.stage === 'constellation' ? 2 : this.stage === 'tree' ? 3 : 4;
 
     const stageTitle =
       this.stage === 'galaxy'
@@ -168,12 +153,12 @@ export class V4Act5ParticlesOverlay {
           ? '1 / 4 · 借来星河'
           : '1 / 4 · 亲笔符起势'
         : this.stage === 'constellation'
-        ? '2 / 4 · 大仙星座'
-        : this.stage === 'tree'
-        ? '3 / 4 · 雪山粒子树'
-        : this.stage === 'gift'
-        ? '4 / 4 · 发光礼盒'
-        : '4 / 4 · 花谷初现';
+          ? '2 / 4 · 大仙星座'
+          : this.stage === 'tree'
+            ? '3 / 4 · 雪山粒子树'
+            : this.stage === 'gift'
+              ? '4 / 4 · 发光礼盒'
+              : '4 / 4 · 圣诞来信';
 
     let bottomBody = '';
     if (this.stage === 'galaxy') {
@@ -186,30 +171,13 @@ export class V4Act5ParticlesOverlay {
           }
         </div>
         <button type="button" class="btn-gold a5-cta" id="a5NextConstellationBtn">
-          ✨ 汇聚星光 · 连亮大仙星座
+          汇聚星光 · 看看是谁
         </button>
       `;
     } else if (this.stage === 'constellation') {
-      const done = this.constellationLit >= this.constellationTotal;
       bottomBody = `
-        <div class="a5-whisper">
-          ${
-            done
-              ? '戴着方框眼镜的大仙兔星座亮满阿尔卑斯夜空了！'
-              : `在夜空轻轻划过一笔，一并点亮大仙兔的耳朵、方框眼镜与笑脸（${this.constellationLit}/${this.constellationTotal}）。`
-          }
-        </div>
-        <div class="a5-btn-row">
-          ${
-            !done
-              ? `<button type="button" class="btn-ghost a5-sub-btn" id="a5AutoConnectBtn">✨ 一键全亮</button>`
-              : ''
-          }
-          <button type="button" class="btn-gold a5-cta" id="a5NextTreeBtn" ${done ? '' : 'disabled'}>
-            ${done ? '🎄 星河聚合 · 升起雪山圣诞树' : `✨ 轻划夜空点亮星座 (${this.constellationLit}/${this.constellationTotal})`}
-          </button>
-        </div>
-      `;
+        <div class="a5-whisper">谭企鹅：你这耳朵都快伸到隔壁山头去了。<br>轻拖转动，松手让星光归位。</div>
+        <button type="button" class="btn-gold a5-cta" id="a5NextTreeBtn">升起雪山圣诞树</button>`;
     } else if (this.stage === 'tree') {
       bottomBody = `
         <div class="a5-whisper">
@@ -225,21 +193,14 @@ export class V4Act5ParticlesOverlay {
     } else if (this.stage === 'gift') {
       bottomBody = `
         <div class="a5-whisper">
-          整片星光顺着木屋檐角收拢成一只红金发光礼盒——礼盒里面似乎正透出山谷花开的暖光。
+          缎带底下，露出了一角信封。
         </div>
         <button type="button" class="btn-gold a5-cta a5-pulse-cta" id="a5OpenGiftBtn">
           🎁 亲手拆开圣诞礼物
         </button>
       `;
     } else {
-      bottomBody = `
-        <div class="a5-whisper">
-          星光从礼盒里涌出，一座提前苏醒的小小春日阿尔卑斯花谷正在眼前展开…
-        </div>
-        <button type="button" class="btn-gold a5-cta" id="a5EnterAct6Btn" ${this.supernovaReadyForAct6 ? '' : 'disabled'}>
-          ${this.supernovaReadyForAct6 ? '🌸 走进礼盒里的雪山花谷' : '✨ 花谷正在展开…'}
-        </button>
-      `;
+      bottomBody = '';
     }
 
     const replayExitBtn = this.opts.onExitLab
@@ -256,6 +217,7 @@ export class V4Act5ParticlesOverlay {
           <span class="a5-dot"></span>
           <span>第五幕 · ${stageTitle}</span>
         </div>
+        <button class="btn-ghost a5-sub-btn" id="starMute">${this.cb.isMuted?.() ? '开启声音' : '静音'}</button>
         ${replayExitBtn}
       </header>
 
@@ -264,6 +226,24 @@ export class V4Act5ParticlesOverlay {
       </div>
     `;
 
+    const mute = this.hudSlot.querySelector('#starMute')!;
+    mute.addEventListener('click', () => {
+      mute.textContent = this.cb.onToggleMute?.() ? '开启声音' : '静音';
+    });
+    const next = this.hudSlot.querySelector<HTMLButtonElement>('.a5-cta');
+    if (
+      next &&
+      (this.stage === 'constellation' || this.stage === 'gift' || (this.stage === 'tree' && !this.photoSaved))
+    ) {
+      next.disabled = true;
+      clearTimeout(this.buttonTimer);
+      this.buttonTimer = window.setTimeout(
+        () => {
+          next.disabled = false;
+        },
+        this.stage === 'gift' ? 1700 : 1900,
+      );
+    }
     this.bindStoryHudEvents();
   }
 
@@ -276,16 +256,29 @@ export class V4Act5ParticlesOverlay {
       clearTimeout(this.dissolveTimer);
       this.talismanDissolved = true;
       this.stage = 'constellation';
+      const watchers = document.createElement('div');
+      watchers.className = 'watchers';
+      watchers.innerHTML =
+        '<img alt="" src="./assets/v54/rabbit_act/04.webp"><img alt="" src="./assets/v54/penguin_point/04.webp"><img alt="" src="./assets/v54/pig_sniff/05.webp">';
+      this.canvasHost.appendChild(watchers);
+      this.waitForStars = window.setTimeout(() => {
+        if (this.stage !== 'constellation' || this.engine?.portraitReady) return;
+        const text = this.hudSlot.querySelector('.a5-whisper')!;
+        text.innerHTML = '<button type="button" class="btn-ghost">重新加载星光</button>';
+        text.querySelector('button')!.onclick = async () => {
+          await this.engine?.retryPortrait();
+          if (this.engine?.portraitReady) text.textContent = '轻拖转动，松手让星光归位。';
+        };
+      }, 3000);
       this.cb.onSound?.('magic');
       this.engine?.transitionTo('constellation', 0.56);
+      this.cb.onMoment?.('在雪山夜空认出了戴着粗框眼镜的大仙兔');
       this.renderHud();
     });
 
-    this.hudSlot.querySelector('#a5AutoConnectBtn')?.addEventListener('click', () => {
-      this.engine?.completeConstellationAll();
-    });
-
     this.hudSlot.querySelector('#a5NextTreeBtn')?.addEventListener('click', () => {
+      this.canvasHost.querySelector('.watchers')?.remove();
+      this.cb.score?.('carol');
       this.stage = 'tree';
       this.cb.onSound?.('christmas');
       this.engine?.transitionTo('tree', 0.48);
@@ -326,21 +319,21 @@ export class V4Act5ParticlesOverlay {
 
     this.hudSlot.querySelector('#a5OpenGiftBtn')?.addEventListener('click', () => {
       this.stage = 'supernova';
-      this.supernovaReadyForAct6 = false;
+
       this.cb.onSound?.('rocket');
       this.cb.onSound?.('christmas');
       this.engine?.transitionTo('supernova', 0.48);
-      this.cb.onMoment?.('亲手拆开圣诞礼盒，在雪夜提前唤出春暖花开');
+      this.cb.onMoment?.('亲手拆开圣诞礼盒');
       this.renderHud();
-      this.supernovaTimer = window.setTimeout(() => {
-        this.supernovaReadyForAct6 = true;
-        this.renderHud();
-      }, 1550);
-    });
-
-    this.hudSlot.querySelector('#a5EnterAct6Btn')?.addEventListener('click', () => {
-      this.cb.onSound?.('glint');
-      this.cb.onComplete();
+      const finish = () => {
+        if (!this.root.isConnected) return;
+        if (document.hidden) {
+          this.supernovaTimer = window.setTimeout(finish, 400);
+          return;
+        }
+        this.cb.onComplete();
+      };
+      this.supernovaTimer = window.setTimeout(finish, 1750);
     });
   }
 
@@ -374,20 +367,22 @@ export class V4Act5ParticlesOverlay {
         <div class="a5-lab-row">
           ${forms
             .map(
-              (f) => `<button type="button" class="a5-lab-chip${this.stage === f.id ? ' active' : ''}" data-lab-form="${f.id}">${f.label}</button>`
+              (f) =>
+                `<button type="button" class="a5-lab-chip${this.stage === f.id ? ' active' : ''}" data-lab-form="${f.id}">${f.label}</button>`,
             )
             .join('')}
         </div>
         <div class="a5-lab-row">
           ${palettes
             .map(
-              (p) => `<button type="button" class="a5-lab-chip${this.palette === p.id ? ' active' : ''}" data-lab-pal="${p.id}">${p.label}</button>`
+              (p) =>
+                `<button type="button" class="a5-lab-chip${this.palette === p.id ? ' active' : ''}" data-lab-pal="${p.id}">${p.label}</button>`,
             )
             .join('')}
         </div>
         <div class="a5-lab-sliders">
           <label><span class="a5-slider-label">辉光</span><input type="range" id="a5BloomRange" min="0.15" max="1.05" step="0.05" value="${this.bloomLevel}" /></label>
-          <button type="button" class="btn-ghost a5-sub-btn" id="a5LabHangAll">✨ 挂满 9 件</button>
+          <button type="button" class="btn-ghost a5-sub-btn" id="a5LabHangAll">✨ 挂满 8 件</button>
           <button type="button" class="btn-gold a5-sub-btn" id="a5LabSnap">📸 留影</button>
         </div>
       </div>
@@ -403,7 +398,7 @@ export class V4Act5ParticlesOverlay {
         this.stage = (f === 'talisman' ? 'galaxy' : f) as typeof this.stage;
         this.cb.onSound?.('magic');
         this.engine?.transitionTo(f, 0.68);
-        if (f === 'constellation') this.engine?.completeConstellationAll();
+
         this.renderLabHud();
       });
     });
@@ -424,6 +419,8 @@ export class V4Act5ParticlesOverlay {
     });
 
     this.hudSlot.querySelector('#a5LabHangAll')?.addEventListener('click', () => {
+      this.canvasHost.querySelector('.watchers')?.remove();
+      this.cb.score?.('carol');
       this.stage = 'tree';
       this.engine?.transitionTo('tree', 0.72);
       ALL_ORNAMENTS.forEach((spec) => {
@@ -450,7 +447,10 @@ export class V4Act5ParticlesOverlay {
 
   public destroy(): void {
     clearTimeout(this.dissolveTimer);
+    clearTimeout(this.buttonTimer);
+    clearTimeout(this.waitForStars);
     clearTimeout(this.supernovaTimer);
+    this.cb.score?.('quiet');
     this.engine?.destroy();
     this.engine = null;
     this.root.remove();

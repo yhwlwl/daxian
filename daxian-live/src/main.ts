@@ -347,6 +347,7 @@ class DaxianLiveApp {
     this.queueBadgeBtn = document.getElementById('queueBadgeBtn') as HTMLButtonElement;
     this.guideBtn = document.getElementById('guideBtn') as HTMLButtonElement;
     this.muteBtn = document.getElementById('muteBtn') as HTMLButtonElement;
+    if (this.sound.isMuted()) this.muteBtn.textContent = '🔇';
     this.chatListEl = document.getElementById('chatList')!;
     this.joinTickerEl = document.getElementById('joinTicker')!;
     this.giftStackEl = document.getElementById('giftStack')!;
@@ -604,6 +605,9 @@ class DaxianLiveApp {
           v4Archive.chronicle,
           {
             onSound: (sfx) => this.playSfx(sfx),
+            score: cue=>this.sound.alpine(cue),
+            isMuted:()=>this.sound.isMuted(),
+            onToggleMute:()=>{ this.sound.setMuted(!this.sound.isMuted());return this.sound.isMuted() },
             onArchiveUpdated: () => {},
             onRestartStory: () => {
               clearSavedBroadcast();
@@ -727,6 +731,7 @@ class DaxianLiveApp {
     // Always flush snapshot on page hide / reload (P1-2!)
     window.addEventListener('beforeunload', () => this.sim.saveSnapshot());
     document.addEventListener('visibilitychange', () => {
+      this.sound.visibility();
       if (document.visibilityState === 'hidden') this.sim.saveSnapshot();
     });
   }
@@ -1454,6 +1459,7 @@ class DaxianLiveApp {
       getTan: () => this.sim.getTanState(),
       getChronicle: () => structuredClone(this.sim.chronicle),
       onSound: (sfx) => this.playSfx(sfx),
+      score: cue=>this.sound.alpine(cue),
       onAmbience: (mode) => this.sound.setSceneAmbience(mode),
       isMuted: () => this.sound.isMuted(),
       onToggleMute: () => {

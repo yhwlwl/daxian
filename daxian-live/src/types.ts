@@ -553,6 +553,10 @@ export interface V4StoryProgress {
   swissV55PigPresent?: boolean;
   swissV55LondonTicketAcquired?: boolean;
   /** Act 4 Alps Cabin sub-state (V5.6A Snow-Night Cabin & Runaway Spell + legacy save compatibility) */
+  snowDuel?: 'pending' | 'finished';
+  snowLevel?: string;
+  snowScore?: number[];
+  springStage?: 'dawn' | 'opening';
   cabinDoorOpened: boolean;
   cabinFireplaceLit: boolean;
   cabinExploredSpots: string[];

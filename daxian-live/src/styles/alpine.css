@@ -1,0 +1,282 @@
+.alpineView.v4-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  background: #1b3154 url('/assets/v56b/tallSnow.webp') center/cover;
+  color: white;
+  touch-action: none;
+}
+@media (orientation: landscape) {
+  .alpineView.v4-overlay {
+    background-image: url('/assets/v56b/wideSnow.webp');
+  }
+}
+.alpineView [hidden] {
+  display: none !important;
+}
+.alpineView .a6-letter-modal {
+  touch-action: pan-y;
+  overflow: auto;
+}
+.alpineView:has(.a6-letter-modal) {
+  touch-action: pan-y;
+}
+.alpineView .a6-letter-card {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.alpineView .a6-letter-card > * {
+  flex-shrink: 0;
+}
+.valleyCanvas,
+.vistaSub,
+.vistaPreview,
+.vistaTools {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.valleyCanvas {
+  touch-action: none;
+  cursor: grab;
+}
+.valleyCaption,
+.vistaLine {
+  pointer-events: none;
+  position: absolute;
+  bottom: calc(12dvh + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 88%;
+  padding: 10px 17px;
+  background: #102635a3;
+  backdrop-filter: blur(10px);
+  border-radius: 18px;
+  line-height: 1.65;
+  font-size: 14px;
+  letter-spacing: 0.025em;
+  text-align: center;
+  text-shadow: 0 2px 4px #0006;
+}
+.vistaLine {
+  bottom: auto;
+  top: 13%;
+}
+.vistaTools {
+  pointer-events: none;
+}
+.vistaTools button,
+.vistaPreview button,
+.vistaPreview a,
+.valleyRetry,
+.valleySound,
+.valleyExit,
+.alpineView .bud.hint {
+  pointer-events: auto;
+  background: #142e3a88;
+  border: 1px solid #ffffff6b;
+  backdrop-filter: blur(14px);
+  color: #fff;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  padding: 10px 17px;
+  cursor: pointer;
+  text-decoration: none;
+  text-shadow: 0 1px 3px #17292166;
+}
+.valleySound,
+.valleyExit,
+#vistaHide,
+#vistaMute {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  font-size: 12px;
+  padding: 8px 14px;
+}
+.valleyExit,
+#vistaHide {
+  left: max(16px, env(safe-area-inset-left));
+  right: auto;
+}
+.bud,
+.valleyRetry {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: none;
+  border: 0;
+  min-height: 82px;
+  min-width: 82px;
+  cursor: pointer;
+}
+.valleyRetry {
+  left: 50%;
+  top: 50%;
+  background: #15354adc;
+}
+.alpineView .bud.hint {
+  min-height: 38px;
+  transform: translate(-50%, 40px);
+  width: max-content;
+}
+.alpineView .bud:before {
+  content: '';
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.alpineView .bud.hint:before {
+  top: -40px;
+}
+.vistaTools nav,
+.vistaOptions {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 9px;
+  white-space: nowrap;
+}
+.vistaOptions {
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 55px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: #0f2839bf;
+  border-radius: 22px;
+  backdrop-filter: blur(18px);
+  padding: 10px;
+  pointer-events: auto;
+  max-height: 65dvh;
+  overflow-y: auto;
+}
+.vistaOptions button {
+  border: 0;
+  background: #ffffff13;
+  backdrop-filter: none;
+}
+#a7FormalSignOffBtn {
+  background: #fff3d6;
+  color: #4e3314;
+  text-shadow: none;
+}
+#a7FormalSignOffBtn:disabled {
+  opacity: 0.65;
+}
+.vistaPreview {
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: #051326de;
+}
+.vistaPreview div {
+  display: flex;
+  gap: 12px;
+}
+.vistaPreview img {
+  max-width: 93vw;
+  max-height: 76dvh;
+  user-select: auto;
+  -webkit-touch-callout: default;
+}
+.vistaSub {
+  z-index: 12;
+  background: #0b1624;
+  display: grid;
+  place-items: center;
+}
+.vistaSub .v4-act5-overlay {
+  position: relative;
+  width: min(100vw, 58dvh);
+  height: 100dvh;
+}
+.v4-act5-hud #starMute {
+  flex: none;
+  min-width: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  margin-left: auto;
+}
+.v4-act5-hud .a5-bottom-panel:empty {
+  display: none;
+}
+.v4-act5-stage .watchers {
+  position: absolute;
+  pointer-events: none;
+  bottom: clamp(120px, 17%, 168px);
+  left: 4%;
+  height: 8%;
+  display: flex;
+  align-items: flex-end;
+  filter: brightness(0.85) drop-shadow(1px 4px 5px #0008);
+}
+.watchers img {
+  height: 100%;
+  margin-right: -14%;
+  object-fit: contain;
+  animation: watchSky 4s ease-in-out infinite alternate;
+  transform-origin: 50% 100%;
+}
+.watchers img:nth-child(2) {
+  height: 68%;
+  animation-delay: -2.2s;
+}
+.watchers img:last-child {
+  height: 38%;
+  animation-delay: -1.5s;
+}
+@keyframes watchSky {
+  to {
+    transform: rotate(-6deg) translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watchers img {
+    animation: none;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .live-shell:has(> .v4-act5-overlay) {
+    height: 100dvh;
+    width: 100vw;
+    max-width: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .v4-act5-overlay .v4-act5-stage {
+    width: 63%;
+  }
+  .v4-act5-overlay .a5-bottom-panel {
+    align-self: flex-end;
+    width: 38%;
+    gap: 4px;
+  }
+  .v4-act5-overlay .a5-btn-row {
+    flex-direction: column;
+  }
+  .v4-act5-overlay .a5-top-bar {
+    align-self: flex-end;
+    flex-wrap: wrap;
+    width: 38%;
+  }
+  .v4-act5-overlay .a5-step-dots {
+    display: none;
+  }
+  .vistaSub .v4-act5-overlay {
+    width: 100vw;
+  }
+}
+
+.alpineView.sanctuary { background-image:url('/assets/v56b/tall.webp') }
+@media(orientation:landscape){.alpineView.sanctuary{background-image:url('/assets/v56b/wide.webp')}}

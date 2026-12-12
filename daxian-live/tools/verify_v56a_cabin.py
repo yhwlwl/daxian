@@ -257,6 +257,16 @@ def main():
             page.evaluate("(s) => localStorage.setItem('daxian_2026_live_save_v4', JSON.stringify(s))", save_train)
             page.reload(wait_until="networkidle")
             page.locator("#resumeLiveBtn").click()
+            # V5.6B: complete a real match before the cabin; either outcome is valid.
+            page.wait_for_selector("#difficulty", timeout=20000)
+            page.locator("#difficulty").select_option("easy")
+            page.locator("#opt0").click()
+            deadline = time.monotonic() + 210
+            while not page.locator("#opt0").is_visible() and time.monotonic() < deadline:
+                page.locator("#attack").click()
+                page.wait_for_timeout(530)
+            assert "回木屋" in page.locator("#opt0").inner_text()
+            page.locator("#opt0").click()
             page.wait_for_selector(".v56a-act4-root", timeout=15000)
             report["checks"]["T00_act3_to_act4_handoff"] = "PASS"
 

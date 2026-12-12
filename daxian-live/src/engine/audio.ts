@@ -4,7 +4,7 @@
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
-  private muted = false;
+  private muted = (()=>{try{return localStorage.getItem('daxian_muted')==='1'}catch{return false}})();
   private rainGain: GainNode | null = null;
   private rainSource: AudioBufferSourceNode | null = null;
   private rainPlaying = false;
@@ -20,21 +20,94 @@ export class SoundEngine {
   private sceneAmbFilter: BiquadFilterNode | null = null;
   private sceneAmbSource: AudioBufferSourceNode | null = null;
   private trainRailTimer = 0;
+  private motif = 0;
+  private bed?: GainNode;
+  private air?: AudioBufferSourceNode;
+  private cue = 'quiet';
+
+  public visibility() {
+    if (!this.ctx) return;
+    if (document.hidden || this.muted) void this.ctx.suspend().catch(()=>{});
+    else void this.ctx.resume().catch(()=>{});
+  }
+
+  // All voices use the existing unlocked context. Only one motif owns a clock.
+  public alpine(cue:string) {
+    const effects:Record<string,number[]> = {
+      dash:[360,.12,110],ready:[880,.23,1320],throw:[480,.12,150],heavy:[245,.24,60],
+      wall:[172,.12,76],hit:[116,.23,32],parry:[1100,.32,1960],score:[440,.42,880],
+      drop:[760,.24,1580],chirp:[2160,.15,3280]
+    };
+    const fx=effects[cue];
+    if(fx) {
+      if (!this.muted && !document.hidden) this.playTone(fx[0],fx[1],'sine',.095,fx[2]);
+      return;
+    }
+    if(cue===this.cue) return;
+    this.cue=cue;
+    clearInterval(this.motif);
+    const ctx=this.ctx;
+    if(!ctx) return;
+    const now=ctx.currentTime;
+    if(this.bed){this.bed.gain.cancelScheduledValues(now);this.bed.gain.setTargetAtTime(0,now,.09)}
+    this.air?.stop(now+.48); this.air=undefined;
+    if(cue==='quiet')return;
+    const bus=this.bed=ctx.createGain();
+    bus.connect(ctx.destination);
+    bus.gain.value=0;
+    bus.gain.setTargetAtTime(1,now,.48);
+    const fast=cue==='duel', spring=cue==='meadow', rise=cue==='rise';
+    if (spring || rise || cue==='dawn') {
+      const src=this.air=ctx.createBufferSource();
+      const buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
+      const samples=buffer.getChannelData(0);
+      for(let i=0;i<samples.length;i++) samples[i]=(Math.random()-.5)*.091;
+      src.buffer=buffer; src.loop=true;
+      for(const hz of (cue==='dawn'?[290]:[280,1650,2730])){
+        const filter=ctx.createBiquadFilter();filter.type='bandpass';filter.Q.value=hz>500?5:1;
+        filter.frequency.value=hz;src.connect(filter).connect(bus);
+      }
+      src.start();
+    }
+    if (cue==='dawn')return;
+    const chords=[[50,57,62,66,69,76],[47,54,62,66,71,74],[43,55,59,62,69,74],[45,52,57,61,64,71]];
+    let beat=0;
+    const note=(pitch:number,vol:number,len:number)=>{
+      const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+      o.frequency.value=440*2**((pitch-69)/12);
+      o.type=fast?'triangle':'sine';
+      g.gain.value=0;g.gain.linearRampToValueAtTime(vol,t+(fast?.012:.12));g.gain.exponentialRampToValueAtTime(.00001,t+len);
+      o.connect(g).connect(bus);o.start();o.stop(t+len+.02)
+    };
+    this.motif=window.setInterval(()=>{
+      if(document.hidden||this.muted||ctx.state!=='running')return;
+      const chord=chords[Math.floor(beat/8)%4],i=beat%8;
+      if(!i)note(chord[0],fast?.045:.032,fast?.55:4);
+      if(!spring||beat%64<26)note(chord[[2,3,4,1,5,3,4,2][i]]+(fast||cue==='stars'?12:0),rise?.052:fast?.035:.019,fast?.34:2.6);
+      if(rise && beat>=6 && i%2===0)note(chord[2]+12,.032,2.4);
+      if(spring&&beat%17===8)this.alpine('chirp');
+      beat++;
+    },fast?224:rise?340:spring?942:650);
+  }
+
 
   public unlock(): void {
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AC) {
         this.ctx = new AC();
+        if(this.muted || document.hidden) this.visibility();
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (!this.muted && !document.hidden && this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
   }
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    try{localStorage.setItem('daxian_muted',muted?'1':'0')}catch{}
+    this.visibility();
     if (this.rainGain && this.ctx) {
       this.rainGain.gain.setTargetAtTime(muted ? 0 : 0.045, this.ctx.currentTime, 0.2);
     }

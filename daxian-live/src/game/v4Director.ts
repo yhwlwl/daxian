@@ -1,3 +1,4 @@
+import { snowball } from './snowball.js';
 import { V4Act1Overlay } from './v4Act1Teleport';
 import { V4Act2LAOverlay } from './v4Act2LA';
 import { V4Act3SwissOverlay } from './v4Act3Swiss';
@@ -91,6 +92,7 @@ export interface V4DirectorHost {
       | 'cabin_warm'
       | 'balcony_night'
   ) => void;
+  score?: (cue:string)=>void;
   isMuted?: () => boolean;
   onToggleMute?: () => boolean;
   onChroniclePatch?: (patch: Partial<BroadcastChronicle>) => void;
@@ -223,13 +225,26 @@ export class V4StoryDirector {
           onSnowglobeSaved: (sg) => this.host.onSnowglobeSaved(sg),
           onTrainPhotoSaved: (url) => this.host.onTrainPhotoSaved(url),
           onMoment: (m) => this.host.onMoment(m),
-          onComplete: () => this.advanceTo('act4_alps_cabin'),
+          onComplete: () => {
+            this.progress.snowDuel='pending';
+            this.advanceTo('act4_alps_cabin');
+          },
         }
       );
       return;
     }
 
     if (act === 'act4_alps_cabin') {
+      // Explicit pending marker keeps earlier cabin saves inside the cabin.
+      if (this.progress.snowDuel==='pending') {
+        this.activeOverlay=snowball(this.container,this.progress.snowLevel,this.host,
+          snowLevel=>this.patchProgress({snowLevel}), (snowLevel,snowScore)=>{
+            if(this.progress.snowDuel!=='pending') return;
+            this.patchProgress({snowLevel,snowScore,snowDuel:'finished'});
+            this.mountCurrentAct();
+          });
+        return;
+      }
       this.activeOverlay = new V4Act4CabinOverlay(
         this.container,
         this.progress,
@@ -252,7 +267,7 @@ export class V4StoryDirector {
             this.act5FromBalcony = true;
             this.advanceTo('act5_particles');
           },
-        }
+        }, {entrySource:this.progress.snowScore?'snowball':'train'}
       );
       return;
     }
@@ -266,6 +281,7 @@ export class V4StoryDirector {
         this.host.getChronicle(),
         {
           onSound: (sfx) => this.host.onSound(sfx),
+          ...this.audio(),
           onTreePhotoSaved: (url) => this.host.onTreePhotoSaved(url),
           onMoment: (m) => this.host.onMoment(m),
           onComplete: () => this.advanceTo('act6_bloom'),
@@ -282,12 +298,14 @@ export class V4StoryDirector {
         this.container,
         {
           onSound: (sfx) => this.host.onSound(sfx),
+          ...this.audio(),
           onBloomPhotoSaved: (url) => this.host.onBloomPhotoSaved(url),
           onMoment: (m) => this.host.onMoment(m),
           onComplete: () => this.advanceTo('act7_signoff'),
         },
         {
-          alreadyThawing: true,
+          stage:this.progress.springStage,
+          checkpoint:springStage=>this.patchProgress({springStage}),
         }
       );
       return;
@@ -301,6 +319,7 @@ export class V4StoryDirector {
         this.host.getChronicle(),
         {
           onSound: (sfx) => this.host.onSound(sfx),
+          ...this.audio(),
           onArchiveUpdated: (arch) => this.host.onArchiveUpdated(arch),
           onRestartStory: () => this.host.onRestartStory(),
         }
@@ -308,7 +327,12 @@ export class V4StoryDirector {
     }
   }
 
+  private audio() {
+    return {score:this.host.score,isMuted:this.host.isMuted,onToggleMute:this.host.onToggleMute};
+  }
+
   public destroy(): void {
+    this.host.score?.('quiet');
     this.host.onAmbience?.('none');
     this.activeOverlay?.destroy();
     this.activeOverlay = null;
