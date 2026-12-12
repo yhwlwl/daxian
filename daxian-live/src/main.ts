@@ -11,7 +11,8 @@ import { TalismanDrawer } from './game/talisman';
 import { PiggyGameOverlay } from './game/piggyGame';
 import { ChristmasJourneyOverlay } from './game/journey';
 import { AlpsFinaleDirectorOverlay } from './game/finaleAlps';
-import { V4StoryDirector } from './game/v4Director';
+import { createInitialV4Progress, V4StoryDirector } from './game/v4Director';
+import { DebugChapterId, DebugChapterPanel } from './game/debugPanel';
 import { loadWorldArchive, V4Act7WorldOverlay } from './game/v4Act7World';
 import {
   ChristmasWorldOverlay,
@@ -90,6 +91,7 @@ class DaxianLiveApp {
   private activeV4: V4StoryDirector | null = null;
   private activeAlpsFinale: AlpsFinaleDirectorOverlay | null = null;
   private activeWorld: ChristmasWorldOverlay | null = null;
+  private debugPanel: DebugChapterPanel | null = null;
 
   // DOM refs
   private viewerCountEl!: HTMLElement;
@@ -137,6 +139,87 @@ class DaxianLiveApp {
     this.mountDOM();
     this.initEngines();
     this.bindUIEvents();
+    this.mountDebugPanel();
+  }
+
+  private mountDebugPanel(): void {
+    if (new URLSearchParams(window.location.search).get('debug') !== '1') return;
+    this.debugPanel = new DebugChapterPanel(this.root, {
+      onSelect: (chapter) => this.debugJumpTo(chapter),
+    });
+  }
+
+  private debugJumpTo(chapter: DebugChapterId): void {
+    this.sound.unlock();
+    if (!this.shell.classList.contains('is-live')) this.startLive(false);
+    this.hideIntroGuide();
+    this.closeDebugOverlays();
+
+    const progress = this.createDebugProgress(chapter);
+    this.sim.setV4Progress(progress);
+    this.openV4Story(progress, chapter === 'act5_constellation' ? 'constellation' : undefined);
+    this.debugPanel?.setActive(chapter);
+  }
+
+  private closeDebugOverlays(): void {
+    this.activeV4?.destroy();
+    this.activeV4 = null;
+    this.activeAlpsFinale?.destroy();
+    this.activeAlpsFinale = null;
+    this.activeWorld?.destroy();
+    this.activeWorld = null;
+    this.activeJourney?.destroy();
+    this.activeJourney = null;
+    this.activePiggy?.destroy();
+    this.activePiggy = null;
+    this.activeTalisman?.destroy();
+    this.activeTalisman = null;
+    this.drawerBackdrop?.classList.add('hidden');
+    this.revealModal?.classList.add('hidden');
+    if (this.topBannerSlot) this.topBannerSlot.innerHTML = '';
+  }
+
+  private createDebugProgress(chapter: DebugChapterId): V4StoryProgress {
+    const progress = createInitialV4Progress();
+    const actByChapter: Record<DebugChapterId, V4StoryProgress['act']> = {
+      act1_teleport: 'act1_teleport',
+      act2_la: 'act2_la',
+      act3_market: 'act3_swiss',
+      act3_train: 'act3_swiss',
+      act4_snowball: 'act4_alps_cabin',
+      act4_cabin: 'act4_alps_cabin',
+      act5_constellation: 'act5_particles',
+      act6_bloom: 'act6_bloom',
+      act7_world: 'act7_signoff',
+    };
+    progress.act = actByChapter[chapter];
+
+    if (chapter === 'act3_train') {
+      progress.swissLanded = true;
+      progress.swissMarketSpots = ['sausage', 'scarf', 'nutcracker'];
+      progress.swissV55MarketResolved = true;
+      progress.swissV55Stage = 'train';
+      progress.swissV55TrainBoarded = true;
+      progress.swissV55TrainPhase = 'free_view';
+      progress.swissTrackPhase = 'departed';
+    }
+    if (chapter === 'act4_snowball') {
+      progress.swissTrainDone = true;
+      progress.snowDuel = 'pending';
+      progress.snowLevel = 'normal';
+    }
+    if (chapter === 'act4_cabin') {
+      progress.swissTrainDone = true;
+      progress.snowDuel = 'finished';
+      progress.snowScore = [1, 1];
+      progress.cabinV56aStage = 'cabin_arrival';
+    }
+    if (chapter === 'act5_constellation') {
+      progress.cabinV56aStage = 'balcony_talisman';
+      progress.cabinV56aTalismanDried = true;
+    }
+    if (chapter === 'act6_bloom') progress.springStage = 'dawn';
+    return progress;
   }
 
   private mountDOM(): void {
@@ -1452,7 +1535,10 @@ class DaxianLiveApp {
     };
   }
 
-  private openV4Story(progress: V4StoryProgress): void {
+  private openV4Story(
+    progress: V4StoryProgress,
+    debugParticleStage?: 'galaxy' | 'constellation' | 'tree' | 'gift',
+  ): void {
     if (this.activeV4 || this.activeAlpsFinale) return;
     this.revealModal.classList.add('hidden');
     this.drawerBackdrop.classList.add('hidden');
@@ -1496,7 +1582,7 @@ class DaxianLiveApp {
         // Clears ONLY mainline story_save — Permanent World Archive stays preserved forever!
         this.restartStory();
       },
-    });
+    }, debugParticleStage);
   }
 
   public startV4FromLiveForTest(): void {
