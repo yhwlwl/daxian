@@ -1,6 +1,6 @@
 import { sceneReady } from './sceneReady';
 import { V58CabinPaper } from './v58CabinPaper';
-import { clipBalconyPaper, drawBalconyDissolve } from './v58BalconyDissolve';
+import { clipBalconyPaper, drawBalconyDissolve, drawExtendedNight } from './v58BalconyDissolve';
 import {
   ActorAnimState,
   advanceStride,
@@ -2841,6 +2841,7 @@ export class V56ACabinWorld {
       const night=c.createLinearGradient(0,0,0,h);
       night.addColorStop(0,'rgba(4,13,40,'+rise+')');night.addColorStop(.75,'#08143600');night.addColorStop(1,'#0c09289c');
       c.fillStyle=night;c.fillRect(0,0,w,h);
+      if (portrait) drawExtendedNight(c, w, h, liftPx);
     }
 
     // Subtle darkened dim at very end of dissolve to match Act 5's dimmed alpine backdrop (`0x4c5d80`)

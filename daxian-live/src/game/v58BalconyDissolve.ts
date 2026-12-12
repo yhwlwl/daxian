@@ -47,19 +47,21 @@ export function drawBalconyDissolve(c: CanvasRenderingContext2D, x: number, y: n
   filament.addColorStop(1, 'rgba(155,210,249,0)');
   c.strokeStyle = filament;
   c.lineCap = 'round';
-  const fringe = still ? 7 : 19;
+  const fringe = still ? 7 : 15;
   for (let i = 0; i < fringe; i++) {
-    const f = (i / (fringe - 1) - .5) * 2;
-    const flutter = still ? 0 : Math.sin(t * 16 + f * 2) * span * .035;
+    const f = (i / (fringe - 1) - .5) * 2 + (grain(i + 74) - .5) * .10;
+    const variation = grain(i + 114);
+    const flutter = still ? 0 : Math.sin(t * 11 + f * 2 + variation) * span * .05;
     const edgeX = x + paperW * (.19 + f * .25);
     const edgeY = y + paperH * tear(.19 + f * .25, smooth((t - .06) / .75));
     const beginY = Math.min(y + paperH * .44, Math.max(y - paperH * .47, edgeY));
-    c.globalAlpha = a * (.23 + .57 * (1 - Math.abs(f)));
-    c.lineWidth = (i % 5 === 0 ? 1.42 : .63) * Math.min(1.35, w / 390);
+    c.globalAlpha = a * (.15 + .53 * (1 - Math.abs(f))) * (.64 + variation * .62);
+    c.lineWidth = (.35 + variation ** 2 * 1.05) * Math.min(1.35, w / 390);
     c.beginPath();
     c.moveTo(edgeX, beginY);
-    c.bezierCurveTo(x + span * (.56 + f * .14) + flutter, y - h * .12,
-      x - span * (.14 - f * .30), y - h * .25, endX + span * f * .27, endY - f * h * .018);
+    c.bezierCurveTo(x + span * (.44 + f * .18 + variation * .19) + flutter, y - h * (.10 + variation * .045),
+      x - span * (.15 - f * .31), y - h * .25,
+      endX + span * (f * .37 + variation * .22), endY - f * h * .04 - variation * h * .036);
     c.stroke();
   }
 
@@ -86,6 +88,27 @@ export function drawBalconyDissolve(c: CanvasRenderingContext2D, x: number, y: n
       c.fill();
       c.restore();
     }
+  }
+  c.restore();
+}
+
+// Extend the existing painted night sky during the camera tilt. These grain-sized
+// stationary stars are part of the sky plate, not emitter particles.
+const SKY = Array.from({ length: 230 }, (_, i) => ({
+  x: grain(i + 1010), y: grain(i + 1910), a: grain(i + 3010), size: .36 + grain(i + 4010) ** 3 * .56,
+}));
+
+export function drawExtendedNight(c: CanvasRenderingContext2D, w: number, h: number, revealed: number) {
+  if (revealed < 2) return;
+  c.save();
+  c.fillStyle = '#c3d7ff';
+  const blend = h * .17;
+  for (const s of SKY) {
+    const y = s.y * h * .58;
+    const fade = clamp01((revealed + blend - y) / blend);
+    if (fade < .02) continue;
+    c.globalAlpha = (.10 + s.a * .30) * fade;
+    c.fillRect(s.x * w, y, s.size, s.size);
   }
   c.restore();
 }
