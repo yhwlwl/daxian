@@ -1,3 +1,4 @@
+import type { MiracleParticles3DEngine } from '../engine/miracleParticles3D';
 import { snowball } from './snowball.js';
 import { V4Act1Overlay } from './v4Act1Teleport';
 import { V4Act2LAOverlay } from './v4Act2LA';
@@ -129,7 +130,7 @@ export class V4StoryDirector {
   private progress: V4StoryProgress;
   private host: V4DirectorHost;
   private activeOverlay: { destroy: () => void } | null = null;
-  private act5FromBalcony = false;
+  private balconyStars?:MiracleParticles3DEngine;
   private debugParticleStage?: 'galaxy' | 'constellation' | 'tree' | 'gift';
 
   constructor(
@@ -271,24 +272,9 @@ export class V4StoryDirector {
           onCakeShared: (slices) => this.host.onCakeShared(slices),
           onAddCoins: (d, note) => this.host.onAddCoins(d, note),
           onMoment: (m) => this.host.onMoment(m),
-          onComplete: () => {
-            this.act5FromBalcony = true;
-            const canvas=this.container.querySelector<HTMLCanvasElement>('.v56a-canvas');
+          onComplete: (stars) => {
+            this.balconyStars=stars;
             this.advanceTo('act5_particles');
-            const layer=this.container.querySelector('.is-stardust-handoff');
-            if(canvas&&layer){
-              // Keep the last rendered frame above WebGL through initial shader compilation.
-              canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:12;pointer-events:none';
-              layer.append(canvas);
-              let frames=0;
-              const reveal=()=>{
-                if(!canvas.isConnected)return;
-                if(++frames<4){requestAnimationFrame(reveal);return}
-                const fade=canvas.animate([{opacity:1},{opacity:0}],{duration:950,delay:150,fill:'both'});
-                fade.onfinish=()=>canvas.remove();
-              };
-              requestAnimationFrame(reveal);
-            }
           },
         }, {entrySource:this.progress.snowScore?'snowball':'train'}
       );
@@ -296,8 +282,8 @@ export class V4StoryDirector {
     }
 
     if (act === 'act5_particles') {
-      const fromBalcony = this.act5FromBalcony;
-      this.act5FromBalcony = false;
+      const stars=this.balconyStars;
+      this.balconyStars=undefined;
       this.activeOverlay = new V4Act5ParticlesOverlay(
         this.container,
         this.host.getStats(),
@@ -310,8 +296,9 @@ export class V4StoryDirector {
           onComplete: () => this.advanceTo('act6_bloom'),
         },
         {
-          fromBalconyStardust: fromBalcony,
-          initialStage: this.debugParticleStage,
+          fromBalconyStardust: !!stars,
+          stars,
+          initialStage: this.debugParticleStage ?? (stars ? undefined : 'galaxy'),
         }
       );
       return;

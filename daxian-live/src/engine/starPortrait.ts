@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import {orbit,seed as random} from './starlight';
 
 // Attributes are baked from the original front view. No portrait texture is drawn.
-export function createPortrait(raw: ArrayBuffer) {
+export function readPortrait(raw: ArrayBuffer) {
   const data = new DataView(raw),
     n = data.byteLength / 9;
   if (!Number.isInteger(n) || n < 10000) throw new Error('Incomplete star data');
@@ -42,12 +43,39 @@ export function createPortrait(raw: ArrayBuffer) {
     rgb.set([c[0] + edge * 0.68, c[1] + edge * 0.46, c[2] + edge * 0.17], 3 * i);
     seed.set([Math.random(), edge, y < 211 ? 0.01 : y < 340 ? 0.32 : 0.18], 3 * i);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('tint', new THREE.BufferAttribute(rgb, 3));
-  geo.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
+  return {pos,rgb,seed};
+}
+
+// One vertex per sample of the baked rabbit, from paper through the tree.
+// Geometry can start flying before the binary portrait has even downloaded.
+export function createPortrait(tree:{pos:Float32Array,col:Float32Array},paper?:ImageData|null){
+  const n=43747,geo=new THREE.BufferGeometry();
+  const galaxy=new Float32Array(n*3),info=new Float32Array(n*4);
+  const branch=new Float32Array(n*3),pineColor=new Float32Array(n*3);
+  for(let i=0;i<n;i++){
+    const star=orbit(i+19000),u=random(i+1111),v=random(i+90541);
+    galaxy.set([star.x,star.y+.12,star.z],i*3);
+    let ink=0;
+    if(paper){
+      const idx=4*(Math.floor(v*paper.height)*paper.width+Math.floor(u*paper.width));
+      ink=1-paper.data[idx+1]/255;
+    }
+    info.set([u,v,star.r,ink],i*4);
+    const j=(i*3191)%(tree.pos.length/3)*3;
+    for(let k=0;k<3;k++){
+      branch[3*i+k]=tree.pos[j+k]+(random(i+61213*k)-.5)*.061;
+      pineColor[3*i+k]=tree.col[j+k];
+    }
+  }
+  for(const key of ['position','tint','seed'])geo.setAttribute(key,new THREE.BufferAttribute(new Float32Array(n*3),3));
+  geo.setAttribute('galaxy',new THREE.BufferAttribute(galaxy,3));
+  geo.setAttribute('info',new THREE.BufferAttribute(info,4));
+  geo.setAttribute('branch',new THREE.BufferAttribute(branch,3));
+  geo.setAttribute('pineColor',new THREE.BufferAttribute(pineColor,3));
   const mat = new THREE.ShaderMaterial({
     uniforms: {
+      paper: {value:1}, rect: {value:new THREE.Vector4()}, fit:{value:1},
+      toTree:{value:0}, quiet:{value:0}, pixels:{value:1},
       t: { value: 0 },
       phase: { value: 0 },
       reveal: { value: 0 },
@@ -58,45 +86,78 @@ export function createPortrait(raw: ArrayBuffer) {
     transparent: true,
     depthWrite: false,
     vertexShader: `
-    attribute vec3 tint, seed;
-    uniform float t,phase,size,force,reveal;
+    attribute vec3 tint,seed,galaxy,branch,pineColor;
+    attribute vec4 info;
+    uniform float t,phase,size,force,reveal,paper,fit,toTree,quiet,pixels;
+    uniform vec4 rect;
     uniform vec3 touch;
     varying vec3 col;
     varying float opacity, star;
     void main(){
-      float a=seed.x;
-      float delay=.62*clamp(length(position.xy-vec2(-.54,1.43))*.205,0.,1.)+.12*a;
-      float gathered=smoothstep(delay,delay+.26,phase);
-      float drift=1.-gathered;
-      vec3 p=position;
-      float ang=drift*5.+a*39.;
-      p+=vec3(cos(ang)*3.5,sin(ang)*1.95,sin(ang*2.)*2.)*drift;
-      float ear=smoothstep(2.12,2.96,p.y);
-      p.x+=ear*ear*sign(p.x)*.062*sin(t*2.7+p.x)*exp(-abs(reveal-7.6)*2.);
-      float hem=1.-smoothstep(-2.99,-2.67,p.y);
-      p.y-=hem*a*a*.23;
-      p.xy+=.005*vec2(cos(a*53.+t),sin(a*67.+t*1.3));
+      float a=fract(info.x*972.31+info.y*737.49);
+      float b=fract(a*77.21);
+      float delay=.28*clamp(length(position.xy-vec2(-.54,1.43))*.205,0.,1.)+.17*a;
+      float gathered=smoothstep(delay,delay+.55,phase);
+      float exitK=smoothstep(.17*a,.80+.20*a,toTree);
+      float r=info.z;
+      vec3 src=galaxy;
+      float angle=(1.-quiet)*(.14*sin(.16*t)/(1.+.3*r)+gathered*2.85);
+      float c=cos(angle),s=sin(angle);
+      vec3 axis=vec3(.444,-.6656,-.60);
+      src=src*c+cross(axis,src)*s+axis*dot(axis,src)*(1.-c);
+      vec3 dst=position*fit;
+      float hem=1.-smoothstep(-2.99,-2.67,position.y);
+      dst.y-=hem*a*a*.23;
+      dst.x+=smoothstep(2.12,2.96,position.y)*sign(position.x)*.062*sin(t*2.7+dst.x)*exp(-abs(reveal-7.6)*2.);
+      vec3 p=mix(src,dst,gathered);
+      p.z+=sin(gathered*3.14159)*(a-.45)*1.34;
+      p=mix(p,branch,exitK);
+      float arc=sin(exitK*3.14159)*2.1*(.55+b*.85);
+      p.xz=mat2(cos(arc),-sin(arc),sin(arc),cos(arc))*p.xz;
+      p.xy+=.006*vec2(cos(a*53.+t),sin(a*67.+t*1.3));
       vec2 delta=p.xy-touch.xy;
-      float push=.63*force*pow(max(0.,1.-length(delta)/.74),2.);
-      p+=push*vec3(normalize(delta+.0001)*.47, .6*a);
+      float push=force*pow(max(0.,1.-length(delta)/1.21),2.);
+      p+=push*vec3(normalize(delta+.0001)*.66,.84*a);
       vec4 view=modelViewMatrix*vec4(p,1.);
-      gl_Position=projectionMatrix*view;
+      vec4 clip=projectionMatrix*view;
+      vec2 uv=info.xy-.5;
+      float cut=clamp((uv.y+.86+uv.x*.39)/1.89,0.,1.);
+      float birth=.035+.38*(.5-sin(asin(1.-2.*cut)/3.));
+      float k=smoothstep(birth,.79+.21*b,paper);
+      vec2 origin=rect.xy+uv*rect.zw;
+      float spin=(1.-k)*(2.33+.53*b)*(1.-quiet);
+      vec2 target=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*(clip.xy/clip.w);
+      vec2 ndc=mix(origin,target,k);
+      ndc+=sin(k*3.14159)*vec2((a-.5)*.25,.23+.13*b);
+      gl_Position=vec4(ndc*clip.w,clip.zw);
       float pulse=.72+.28*cos(t*(1.4+a)+a*101.);
-      star=step(.995,a)*step(.14,tint.r)*(1.-step(.3,seed.z));
-      col=mix(tint*(.65+pulse*.42),vec3(1.72,1.14,.44),star*pulse);
-      float wash=exp(-pow(abs((reveal-5.58)*3.+position.y*.54-position.x*.26),2.));
-      col+=vec3(.55,.36,.12)*wash*seed.y;
-      col+=vec3(.11,.08,.032)*push;
-      gl_PointSize=gathered<.04?1.:min(28.,size*(1.42+a*1.18+star*9.*pulse+seed.y*.32)*11.4/max(.8,-view.z));
-      opacity=(1.-.88*hem)*(.46+.48*pulse)*smoothstep(.04,.65,gathered);
+      float heat=1.-smoothstep(.17,1.95,r+.61*(b-.5));
+      vec3 color=mix(mix(vec3(.048,.45,1.05),vec3(.67,.21,.73),.5+.5*sin(r*4.+b*3.)),vec3(1.09,.59,.26),heat);
+      color=mix(color,vec3(.78,.91,1.28),smoothstep(.78,1.,a));
+      color=mix(mix(vec3(1.7,.89,.27),vec3(1.4,.15,.04),info.w),color,smoothstep(.17,.76,k));
+
+      star=step(.997,a)*mix(1.,step(.14,tint.r)*(1.-step(.3,seed.z)),gathered);
+      col=mix(color*(.48+pulse*.39),tint*(.65+pulse*.42),gathered);
+      col=mix(col,vec3(1.72,1.14,.54),star*pulse*gathered);
+      col+=vec3(.55,.36,.12)*exp(-pow(abs((reveal-5.58)*3.+position.y*.54-position.x*.26),2.))*seed.y*gathered;
+      col=mix(col,pineColor,exitK);
+      float galSize=(1.21+pow(a,6.)*2.25+star*8.*pulse)*pixels*mix(.55,1.,smoothstep(.04,.86,k));
+      float faceSize=size*(1.42+a*1.18+star*9.*pulse+seed.y*.32);
+      gl_PointSize=clamp(mix(galSize,faceSize,gathered)*11.4/max(1.,-view.z),1.2,30.);
+      opacity=mix((.30+.39*pulse)*(.1+.90*k),(.46+.48*pulse)*(1.-.88*hem),gathered);
+      opacity*=smoothstep(birth,birth+.035,paper)*(1.-smoothstep(.62,1.,exitK));
+      if(opacity<.001)gl_PointSize=1.;
     }`,
     fragmentShader: `
     varying vec3 col;
     varying float opacity,star;
     void main(){
       vec2 d=abs(gl_PointCoord-.5)*2.;
-      float f=1.-smoothstep(.21,1.,length(d));
-      if(star>.5)f=max(f*.64,(1.-smoothstep(.0,.1,min(d.x,d.y)))*(1.-max(d.x,d.y)));
+      float f=1.-smoothstep(.15,1.,length(d));
+      if(star>.5){
+        float rays=exp(-min(d.x,d.y)*18.)*pow(max(0.,1.-max(d.x,d.y)),1.5);
+        f=exp(-dot(d,d)*29.)+.11*f+.94*rays;
+      }
       gl_FragColor=vec4(col,f*opacity);
     }`,
   });

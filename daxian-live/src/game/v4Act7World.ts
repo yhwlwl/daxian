@@ -295,7 +295,7 @@ export class V4Act7WorldOverlay {
           },
           onComplete: read,
         },
-        { onExitLab: close },
+        { initialStage: 'galaxy', onExitLab: close },
       );
     } else read();
   }

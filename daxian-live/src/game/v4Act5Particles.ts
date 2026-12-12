@@ -22,6 +22,7 @@ export interface V4Act5Options {
   labMode?: boolean;
   /** When true, seamlessly continues from V5.6A balcony stardust dissolve directly into Galaxy */
   fromBalconyStardust?: boolean;
+  stars?:MiracleParticles3DEngine;
   /** QA-only entry point for inspecting a later particle form directly. */
   initialStage?: 'galaxy' | 'constellation' | 'tree' | 'gift';
   onExitLab?: () => void;
@@ -86,7 +87,7 @@ export class V4Act5ParticlesOverlay {
     cb.score?.('stars');
 
     this.root = document.createElement('div');
-    this.root.className = `v4-overlay v4-act5-overlay${opts.fromBalconyStardust ? ' is-stardust-handoff' : ''}`;
+    this.root.className = `v4-overlay v4-act5-overlay${opts.fromBalconyStardust || opts.initialStage==='galaxy' ? ' is-stardust-handoff' : ''}`;
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
     container.appendChild(this.root);
 
@@ -113,7 +114,8 @@ export class V4Act5ParticlesOverlay {
       this.talismanDissolved = true;
     }
 
-    this.engine = new MiracleParticles3DEngine(this.canvasHost, {
+    opts.stars?.moveTo(this.canvasHost);
+    this.engine = opts.stars ?? new MiracleParticles3DEngine(this.canvasHost, {
       talismanUrl: talUrl,
       initialStage: initial3DStage === 'constellation' ? 'galaxy' : initial3DStage,
       palette: this.palette,

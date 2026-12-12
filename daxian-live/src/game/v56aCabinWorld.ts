@@ -1,6 +1,7 @@
 import { sceneReady } from './sceneReady';
 import { V58CabinPaper } from './v58CabinPaper';
-import { clipBalconyPaper, drawBalconyDissolve, drawExtendedNight } from './v58BalconyDissolve';
+import { MiracleParticles3DEngine } from '../engine/miracleParticles3D';
+import { clipBalconyPaper, drawExtendedNight } from './v58BalconyDissolve';
 import {
   ActorAnimState,
   advanceStride,
@@ -68,7 +69,7 @@ export interface V56ACabinCallbacks {
   onProgressChange: (patch: Partial<V4StoryProgress>) => void;
   onChroniclePatch?: (patch: Partial<BroadcastChronicle>) => void;
   onMoment: (moment: string) => void;
-  onComplete: () => void;
+  onComplete: (stars?:MiracleParticles3DEngine) => void;
 }
 
 interface FloatingProp {
@@ -1418,6 +1419,12 @@ export class V56ACabinWorld {
     this.cb.onSound?.('star_chime');
     this.cb.onSound?.('magic');
     this.cb.onMoment('阳台触碰符纸，化作漫天星尘汇入阿尔卑斯银河');
+    const host=document.createElement('div');
+    host.style.cssText='position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen';
+    this.canvas.after(host);
+    this.stars=new MiracleParticles3DEngine(host,{
+      initialStage:'galaxy',launching:true,sourcePaper:this.paper.sample()
+    });
     this.setStage('talisman_dissolve', false);
   }
 
@@ -1943,7 +1950,9 @@ export class V56ACabinWorld {
           cabinAwardsDone: true,
           cabinCakeDone: true,
         });
-        this.cb.onComplete();
+        const stars=this.stars;
+        this.stars=undefined;
+        this.cb.onComplete(stars);
       }
     }
   }
@@ -2599,7 +2608,7 @@ export class V56ACabinWorld {
     c.restore();
   }
 
-  private ink:ImageData|null|undefined;
+  private stars?:MiracleParticles3DEngine;
   private paper = new V58CabinPaper();
 
   private drawRoomTalisman(g: RoomGeom): void {
@@ -2921,7 +2930,7 @@ export class V56ACabinWorld {
       c.restore();
     }
     if (this.dissolveProgress > 0) {
-      drawBalconyDissolve(c, tx, ty, w, h, tw, th, this.dissolveProgress, this.quiet, this.ink===undefined?(this.ink=this.paper.sample()):this.ink);
+      this.stars?.flyFromPaper(this.dissolveProgress,tx,ty,tw,th);
     }
 
     c.restore();
@@ -3183,6 +3192,7 @@ export class V56ACabinWorld {
   }
 
   public destroy(): void {
+    this.stars?.destroy();
     this.destroyed = true;this.loading.abort();
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.resize);
