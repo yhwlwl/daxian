@@ -1,0 +1,594 @@
+{
+  "source": "yhwlwl/daxian@1169f21229e18d91fa283c15254d97db4a49fc34",
+  "scope": "Cabin and valley art, including alternate poses. No new external artwork or runtime video.",
+  "procedural": [
+    "v56aCabinWorld.ts",
+    "firstLight.ts",
+    "alpineView.ts",
+    "miracleParticles3D.ts",
+    "audio.ts"
+  ],
+  "fallback": [
+    "alps/alps_cabin_unlit.jpg",
+    "alps/alps_cabin_lit.jpg",
+    "v55/train/train_exterior_night.webp",
+    "v55/props/prop_mulled_wine_cup.webp"
+  ],
+  "files": [
+    {
+      "url": "./assets/v56a/cabin/cabin_bg_cold.webp",
+      "bytes": 225742,
+      "sha256": "7f144de8dea8aa1b169de3a4dbb00c2a8192451b2752a3ebbf7d541e1470cdbd"
+    },
+    {
+      "url": "./assets/v56a/cabin/cabin_bg_warm.webp",
+      "bytes": 288016,
+      "sha256": "4501e99912c20bd939950ef5466f52d19aad9e7b4a99657d3096ec63569fcc69"
+    },
+    {
+      "url": "./assets/v56a/cabin/cabin_door_ext.webp",
+      "bytes": 380666,
+      "sha256": "506c703f804a099d30f475337a1286337c1c50785f892e89729071c7f950f5ef"
+    },
+    {
+      "url": "./assets/v56a/penguin_cabin/01.webp",
+      "bytes": 21716,
+      "sha256": "fc24575460454419ee5cb29dcaee3134c18348b7129204a74aabfce97bf53d6a"
+    },
+    {
+      "url": "./assets/v56a/penguin_cabin/02.webp",
+      "bytes": 22654,
+      "sha256": "d82c44b53d2e5de51d3776ddd623e84cacddce098ad7385e61efe8c5ab1aae80"
+    },
+    {
+      "url": "./assets/v56a/penguin_cabin/03.webp",
+      "bytes": 22394,
+      "sha256": "4ad649f561926a8b2c549d63cbde8d9fdaa70e8e030317125d2b5643fe7975d8"
+    },
+    {
+      "url": "./assets/v56a/penguin_cabin/04.webp",
+      "bytes": 21958,
+      "sha256": "af319e3ec27c3b5358dcb49b99c08f6af7c7562916d3ddcf3e886bc62a8b7d07"
+    },
+    {
+      "url": "./assets/v56a/penguin_cabin/05.webp",
+      "bytes": 22230,
+      "sha256": "83c03b6cfc0c3e0d0a3b0e5ba5a97da43668debe2c44cb6f8ff0a5a8184dd7f3"
+    },
+    {
+      "url": "./assets/v56a/penguin_cabin/06.webp",
+      "bytes": 21658,
+      "sha256": "7d55ac8811cfcb7c6517b7aed1e049e04deba778c7d302627c288642e92ec42c"
+    },
+    {
+      "url": "./assets/v56a/penguin_cabin/07.webp",
+      "bytes": 20050,
+      "sha256": "c3d3f08375c6b2ff33ad1fd36b6770cb67eea56cce62e02947dd0c79b3f64649"
+    },
+    {
+      "url": "./assets/v56a/penguin_cabin/08.webp",
+      "bytes": 23384,
+      "sha256": "d8b900f27c3d12dadb454667ffeb0528af7b2b7659f0a5d0b35671aaf85f79a2"
+    },
+    {
+      "url": "./assets/v56a/piggy_cabin/01.webp",
+      "bytes": 14700,
+      "sha256": "4d21b8a0dabfe63ab03773e94832dd94fe6060b0b869b8bfa3e01ea76e274305"
+    },
+    {
+      "url": "./assets/v56a/piggy_cabin/02.webp",
+      "bytes": 17272,
+      "sha256": "e9295a173712900c3566836428c08ece791c37fd7d070913f539a49a9dd0a209"
+    },
+    {
+      "url": "./assets/v56a/piggy_cabin/03.webp",
+      "bytes": 17670,
+      "sha256": "43bb1a9629810f675c17784ad3162b2deb7d13adf75615da808fa4fa1b4648de"
+    },
+    {
+      "url": "./assets/v56a/piggy_cabin/04.webp",
+      "bytes": 18422,
+      "sha256": "e33877f84206e78e01fb014211188fb8ab934bbdc30b3e67df0e698a4c589470"
+    },
+    {
+      "url": "./assets/v56a/piggy_cabin/05.webp",
+      "bytes": 17940,
+      "sha256": "22a8dd6792d9be4615826027f74a520ae880c0315a0f80ec7f67d09c986e20ba"
+    },
+    {
+      "url": "./assets/v56a/piggy_cabin/06.webp",
+      "bytes": 18838,
+      "sha256": "0ed7d045420e8671ee6c270e05dbef30b8b4e1ac8769104f434136d02adbbeca"
+    },
+    {
+      "url": "./assets/v56a/piggy_cabin/07.webp",
+      "bytes": 18972,
+      "sha256": "2f70094920951c63819f9fca79da2971646a39f0048361eb0d987340dc86f083"
+    },
+    {
+      "url": "./assets/v56a/piggy_cabin/08.webp",
+      "bytes": 17292,
+      "sha256": "59916752d585faa12dd457268f201889da90db731a46e1ca997ca9f05f3dc6b1"
+    },
+    {
+      "url": "./assets/v56a/props/prop_coaster.webp",
+      "bytes": 17622,
+      "sha256": "a1e8ed32973f22e03121bd900febcf9815dcbe9e696c2dac7b98aa8dba10a5c8"
+    },
+    {
+      "url": "./assets/v56a/props/prop_cushion.webp",
+      "bytes": 7610,
+      "sha256": "a215fe5f08a3314f51a4670a4a4bc58551f96b285e4a302d41c2c3aed6739b1d"
+    },
+    {
+      "url": "./assets/v56a/props/prop_hat.webp",
+      "bytes": 17618,
+      "sha256": "2fb199e9a3290481f349991d21b483b3e0c9ca617c37f901c4b1facca4238b02"
+    },
+    {
+      "url": "./assets/v56a/props/prop_kettle.webp",
+      "bytes": 15292,
+      "sha256": "bda8fe6e8f39264d710395a972df1aaba4998abbd980a616f8e20498d4a22ffc"
+    },
+    {
+      "url": "./assets/v56a/props/prop_snowglobe.webp",
+      "bytes": 21732,
+      "sha256": "6b684256c76435610907f1f45a00843eabb49a54a2b855886c02b0882e9108ed"
+    },
+    {
+      "url": "./assets/v56a/props/prop_teacup.webp",
+      "bytes": 24636,
+      "sha256": "4f54530f6f429dbab829ee1cbef7d6d99d427240e96c8c53d0da848faaed4186"
+    },
+    {
+      "url": "./assets/v56a/props/prop_ticket.webp",
+      "bytes": 13552,
+      "sha256": "80a2b1cc230339f18ff7935fd0c31a9769ce2ce112315244cee5678fbbe9ec64"
+    },
+    {
+      "url": "./assets/v56a/rabbit_cabin/01.webp",
+      "bytes": 22036,
+      "sha256": "fc4c706852580eaf365af57d733386c37e5f9978c1ebd986be999d257a4ce600"
+    },
+    {
+      "url": "./assets/v56a/rabbit_cabin/02.webp",
+      "bytes": 29328,
+      "sha256": "752d2a1a41d380c9fb9e3aa3c18301f8799f73962e988d48d4c869f08ee367d8"
+    },
+    {
+      "url": "./assets/v56a/rabbit_cabin/03.webp",
+      "bytes": 17318,
+      "sha256": "477ffe3317a3bf8505c4656de3543a23f573f24381d20b71eef026e7da25d172"
+    },
+    {
+      "url": "./assets/v56a/rabbit_cabin/04.webp",
+      "bytes": 22404,
+      "sha256": "8e50a80c448c0587916249f60cda9a54bc1517cb4382ef3183420600d3207e01"
+    },
+    {
+      "url": "./assets/v56a/rabbit_cabin/05.webp",
+      "bytes": 24122,
+      "sha256": "badebd5dbfcdd9fe1da25e8d70d7d9d661651d1253059c39ec6e6e486ab83230"
+    },
+    {
+      "url": "./assets/v56a/rabbit_cabin/06.webp",
+      "bytes": 22858,
+      "sha256": "9845165f6d035b1c68f45587a3bf9c604b2de82ae23ffd4364b26f6344d9559b"
+    },
+    {
+      "url": "./assets/v56a/rabbit_cabin/07.webp",
+      "bytes": 22322,
+      "sha256": "c5e4dc884e78eb5f46ff2619e09a8b8ad6a2307373bdfd58c43e93e633a989a3"
+    },
+    {
+      "url": "./assets/v56a/rabbit_cabin/08.webp",
+      "bytes": 25260,
+      "sha256": "56bc9e15098f3242db38e3b27ec090d96a390907c79242bf2fe31efb0ba05734"
+    },
+    {
+      "url": "./assets/journey_alps.jpg",
+      "bytes": 310519,
+      "sha256": "6a54a1be794dc106cba5fa5d415c984c81c8053ed147f033414c3b29533ff900"
+    },
+    {
+      "url": "./assets/v56b/arena.webp",
+      "bytes": 329818,
+      "sha256": "248179ba152e675d3e575ee59a1fdf3d235ec47266748539e0130cb75860f009"
+    },
+    {
+      "url": "./assets/v56b/crocus.webp",
+      "bytes": 155314,
+      "sha256": "1c21a751afbd14dcdec593ecc70efd4e6b2ccea0a11fef7189adf8d6c210898f"
+    },
+    {
+      "url": "./assets/v56b/stars.bin",
+      "bytes": 393723,
+      "sha256": "69adb6797715a22657c9a2f8e5f4625d1fcb5af04bb8ddb987acfd744ea1a7c8"
+    },
+    {
+      "url": "./assets/v56b/tall.webp",
+      "bytes": 651704,
+      "sha256": "384eeef6157ab649ac342e0991a240a42966e892340abd28993c7f4550d0f36b"
+    },
+    {
+      "url": "./assets/v56b/tallSnow.webp",
+      "bytes": 497160,
+      "sha256": "ae9cb6bdbbfdfc0a397ecf3bf4749b9829540936ccd6326d37aa4eec5bd723c6"
+    },
+    {
+      "url": "./assets/v56b/wide.webp",
+      "bytes": 682856,
+      "sha256": "7760c5e6ef50ff65fc11f1286e7eac4e0389e524037ac8a7db3e94bf43897aad"
+    },
+    {
+      "url": "./assets/v56b/wideSnow.webp",
+      "bytes": 563148,
+      "sha256": "4d07d997ac01dfd7c4e06b5dde3165fb8076224097520e3c39af734e19744708"
+    },
+    {
+      "url": "./assets/v55/props/prop_talisman_swiss_overlay.webp",
+      "bytes": 18244,
+      "sha256": "c90b30badaea54ed7ab265315bf8a6dd1d3d413f83852d21c806736c3e5fae3c"
+    },
+    {
+      "url": "./assets/v55/rabbit_market_b/01.webp",
+      "bytes": 32442,
+      "sha256": "6c0c1a6581979d7cacb53b8b708a7e7803cf6addc528b06f0805189d20f4bae5"
+    },
+    {
+      "url": "./assets/v55/rabbit_market_b/02.webp",
+      "bytes": 31150,
+      "sha256": "3bb682768a590f9763a4af8b7594aa87b926d555bed83c2683a29ac54ade68cd"
+    },
+    {
+      "url": "./assets/v55/rabbit_market_b/03.webp",
+      "bytes": 29256,
+      "sha256": "97a5fedf1ff9c64c10c4f071cd26572355af698a11070d8099428ee7a05ec263"
+    },
+    {
+      "url": "./assets/v55/rabbit_market_b/04.webp",
+      "bytes": 30150,
+      "sha256": "8d6f90bf6e7562eb0629a443aca2828e5c53fa106624fac6a44fa2ca9b4ad7c1"
+    },
+    {
+      "url": "./assets/v55/rabbit_market_b/05.webp",
+      "bytes": 27788,
+      "sha256": "eb40f26d25d74f71a24a7e57b3d1d50516ea67bba37576067c28f5ec73d5effd"
+    },
+    {
+      "url": "./assets/v55/rabbit_market_b/06.webp",
+      "bytes": 27752,
+      "sha256": "c47a6f18c865d7688cef8086a92940ab021550724a66ef1cedde3b2040302548"
+    },
+    {
+      "url": "./assets/v55/rabbit_market_b/07.webp",
+      "bytes": 34974,
+      "sha256": "4a6284ac84a0a73eee926f52904d6ca67d49e2080d12c8979c4bb5bca2bacba5"
+    },
+    {
+      "url": "./assets/v55/rabbit_market_b/08.webp",
+      "bytes": 32810,
+      "sha256": "3f16eb57f54b5723e1b1055d70947994e7670134d49827cccaa7fc5553b4b370"
+    },
+    {
+      "url": "./assets/v54/rabbit_sit/01.webp",
+      "bytes": 103662,
+      "sha256": "d591e5e35b8dfe4241a888eaea7a6500fc74a3b534e96bfbe006fff8e9e9c23c"
+    },
+    {
+      "url": "./assets/v54/rabbit_sit/02.webp",
+      "bytes": 102138,
+      "sha256": "cf41fe2744d3a55530621787170a1f571e4c1f90ae8ce1cf75af9ea5e07cdfd8"
+    },
+    {
+      "url": "./assets/v54/rabbit_sit/03.webp",
+      "bytes": 102090,
+      "sha256": "5d5dd507f8a6054c72ab9272dc95c832c846d1c6aa88f31c20704b7f55d5b4cb"
+    },
+    {
+      "url": "./assets/v54/rabbit_sit/04.webp",
+      "bytes": 100288,
+      "sha256": "6e95ca8ce6bfdf79f21c76651d633726da29ebd288f1cddbc220165158d1a85c"
+    },
+    {
+      "url": "./assets/v54/rabbit_sit/05.webp",
+      "bytes": 101112,
+      "sha256": "c1d5b613b8f9b5352a611f1c50d7c32fd0675cbb917041da461a93389f38f9a8"
+    },
+    {
+      "url": "./assets/v54/rabbit_sit/06.webp",
+      "bytes": 100604,
+      "sha256": "c0b461c17cf58941db7e30507de01d9d4a09890f9763678f0217dd5331f2063a"
+    },
+    {
+      "url": "./assets/v54/rabbit_sit/07.webp",
+      "bytes": 105192,
+      "sha256": "c9101f14a96002de52cae80b0888e9d8fa78f940e862df90a69f09996b6f746d"
+    },
+    {
+      "url": "./assets/v54/rabbit_sit/08.webp",
+      "bytes": 99240,
+      "sha256": "60d9913462610f5bd2dbe0c5f42433cc3b3c2490176bb9136cbe04c187cd7beb"
+    },
+    {
+      "url": "./assets/v54/penguin_sit/01.webp",
+      "bytes": 134614,
+      "sha256": "304b9d7cfe81990adb846931f721ef3c18738e28938ed0b0d25103323dcb09d1"
+    },
+    {
+      "url": "./assets/v54/penguin_sit/02.webp",
+      "bytes": 141928,
+      "sha256": "6009bbef5a0b1205377ac2be986e4f260d053dfc5db076a95f4ad108e85b4b46"
+    },
+    {
+      "url": "./assets/v54/penguin_sit/03.webp",
+      "bytes": 136944,
+      "sha256": "2ac2897603c9b51fb99d63574a52ff8e5b9658ed9aaec5fc74b4b144bdd3ff7d"
+    },
+    {
+      "url": "./assets/v54/penguin_sit/04.webp",
+      "bytes": 132718,
+      "sha256": "14d1302e24ee7a328bce7ad194f6d1b000b148b3153949241ef35bbd8c46f5a4"
+    },
+    {
+      "url": "./assets/v54/penguin_sit/05.webp",
+      "bytes": 130352,
+      "sha256": "6b6cf02d7fec3b3f57c79b85edf593fde7cb7104ec6237b44fcf3a961278e226"
+    },
+    {
+      "url": "./assets/v54/penguin_sit/06.webp",
+      "bytes": 135646,
+      "sha256": "f0de67e313bcc082bf24f76f8a7b5601619e0d12c035a00d8d47d89d9fbe0843"
+    },
+    {
+      "url": "./assets/v54/penguin_sit/07.webp",
+      "bytes": 149212,
+      "sha256": "8a65325ec4cea86f6671b05ce6c6b064741e0508c7ae3c13de1f16b152401678"
+    },
+    {
+      "url": "./assets/v54/penguin_sit/08.webp",
+      "bytes": 132394,
+      "sha256": "f0683c8c7c7c090395b6f921e8dd6abab049c076c8a43dbc2b162f63e914a94d"
+    },
+    {
+      "url": "./assets/v54/pig_run/01.webp",
+      "bytes": 86062,
+      "sha256": "ed0edd7f0bae2a770094e0505e0c735190f265336cabe565d5eb9c788527f64f"
+    },
+    {
+      "url": "./assets/v54/pig_run/02.webp",
+      "bytes": 85248,
+      "sha256": "c0f785a55c501d715b206cbef50099f8d280e7b4aeef83c0a9135e7b7137da19"
+    },
+    {
+      "url": "./assets/v54/pig_run/03.webp",
+      "bytes": 86348,
+      "sha256": "ff4c9ca79ff9c6cb624c2796fec901f4afd12783ee9a2e2bbdbda1dafd87a1d5"
+    },
+    {
+      "url": "./assets/v54/pig_run/04.webp",
+      "bytes": 88424,
+      "sha256": "925494db903038a46bafd13d6442e4fb3e156883327ee5c81236c6fd20659912"
+    },
+    {
+      "url": "./assets/v54/pig_run/05.webp",
+      "bytes": 86402,
+      "sha256": "0f3570bc5d976d91f3c92073a03df297dcfa35946cbe60b862304e8b5e1d35bf"
+    },
+    {
+      "url": "./assets/v54/pig_run/06.webp",
+      "bytes": 82864,
+      "sha256": "e22939232f383fadb9d575ea6dcc3780f4a323826739efaf57f8f542468c9748"
+    },
+    {
+      "url": "./assets/v54/pig_run/07.webp",
+      "bytes": 78614,
+      "sha256": "96bf0e2d631df5db8b6fbc62ff69b52136ec3a6e18bc4caf2d618c230ca7cebf"
+    },
+    {
+      "url": "./assets/v54/pig_run/08.webp",
+      "bytes": 81198,
+      "sha256": "22011bff986cfb0fa98c3eb47dc1acf2d8f327a6a8651981c50d2cf9f8cfdbe1"
+    },
+    {
+      "url": "./assets/v54/pig_sniff/01.webp",
+      "bytes": 100378,
+      "sha256": "5f0d1ef79c7eca4fb72844bda7410103c18d326bda929a981b15b9f79002721d"
+    },
+    {
+      "url": "./assets/v54/pig_sniff/02.webp",
+      "bytes": 99130,
+      "sha256": "560fd0c7cba95807f53c15d46ec337837da022eeee2f36a621ce2b4bfe2ee8b4"
+    },
+    {
+      "url": "./assets/v54/pig_sniff/03.webp",
+      "bytes": 91846,
+      "sha256": "b2941371014155515e62fc05113982283c8e9ee9acb64ed38ed6b34a377d9924"
+    },
+    {
+      "url": "./assets/v54/pig_sniff/04.webp",
+      "bytes": 84378,
+      "sha256": "7454b03d0f46a6c39018ab01877c46e6f5094a9022067b1a3df8b85fef5f2867"
+    },
+    {
+      "url": "./assets/v54/pig_sniff/05.webp",
+      "bytes": 100820,
+      "sha256": "3201546da49349aa40d1e78f663870cbd585711ca4b7029ebfa31bd82e1bda6e"
+    },
+    {
+      "url": "./assets/v54/pig_sniff/06.webp",
+      "bytes": 106490,
+      "sha256": "430dfa17a4875adb3f3d221579786079fecc5bd60f5d3eeb64763ca41a32d768"
+    },
+    {
+      "url": "./assets/v54/pig_sniff/07.webp",
+      "bytes": 112592,
+      "sha256": "dfca4d4dd1d209771e792672e1a877a349ab84b602e12fbd9a62314c6a6221c8"
+    },
+    {
+      "url": "./assets/v54/pig_sniff/08.webp",
+      "bytes": 126768,
+      "sha256": "f29e241b52467f359d97b7d249962a6646d12a875bba0d667c1754d3fed50cfd"
+    },
+    {
+      "url": "./assets/v54/pig_sit/01.webp",
+      "bytes": 83348,
+      "sha256": "499ea2295767d48b2963a30775cbf947aaf6a2b17d93e3de8e2a6bcdbad47a7d"
+    },
+    {
+      "url": "./assets/v54/pig_sit/02.webp",
+      "bytes": 85976,
+      "sha256": "5bd3bb36a42207dd7c28dc0d698844fb7b2356036691f85f627bd56bbfc4c42e"
+    },
+    {
+      "url": "./assets/v54/pig_sit/03.webp",
+      "bytes": 79752,
+      "sha256": "ab8630cee0cdcd776ea1ea9275b55e01d744f5588ef0a8c49bc38ed20570113b"
+    },
+    {
+      "url": "./assets/v54/pig_sit/04.webp",
+      "bytes": 79186,
+      "sha256": "87b7c87f3b87a56461e3cbda5d91cc0755618cde63c2a1bca6e68ef2ae82d0be"
+    },
+    {
+      "url": "./assets/v54/pig_sit/05.webp",
+      "bytes": 84260,
+      "sha256": "0671cc2f248ac1c92f434d46d3bd15fb759b66046ffb57d847f8dadf81a080e1"
+    },
+    {
+      "url": "./assets/v54/pig_sit/06.webp",
+      "bytes": 83358,
+      "sha256": "d7da779075cb87db5761de5d8f14f7d27a955e3384e2f295c31100c708a81c88"
+    },
+    {
+      "url": "./assets/v54/pig_sit/07.webp",
+      "bytes": 83736,
+      "sha256": "062db4f639d64cc9a792048469d63107fde7bb12f8701a031be6bf2516a536ef"
+    },
+    {
+      "url": "./assets/v54/pig_sit/08.webp",
+      "bytes": 82428,
+      "sha256": "33f1ab68b984f6573f6d6832bedbeb66acb4a4eec89e4d2b6036a12544a74c0b"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk/01.webp",
+      "bytes": 91722,
+      "sha256": "8967cb705fe1f0aced9420068ab89c50d45ca6faaeced5269fedf5fce6935718"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk/02.webp",
+      "bytes": 90794,
+      "sha256": "beebde676b2ba8df3ed0e6a4893f31de488ee1abfddc66a901c02bf0ffe490eb"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk/03.webp",
+      "bytes": 91328,
+      "sha256": "da9ff3b6172eccc74f6f2959631b217893f86abd637ac0d7fd8f7039f7bfff30"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk/04.webp",
+      "bytes": 90212,
+      "sha256": "c064f3de5ad42d599dead09037f00ad3f74b3fd389daf21b158b230bbf3957f4"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk/05.webp",
+      "bytes": 85168,
+      "sha256": "20679d5b1bd3f60517069092aa58ff1256eb5e5755f3556084dcde76c0c42d93"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk/06.webp",
+      "bytes": 83800,
+      "sha256": "437552dc5dc425e2596b539fa00bfe7b5df42a0436ab2b62438b8a021cb4b6d1"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk/07.webp",
+      "bytes": 85004,
+      "sha256": "3c42ab3a49776c38bb691e0f4b59833569de35c59c6539969fc96833046e73d6"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk/08.webp",
+      "bytes": 84082,
+      "sha256": "d308ce3fd70ce1419a4cba6fb41c26fca28edd2822bebb1d99b2fbe5c55c0f6e"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk_left/01.webp",
+      "bytes": 91750,
+      "sha256": "f512b1ef99dc090436f806762f036eb591eb5f1e31746e204de4414bcbd23e94"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk_left/02.webp",
+      "bytes": 90270,
+      "sha256": "7830a081483cdd96c1dd00254036050804b533a9c4cd38a4e450f85cca122425"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk_left/03.webp",
+      "bytes": 91534,
+      "sha256": "540870bbcd78b31fa359e6db3c9cc166c437f10b9181447bb0f532924e93af3f"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk_left/04.webp",
+      "bytes": 89942,
+      "sha256": "9761e8b4caa638e13726206720fa995c79c675bd5cdbbb54ef559850a24d7374"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk_left/05.webp",
+      "bytes": 85364,
+      "sha256": "7b0d742d09e56b2a9024efdab31b828e8370022817df589ccce62bf468e8c63f"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk_left/06.webp",
+      "bytes": 83892,
+      "sha256": "f7bf90aea9a5466684174f85b66889e8578f0c91b558c02826e99e93bbed93c7"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk_left/07.webp",
+      "bytes": 85192,
+      "sha256": "2a8fb4a8c63492e165f45aa6b49d19c1117287676f14c607fb57152e8230bcf4"
+    },
+    {
+      "url": "./assets/v54/rabbit_walk_left/08.webp",
+      "bytes": 84090,
+      "sha256": "c4872b9ef71f86aeeb3138eb626694821609818efa3ad69bd649e155991bd944"
+    },
+    {
+      "url": "./assets/v54/penguin_walk/01.webp",
+      "bytes": 133514,
+      "sha256": "60c3361b656473fb6b7449ea557aafa19963b87bc220205894088b81ef61833d"
+    },
+    {
+      "url": "./assets/v54/penguin_walk/02.webp",
+      "bytes": 129750,
+      "sha256": "8dec997246b5fbf417014443ee952a1b5e77cd85f6d2a2be1c9efe7ed81927fa"
+    },
+    {
+      "url": "./assets/v54/penguin_walk/03.webp",
+      "bytes": 130424,
+      "sha256": "c9953caf9cfb4332c7687dd5d48ee5b132d56b5083c84fa87d874a72dd6d098f"
+    },
+    {
+      "url": "./assets/v54/penguin_walk/04.webp",
+      "bytes": 127116,
+      "sha256": "7f5e8f7abda1572757e3c9464f326b5c9eed7b7ecf01358d421f5b9a057090cf"
+    },
+    {
+      "url": "./assets/v54/penguin_walk/05.webp",
+      "bytes": 127468,
+      "sha256": "e54a0ead584809b73190e445b9de43e748807d79301c6a586650fc5fcd120785"
+    },
+    {
+      "url": "./assets/v54/penguin_walk/06.webp",
+      "bytes": 124728,
+      "sha256": "8f4b79dacd4b0cace482ee07102198030a288ef4964204f30b0ecfb27ea15037"
+    },
+    {
+      "url": "./assets/v54/penguin_walk/07.webp",
+      "bytes": 125750,
+      "sha256": "0f33a7c1432097c2437180cf4abbe9c899d44e509f1d58765406fac0bd4035a4"
+    },
+    {
+      "url": "./assets/v54/penguin_walk/08.webp",
+      "bytes": 131202,
+      "sha256": "b7dd8180dfdbd056ab77a9d5e86343f6375d1ca3c3a21f2f608c95cd1df02776"
+    }
+  ]
+}

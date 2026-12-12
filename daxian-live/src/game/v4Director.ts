@@ -273,7 +273,22 @@ export class V4StoryDirector {
           onMoment: (m) => this.host.onMoment(m),
           onComplete: () => {
             this.act5FromBalcony = true;
+            const canvas=this.container.querySelector<HTMLCanvasElement>('.v56a-canvas');
             this.advanceTo('act5_particles');
+            const layer=this.container.querySelector('.is-stardust-handoff');
+            if(canvas&&layer){
+              // Keep the last rendered frame above WebGL through initial shader compilation.
+              canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:12;pointer-events:none';
+              layer.append(canvas);
+              let frames=0;
+              const reveal=()=>{
+                if(!canvas.isConnected)return;
+                if(++frames<4){requestAnimationFrame(reveal);return}
+                const fade=canvas.animate([{opacity:1},{opacity:0}],{duration:950,delay:150,fill:'both'});
+                fade.onfinish=()=>canvas.remove();
+              };
+              requestAnimationFrame(reveal);
+            }
           },
         }, {entrySource:this.progress.snowScore?'snowball':'train'}
       );

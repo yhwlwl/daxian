@@ -2868,11 +2868,18 @@ export class V56ACabinWorld {
       const y=portrait?liftPx:liftPx-h*.08;
       c.fillStyle='#050e24';c.fillRect(0,0,w,h);
       if(y>0){
-        c.save();c.translate(0,y+1);c.scale(1,-1);
-        c.drawImage(tex,0,0,tex.naturalWidth,tex.naturalHeight*.27,(w-dw*zoom)/2,0,dw*zoom,h*.39);
-        c.restore();
+        const sky=c.createLinearGradient(0,0,0,y);
+        sky.addColorStop(0,'#02061b');sky.addColorStop(1,'#081733');
+        c.fillStyle=sky;c.fillRect(0,0,w,y+1);
       }
-      if(portrait)c.drawImage(tex,(w-dw*zoom)/2,y,dw*zoom,h*zoom);
+      if(portrait){
+        c.drawImage(tex,(w-dw*zoom)/2,y,dw*zoom,h*zoom);
+        if(y>0){
+          const edge=c.createLinearGradient(0,y,0,y+h*.22);
+          edge.addColorStop(0,'#081733');edge.addColorStop(1,'#08173300');
+          c.fillStyle=edge;c.fillRect(0,y-1,w,h*.23);
+        }
+      }
       else this.deck(c,w,h,rise,liftPx);
       const night=c.createLinearGradient(0,0,0,h);
       night.addColorStop(0,'rgba(4,13,40,'+rise+')');night.addColorStop(.75,'#08143600');night.addColorStop(1,'#0c09289c');
@@ -2963,28 +2970,25 @@ export class V56ACabinWorld {
       c.restore();
 
     }
-    // 4. Sweeping diagonal stardust river during dissolve (matches Act 5 Galaxy diagonal, zero expensive CSS filter!)
-    if (this.dissolveProgress > 0.15) {
-      const riverA = clamp((this.dissolveProgress - 0.15) / 0.65, 0, 1);
-      c.save();
-      c.globalCompositeOperation = 'screen';
-      c.lineCap = 'round';
-      const layers: Array<[number, number]> = [
-        [96 * riverA + 44, 0.12 * riverA],
-        [54 * riverA + 26, 0.24 * riverA],
-        [22 * riverA + 12, 0.44 * riverA],
-      ];
-      for (const [lw, la] of layers) {
-        const rg = c.createLinearGradient(w * 0.12, h * 0.22, w * 0.88, h * 0.64);
-        rg.addColorStop(0, `rgba(182, 224, 255, ${la * 0.85})`);
-        rg.addColorStop(0.5, `rgba(255, 242, 198, ${la})`);
-        rg.addColorStop(1, `rgba(218, 190, 255, ${la * 0.72})`);
-        c.strokeStyle = rg;
-        c.lineWidth = lw;
-        c.beginPath();
-        c.moveTo(w * 0.08, h * 0.22);
-        c.quadraticCurveTo(w * 0.5, h * 0.44, w * 0.94, h * 0.66);
-        c.stroke();
+    if(this.dissolveProgress>.15){
+      const k=clamp((this.dissolveProgress-.15)/.8,0,1);
+      c.save();c.globalCompositeOperation='lighter';
+      const hash=(i:number)=>{const f=Math.sin(i*127.1+7)*43758.545;return f-Math.floor(f)};
+      for(let i=0;i<1900*k;i++){
+        const u=hash(i)-.5;
+        const v=(hash(i+2100)+hash(i+4100)+hash(i+6100)-1.5);
+        const x=w*(.5+u*(.1+k*1.1));
+        const y=h*(.43+.08*k+.48*u*k+v*(.025+.16*k)+.045*Math.sin(u*8+k*3));
+        if(i%13===0){
+          const r=(.04+hash(i+8200)*.11)*w;
+          const g=c.createRadialGradient(x,y,0,x,y,r);
+          g.addColorStop(0,i%2?'#8ebeff15':'#f4b6f513');g.addColorStop(1,'#927fc000');
+          c.globalAlpha=k;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+        }else{
+          const r=(.32+hash(i+8100)**6*2.5)*Math.min(1.7,w/390);
+          c.globalAlpha=k*(.62+.33*Math.sin(i+this.totalAge*3));
+          c.fillStyle=i%3?'#d4e3ff':'#ffe6b5';c.fillRect(x,y,r,r);
+        }
       }
       c.restore();
     }
