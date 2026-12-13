@@ -63,6 +63,11 @@ const DISALLOWED_FOR_AI_REPLY: Set<ActiveCallerState['id']> = new Set([
   'tan_piggy_duel',
 ]);
 
+// Works both at the Pages root and in a password-protected subpath preview.
+function chatEndpoint(): string {
+  return typeof document === 'undefined' ? '/api/chat' : new URL('./api/chat', document.baseURI).pathname;
+}
+
 class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   private disabledForSession = false;
   private retryAfter = 0;
@@ -100,7 +105,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
     const timer = window.setTimeout(() => controller.abort(), 5500);
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch(chatEndpoint(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -163,7 +168,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 5500);
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch(chatEndpoint(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
