@@ -18,7 +18,7 @@ import { UtteranceIntent } from './nlp';
  * 1. NEVER stores API keys on the client; calls same-origin /api/chat proxy.
  * 2. NEVER uses AI to simulate Tan Daoyou or any real person, nor fabricates shared memories.
  * 3. NEVER mutates pre-locked game secrets/outcomes.
- * 4. Enforces 3.5s hard timeout and instantaneously caches unconfigured/offline state so
+ * 4. Enforces 5.5s hard timeout and instantaneously caches unconfigured/offline state so
  *    local development & offline play experience ZERO latency penalty.
  */
 
@@ -76,7 +76,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
     const mode = isTanCaller ? 'parse_only' : req.mode || 'parse_and_reply';
 
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3500);
+    const timer = window.setTimeout(() => controller.abort(), 5500);
 
     try {
       const res = await fetch('/api/chat', {
@@ -138,7 +138,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   ): Promise<string[] | null> {
     if (this.disabledForSession) return null;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3200);
+    const timer = window.setTimeout(() => controller.abort(), 5500);
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -200,7 +200,7 @@ export async function tryOptionalAmbientDanmaku(
 
 export async function tryOptionalVirtualCallerReply(
   req: VirtualCallerAIRequest,
-  timeoutMs = 3500
+  timeoutMs = 5500
 ): Promise<string | null> {
   // Hard boundary: NEVER use generative AI for Tan Daoyou or real people!
   if (DISALLOWED_FOR_AI_REPLY.has(req.callerId)) return null;

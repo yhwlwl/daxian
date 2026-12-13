@@ -15,7 +15,6 @@
  */
 
 interface Env {
-  AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   LLM_API_BASE?: string;
   LLM_API_KEY?: string;
   LLM_MODEL?: string;
@@ -75,11 +74,10 @@ function extractJsonObject(raw: string): Record<string, unknown> | null {
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   const { env, request } = context;
   const apiKey = (env.LLM_API_KEY || '').trim();
-  const apiBase = (env.LLM_API_BASE || '').trim().replace(/\/+$/, '');
-  const model = (env.LLM_MODEL || '').trim();
+  const apiBase = (env.LLM_API_BASE || 'https://opencode.ai/inference/go/openai/v1').trim().replace(/\/+$/, '');
+  const model = (env.LLM_MODEL || 'deepseek-v4.1-flash').trim();
 
-  const external = Boolean(apiKey && apiBase && model);
-  if (!external && !env.AI) {
+  if (!apiKey || !apiBase || !model) {
     return jsonResponse({ ok: false, reason: 'unconfigured' }, 200);
   }
 
@@ -172,7 +170,7 @@ ${ANTI_AI_STYLE_RULES}
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3200);
+  const timer = setTimeout(() => controller.abort(), 5000);
 
   try {
     const endpoint = apiBase.endsWith('/chat/completions')
@@ -180,8 +178,6 @@ ${ANTI_AI_STYLE_RULES}
       : `${apiBase}/chat/completions`;
 
     const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }];
-    let data: { response?: string; choices?: Array<{ message?: { content?: string } }> };
-    if (external) {
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -192,6 +188,8 @@ ${ANTI_AI_STYLE_RULES}
         model,
         temperature: 0.45,
         max_tokens: 220,
+        stream: false,
+        ...(model.startsWith('deepseek-v4') ? { thinking: { type: 'disabled' } } : {}),
         messages,
       }),
       signal: controller.signal,
@@ -201,14 +199,8 @@ ${ANTI_AI_STYLE_RULES}
       return jsonResponse({ ok: false, reason: `upstream_${res.status}` }, 200);
     }
 
-    data = await res.json() as typeof data;
-    } else {
-      data = await Promise.race([
-        env.AI!.run('@cf/meta/llama-3.1-8b-instruct-fast', {messages, max_tokens:220, temperature:0.55}),
-        new Promise<never>((_,reject)=>controller.signal.addEventListener('abort',()=>reject(new DOMException('timeout','AbortError')),{once:true}))
-      ]) as typeof data;
-    }
-    const content = data?.choices?.[0]?.message?.content || data?.response || '';
+    const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const content = data?.choices?.[0]?.message?.content || '';
     const parsed = extractJsonObject(content);
     if (!parsed) {
       return jsonResponse({ ok: false, reason: 'invalid_llm_json' }, 200);
@@ -247,6 +239,6 @@ ${ANTI_AI_STYLE_RULES}
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const { env } = context;
-  const configured = Boolean((env.LLM_API_KEY && env.LLM_API_BASE && env.LLM_MODEL) || env.AI);
+  const configured = Boolean(env.LLM_API_KEY?.trim());
   return jsonResponse({ ok: true, configured }, 200);
 }

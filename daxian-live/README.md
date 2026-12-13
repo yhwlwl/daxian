@@ -14,7 +14,7 @@
    - 关闭主线跳过漏洞，完整体验十幕节奏：`开播热场 → 首场隔屏盲猜 → 限问暗盒踢馆 → 谭道友公开拆台 → 每日猜猪（小红猪+柠檬猪）→ 橘子断案与行规风波 → 亲自写符与停雨唤雪 → 压轴自算 → 圣诞四站环游 → 阿尔卑斯终章 11 步大戏与直播间切蛋糕收官`。
 2. **自然语言引擎全面升级 + 可选安全 LLM 代理 (`/api/chat`)**
    - 完整修复「还是改回奶白色吧」改口误判、未预设物品猜测（如“果茶”）、打工人抽奖奖品列表追问、揭晓后嘴硬/「服不服」回怼以及「这题不算了」明确弃题。
-   - 内置 Cloudflare Pages Functions (`functions/api/chat.ts`) OpenAI 兼容代理（3.5s 超时自动回退本地引擎，服务端与客户端双重拦截谭道友角色）。
+   - 内置 Cloudflare Pages Functions (`functions/api/chat.ts`) OpenAI 兼容代理（5.5s 超时自动回退本地引擎，服务端与客户端双重拦截谭道友角色）。
 3. **专属回忆机制化 & 高品质道具连锁反应**
    - 完整呈现 **火箭撞歪圣诞树（可点击扶正）**、**小红猪偷叼热饺子**、**莫着俗钱 / 大仙也要吃饭翻牌风波**、**0617 隐藏彩蛋**、**亲笔符贴脸封印与伦敦重现**、**直播间免费一对一吃蛋糕**。
    - 统一真实游玩编年史（`BroadcastChronicle`）：后续所有审判账本、3D 圣诞树挂件、返场观众祝福与双风格海报均严格基于玩家真实经历生成，绝不编造未发生事件。
@@ -45,11 +45,11 @@ npm run preview  # 本地预览生产构建产物（端口 4173）
 - **Build command（构建命令）**：`npm run build`
 - **Build output directory（输出目录）**：`dist`
 - **Node.js 版本**：`22`（`NODE_VERSION=22`）
-- **可选 AI 配置**：Pages Functions 可绑定 Workers AI（名称 `AI`，默认快速 Llama 模型），或者配置以下 OpenAI 兼容环境变量（优先使用）。未配置或超时则回退本地逻辑。玩家自由发言可能发送到模型处理，请勿输入隐私信息。
+- **可选 AI 配置**：默认采用 OpenCode Go 的 DeepSeek V4.1 Flash（关闭思考），只需要在服务端配置 `LLM_API_KEY`，其余两项可覆盖默认值。未配置或超时则回退本地逻辑。玩家自由发言可能发送到模型处理，请勿输入隐私信息。
 - **可选环境变量**：
-  - `LLM_API_BASE`：OpenAI 兼容接口地址（如 `https://api.openai.com/v1`）
+  - `LLM_API_BASE`：OpenAI 兼容接口地址（如 `https://opencode.ai/inference/go/openai/v1`）
   - `LLM_API_KEY`：API Key（仅存 Cloudflare 服务端 Secrets，绝不暴露到前端）
-  - `LLM_MODEL`：模型名称（如 `gpt-4o-mini`）
+  - `LLM_MODEL`：模型名称（如 `deepseek-v4.1-flash`）
 
 ---
 
@@ -71,7 +71,7 @@ daxian-live/
 │   │   └── audio.ts                  # Web Audio API 实时音效与雨声环境音
 │   └── game/
 │       ├── nlp.ts                    # 升级版中文自然语言理解（改口/未预设猜测/奖品追问/0617/弃题）
-│       ├── aiAdapter.ts              # /api/chat 3.5s 超时降级适配层（严格拦截谭道友角色）
+│       ├── aiAdapter.ts              # /api/chat 5.5s 超时降级适配层（严格拦截谭道友角色）
 │       ├── tanEngine.ts              # 100% 本地剧本驱动的谭道友场控、拆台、行规与处罚引擎
 │       ├── content.ts                # 干扰线索推理库、多维锁密生成器与四站圣诞旅程配置
 │       ├── simulation.ts             # 十幕导演、空猜保护、道具连锁反应与 V4 持久化存档
