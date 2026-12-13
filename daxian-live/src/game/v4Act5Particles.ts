@@ -62,7 +62,7 @@ export class V4Act5ParticlesOverlay {
   private opts: V4Act5Options;
 
   private stage: 'galaxy' | 'constellation' | 'tree' | 'gift' | 'supernova' = 'galaxy';
-  private palette: MiraclePaletteId = 'classic';
+  private palette: MiraclePaletteId = 'aurora';
   private bloomLevel = 0.58;
   private hungIds = new Set<string>();
   private photoSaved = false;
@@ -126,6 +126,8 @@ export class V4Act5ParticlesOverlay {
         this.hungIds.add(o.id);
         this.engine?.hangOrnament(o, i);
       });
+    } else if (this.opts.initialStage === 'tree') {
+      this.hangKeepsakes();
     } else if (this.opts.initialStage === 'constellation') {
       this.enterConstellation();
       return;
@@ -163,7 +165,7 @@ export class V4Act5ParticlesOverlay {
         : this.stage === 'constellation'
           ? '2 / 4 · 三小只合影'
           : this.stage === 'tree'
-            ? '3 / 4 · 雪山粒子树'
+            ? '3 / 4 · 极光圣诞树'
             : this.stage === 'gift'
               ? '4 / 4 · 发光礼盒'
               : '4 / 4 · 圣诞来信';
@@ -254,6 +256,17 @@ export class V4Act5ParticlesOverlay {
     this.bindStoryHudEvents();
   }
 
+  private hangKeepsakes(){
+    // Gently embed 3 real story keepsakes right among the pine boughs
+    ['red_piggy', 'talisman', 'cabin'].forEach((id, idx) => {
+      const spec = ALL_ORNAMENTS.find((o) => o.id === id);
+      if (spec && !this.hungIds.has(id)) {
+        this.hungIds.add(id);
+        this.engine?.hangOrnament(spec, idx * 2);
+      }
+    });
+  }
+
   private enterConstellation(): void {
     clearTimeout(this.dissolveTimer);
     this.talismanDissolved = true;
@@ -309,14 +322,7 @@ export class V4Act5ParticlesOverlay {
       this.cb.onSound?.('christmas');
       this.engine?.transitionTo('tree', 0.48);
       this.engine?.triggerBurstSpin();
-      // Gently embed 3 real story keepsakes right among the pine boughs
-      ['red_piggy', 'talisman', 'cabin'].forEach((id, idx) => {
-        const spec = ALL_ORNAMENTS.find((o) => o.id === id);
-        if (spec && !this.hungIds.has(id)) {
-          this.hungIds.add(id);
-          this.engine?.hangOrnament(spec, idx * 2);
-        }
-      });
+      this.hangKeepsakes();
       this.cb.onMoment?.('阿尔卑斯雪夜升起 3D 粒子圣诞树');
       this.renderHud();
     });

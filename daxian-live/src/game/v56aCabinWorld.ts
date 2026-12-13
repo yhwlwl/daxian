@@ -1423,6 +1423,7 @@ export class V56ACabinWorld {
     host.style.cssText='position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen';
     this.canvas.after(host);
     this.stars=new MiracleParticles3DEngine(host,{
+      palette:'aurora',
       initialStage:'galaxy',launching:true,sourcePaper:this.paper.sample()
     });
     this.setStage('talisman_dissolve', false);

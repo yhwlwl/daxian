@@ -1,3 +1,4 @@
+import {firLights} from './firLights';
 import {orbit,seed,diskScale,makeNebula} from './starlight';
 import {createPortrait,createOrbit,readPortrait} from './starPortrait';
 import * as THREE from 'three';
@@ -56,15 +57,15 @@ const PALETTE_CONFIG: Record<MiraclePaletteId, PaletteDef> = {
     starHex: 0xffd768,
   },
   aurora: {
-    foliageA: [0.05, 0.30, 0.64],
-    foliageB: [0.22, 0.88, 0.92],
+    foliageA: [0.055, 0.085, 0.38],
+    foliageB: [0.28, 0.81, 1.0],
     frost: [0.80, 0.96, 1.0],
     ribbonA: [0.74, 0.96, 1.0],
     ribbonB: [0.64, 0.44, 1.0],
     accentA: [1.0, 0.84, 0.42],
     accentB: [0.46, 1.0, 0.82],
-    auraHex: 0x0d4f7a,
-    starHex: 0xb6f2ff,
+    auraHex: 0x653ac8,
+    starHex: 0xffc578,
   },
   champagne: {
     foliageA: [0.54, 0.36, 0.12],
@@ -367,6 +368,7 @@ export class MiracleParticles3DEngine {
 
   // Soft volumetric glow sprites (zero geometric polygon seams!)
   private glowTex: THREE.CanvasTexture | null = null;
+  private lights?:ReturnType<typeof firLights>;
   private treeAuraGroup: THREE.Group | null = null;
   private treeHeartAuraMat: THREE.SpriteMaterial | null = null;
   private treeStarAuraMat: THREE.SpriteMaterial | null = null;
@@ -813,6 +815,11 @@ export class MiracleParticles3DEngine {
             bTree.col[i3] = pal.foliageA[0] + (pal.foliageB[0] - pal.foliageA[0]) * edgeMix;
             bTree.col[i3 + 1] = pal.foliageA[1] + (pal.foliageB[1] - pal.foliageA[1]) * edgeMix;
             bTree.col[i3 + 2] = pal.foliageA[2] + (pal.foliageB[2] - pal.foliageA[2]) * edgeMix;
+            if(this.palette==='aurora'){
+              const lilac=.5+.5*Math.sin(y*2.9+angle*2);
+              bTree.col[i3]+=.43*lilac*radialFill;
+              bTree.col[i3+1]*=1-.52*lilac;
+            }
             bTree.size[i] = 4.7 + edgeMix * 3.6;
             bTree.alpha[i] = 0.58 + edgeMix * 0.30;
           }
@@ -952,7 +959,7 @@ export class MiracleParticles3DEngine {
           // Twin Counter-Rotating Liquid-Gold & Rose-Amber Helical Light Garlands!
           const isRibbonA = i < 1080;
           const frac = isRibbonA ? i / 1080 : (i - 1080) / 770;
-          const turns = isRibbonA ? 4.4 : 4.4;
+          const turns = 3.6;
           const ang = frac * Math.PI * 2 * turns + (isRibbonA ? 0 : .35);
           const y = -1.92 + frac * 4.41 + .16*(1-frac)*Math.sin(ang*3);
           const r = (1.0 - Math.pow(frac, 0.88)) * 2.00 + 0.07;
@@ -964,7 +971,7 @@ export class MiracleParticles3DEngine {
 
           const rc = isRibbonA ? pal.ribbonA : pal.ribbonB;
           sTree.col[i3] = rc[0]; sTree.col[i3 + 1] = rc[1]; sTree.col[i3 + 2] = rc[2];
-          sTree.size[i] = isRibbonA ? 6.4 : 4.2;
+          sTree.size[i] = isRibbonA ? 4.2 : 3.5;
           sTree.role[i] = 0.64;
         } else if (i < 2450) {
           // 600 Sparkling Jewel Fairy Bauble Orbs with 4-point optical cinema star flares!
@@ -986,7 +993,7 @@ export class MiracleParticles3DEngine {
           } else {
             sTree.col[i3] = 1.0; sTree.col[i3 + 1] = 0.96; sTree.col[i3 + 2] = 0.88;
           }
-          sTree.size[i] = 8.2 + Math.random() * 5.2;
+          sTree.size[i] = 6.2 + Math.random() * 4.2;
           sTree.role[i] = 0.96;
         } else if (i < 3180) {
           // Sculpted Radiant 5-Point Golden Crown Star at Tree Apex (pure sparkling starlight, ZERO flat wireframe!)
@@ -1284,6 +1291,8 @@ export class MiracleParticles3DEngine {
     this.portrait.visible=false;
     this.worldGroup?.add(this.portrait);
     if(this.webglAvailable){
+      this.lights=firLights(this.bodyFormations!.tree.pos);
+      this.worldGroup?.add(this.lights);
       this.orbit=createOrbit();
       this.portrait.add(this.orbit);
     }
@@ -1486,7 +1495,7 @@ export class MiracleParticles3DEngine {
       sprite,
       basePos,
       phase: slotIdx * 1.13,
-      targetScale: 0.58,
+      targetScale: 0.41,
     });
   }
 
@@ -1719,7 +1728,7 @@ export class MiracleParticles3DEngine {
           group.rotation.y=this.rotY;
           group.rotation.z=0;
           const treeMix=this.currentStage==='tree'?smooth(this.morphProgress,0,1):this.previous==='tree'?1-smooth(this.morphProgress,0,1):0;
-          group.scale.setScalar(1+treeMix*(Math.min(1,aspect*2.12,this.camZ/10.3)-1));
+          group.scale.setScalar(1+treeMix*(Math.min(1,aspect*2.04,this.camZ/10.3)-1));
           if(this.sparkleMat)this.sparkleMat.uniforms.crown.value=treeMix;
         }
         group.updateMatrixWorld();
@@ -1748,6 +1757,15 @@ export class MiracleParticles3DEngine {
       if(this.bodyPoints)this.bodyPoints.visible=veil>0;
       if(this.sparklePoints)this.sparklePoints.visible=veil>0;
 
+      if(this.lights){
+        const weight=this.currentStage==='tree'?smooth(this.morphProgress,.36,.94):
+          this.previous==='tree'?1-smooth(this.morphProgress,0,.42):0;
+        this.lights.visible=weight>0&&this.palette==='aurora';
+        const u=this.lights.material.uniforms;
+        u.clock.value=this.reduced?0:this.elapsed;
+        u.presence.value=weight;
+        u.resolution.value=Math.min(1.8,canvas.height/900);
+      }
       const auraFade = Math.max(0, Math.min(1, (this.morphProgress - 0.35) / 0.55));
       if (this.treeHeartAuraMat) {
         this.treeHeartAuraMat.opacity = (0.24 + Math.sin(this.elapsed * 1.8) * 0.06) * auraFade;
@@ -1938,6 +1956,8 @@ export class MiracleParticles3DEngine {
     });
     this.ornamentSprites.clear();
 
+    this.lights?.geometry.dispose();
+    this.lights?.material.dispose();
     this.clouds?.geometry.dispose();
     this.clouds?.material.dispose();
     this.glowTex?.dispose();

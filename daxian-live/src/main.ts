@@ -171,7 +171,7 @@ class DaxianLiveApp {
       }
     }
     this.shell.dataset.preview=chapter;
-    this.openV4Story(progress, chapter === 'act5_constellation' ? 'constellation' : chapter === 'act5_galaxy' ? 'galaxy' : undefined);
+    this.openV4Story(progress, chapter === 'act5_tree' ? 'tree' : chapter === 'act5_constellation' ? 'constellation' : chapter === 'act5_galaxy' ? 'galaxy' : undefined);
     if(chapter.startsWith('end')) this.shell.querySelector<HTMLButtonElement>('#a7FormalSignOffBtn')?.dispatchEvent(new MouseEvent('click'));
     this.debugPanel?.setActive(chapter);
   }
@@ -208,6 +208,7 @@ class DaxianLiveApp {
       act4_cabin: 'act4_alps_cabin',
       act5_galaxy: 'act5_particles',
       act5_constellation: 'act5_particles',
+      act5_tree: 'act5_particles',
       act6_bloom: 'act6_bloom',
       act7_world: 'act7_signoff',
       cabin_fire: 'act4_alps_cabin',

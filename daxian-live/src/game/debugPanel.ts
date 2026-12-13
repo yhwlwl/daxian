@@ -9,6 +9,7 @@ export type DebugChapterId =
   | 'act4_cabin'
   | 'act5_galaxy'
   | 'act5_constellation'
+  | 'act5_tree'
   | 'act6_bloom'
   | 'act7_world' | 'cabin_fire' | 'cabin_explore' | 'talisman_anomaly' | 'draw_spell' | 'stabilize_talisman' | 'rescue_penguin' | 'guide_starlight' | 'balcony_door' | 'balcony_talisman' | 'talisman_dissolve' | 'end0' | 'end1' | 'end2';
 
@@ -29,6 +30,7 @@ const CHAPTERS: DebugChapter[] = [
   { id: 'act4_cabin', label: '木屋', note: '第四幕' },
   { id: 'act5_galaxy', label: '银河', note: '第五幕' },
   { id: 'act5_constellation', label: '三小只合影', note: '第五幕' },
+  { id: 'act5_tree', label: '极光圣诞树', note: '第五幕' },
   {id:'cabin_fire',label:'冷屋',note:'预览'},
   {id:'cabin_explore',label:'暖屋',note:'预览'},
   {id:'talisman_anomaly',label:'符异动',note:'预览'},
