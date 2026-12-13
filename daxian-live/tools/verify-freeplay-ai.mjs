@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
 import { build } from 'esbuild';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -67,10 +69,20 @@ try {
  restored.destroy();restored=null;
  const env={LLM_API_KEY:'mock-only-not-a-real-key',LLM_MODEL:'deepseek-v4.1-flash'};
  const request=body=>new Request('https://preview.example/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- let upstream;
- globalThis.fetch=async (_,opts)=>{upstream=JSON.parse(opts.body);return Response.json({choices:[{message:{content:JSON.stringify({intent:'chitchat',reply:'测试回复',lines:['测试弹幕','测试弹幕']})}}]})};
- let response=await onRequestPost({env,request:request({mode:'ambient_danmaku',playerMessage:'测试',history:['主播：刚才那支签']})});
+ let upstream, upstreamHeaders, upstreamRedirect;
+ globalThis.fetch=async (_,opts)=>{upstream=JSON.parse(opts.body);upstreamHeaders=new Headers(opts.headers);upstreamRedirect=opts.redirect;return Response.json({choices:[{message:{content:JSON.stringify({intent:'chitchat',reply:'测试回复',lines:['测试弹幕','测试弹幕']})}}]})};
+ let response=await onRequestPost({env,request:request({mode:'ambient_danmaku',playerMessage:'测试',history:['主播：刚才那支签'],sessionId:'12345678-1234-4234-8234-123456789abc'})});
  let data=await response.json();assert.deepEqual(data.data.lines,['测试弹幕']);assert.equal(upstream.thinking.type,'disabled');assert(upstream.messages[1].content.includes('刚才那支签'));
+ assert.equal(upstreamHeaders.get('User-Agent'),'Daxian-Live/1.0');
+ assert.equal(upstreamRedirect,'error');
+ const firstSession=upstreamHeaders.get('x-opencode-session');
+ assert.match(firstSession,/^ses_[a-f0-9]{64}$/);
+ await onRequestPost({env,request:request({mode:'ambient_danmaku',playerMessage:'下一句',sessionId:'12345678-1234-4234-8234-123456789abc'})});
+ assert.equal(upstreamHeaders.get('x-opencode-session'),firstSession);
+ await onRequestPost({env,request:request({mode:'parse_and_reply',callerId:'worker',playerMessage:'你好',sessionId:'12345678-1234-4234-8234-123456789abc'})});
+ assert.notEqual(upstreamHeaders.get('x-opencode-session'),firstSession);
+ assert(requests.every(x=>/^[a-f0-9-]{36}$/i.test(x.sessionId)));
+
  response=await onRequestPost({env,request:request({mode:'parse_and_reply',callerId:'tandaoyou',playerMessage:'测试'})});data=await response.json();assert.equal(data.data.reply,null);
  globalThis.fetch=async()=>new Response('',{status:403});
  response=await onRequestPost({env,request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'upstream_403');

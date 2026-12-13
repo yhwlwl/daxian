@@ -60,6 +60,7 @@ interface ChatProxyRequest {
   resolved?: boolean;
   roomContext?: string;
   history?: string[];
+  sessionId?: string;
 }
 
 const ANTI_AI_STYLE_RULES = `语言风格硬要求（必须严格遵守）：
@@ -67,6 +68,20 @@ const ANTI_AI_STYLE_RULES = `语言风格硬要求（必须严格遵守）：
 - 严禁使用套话和尴尬 AI 腔，禁用词：全网顶流、88万老铁、终极福利、玄学诅咒、首席测试员、量子力学、薛定谔、太极Wi-Fi、数据复盘、压力测试、小确幸、温柔治愈。
 - 严禁在台词里念游戏操作说明（不要说“心里有谱就可以打字猜”“随时能改口”“点揭晓看答案”之类的话）。
 - 少用感叹号和“哈哈哈哈”，不要带括号自我解释笑点。`;
+
+// Match the documented Go transport used by Score Tracker, with our own app identity.
+async function prepareModelRequest(endpoint: string, init: RequestInit, sessionId: string, channel: string): Promise<RequestInit> {
+  const target = new URL(endpoint);
+  if (target.origin !== 'https://opencode.ai' || !target.pathname.startsWith('/inference/go/')) return init;
+  if (endpoint !== 'https://opencode.ai/inference/go/openai/v1/chat/completions') throw new Error('unsupported_go_endpoint');
+  if (JSON.parse(String(init.body || '{}')).model !== 'deepseek-v4.1-flash') throw new Error('unsupported_go_model');
+  const session = /^[a-f0-9-]{36}$/i.test(sessionId) ? sessionId : crypto.randomUUID();
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('daxian-live:' + session + ':' + channel));
+  const headers = new Headers(init.headers);
+  headers.set('User-Agent', 'Daxian-Live/1.0');
+  headers.set('x-opencode-session', 'ses_' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join(''));
+  return {...init, headers, redirect: 'error'};
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -207,7 +222,7 @@ ${ANTI_AI_STYLE_RULES}
       : `${apiBase}/chat/completions`;
 
     const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }];
-    const res = await fetch(endpoint, {
+    const init = await prepareModelRequest(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -222,7 +237,8 @@ ${ANTI_AI_STYLE_RULES}
         messages,
       }),
       signal: controller.signal,
-    });
+    }, String(body.sessionId || ''), body.mode === 'ambient_danmaku' ? 'room' : (Object.prototype.hasOwnProperty.call(NPC_PROFILES, callerId) ? callerId : 'parse'));
+    const res = await fetch(endpoint, init);
 
     if (!res.ok) {
       return jsonResponse({ ok: false, reason: `upstream_${res.status}` }, 200);

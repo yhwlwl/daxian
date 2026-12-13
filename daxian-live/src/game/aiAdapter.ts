@@ -66,6 +66,20 @@ const DISALLOWED_FOR_AI_REPLY: Set<ActiveCallerState['id']> = new Set([
 class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   private disabledForSession = false;
   private retryAfter = 0;
+  private sessionId = '';
+
+  private getSessionId(): string {
+    if (!this.sessionId) {
+      try {
+        this.sessionId = sessionStorage.getItem('daxian-ai-session') || '';
+      } catch { /* private browsing / storage blocked */ }
+      if (!/^[a-f0-9-]{36}$/i.test(this.sessionId)) {
+        this.sessionId = crypto.randomUUID();
+        try { sessionStorage.setItem('daxian-ai-session', this.sessionId); } catch { /* in-memory fallback */ }
+      }
+    }
+    return this.sessionId;
+  }
 
   private markFailure(reason = ''): void {
     if (reason === 'unconfigured') this.disabledForSession = true;
@@ -91,6 +105,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode,
+          sessionId: this.getSessionId(),
           callerId: req.callerId,
           callerName: req.callerName,
           scenarioHint: req.lockedSummaryHint,
@@ -153,6 +168,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'ambient_danmaku',
+          sessionId: this.getSessionId(),
           roomContext,
           playerMessage,
           history: history.slice(-6),
