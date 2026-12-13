@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const dir = await mkdtemp(join(tmpdir(),'daxian-regression-'));
+const wait = ms => new Promise(r => setTimeout(r,ms));
+const store = new Map();
+globalThis.location = {search:''};
+globalThis.localStorage = {getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+globalThis.window = globalThis;
+const bundle = async (entry,name) => {
+ const outfile=join(dir,name+'.mjs');
+ await build({entryPoints:[entry],outfile,bundle:true,platform:'node',format:'esm',logLevel:'silent',loader:{'.html':'text','.css':'empty'}});
+ return import(pathToFileURL(outfile).href);
+};
+let sim, restored;
+try {
+ const {BroadcastSimulation,loadSavedBroadcast} = await bundle('src/game/simulation.ts','simulation');
+ const {onRequestPost} = await bundle('functions/api/chat.ts','proxy');
+ let events=[], lastCaller=null, journeyStarts=0;
+ const cb=new Proxy({}, {get:(_,p)=> (...args)=>{
+  if(p==='onChat') events.push(args[0]);
+  if(p==='onActiveCallerChange') lastCaller=args[0];
+  if(p==='onStartV4Journey') journeyStarts++;
+ }});
+ const requests=[];
+ const previousFetch=globalThis.fetch;
+ globalThis.fetch=async (url,opts)=>{
+  if(url==='/api/chat') {
+    const body=JSON.parse(opts.body);requests.push(body);
+    if(body.mode==='ambient_danmaku') return Response.json({ok:true,data:{lines:['签筒今天挺有脾气']}});
+    return Response.json({ok:true,data:{intent:'chitchat',reply:'我就蹲这儿等好运呢。',mood:'happy'}});
+  }
+  throw Error('unexpected network');
+ };
+ sim=new BroadcastSimulation(cb);sim.startBroadcast();
+ const phase=sim.stats.phase;
+ assert.equal(phase,'act1_opening');
+ sim.setStudioPaused(true);assert.equal(sim.isStudioPaused(),true);
+ sim.acceptCaller('fish');assert.equal(sim.getActiveCaller(),null);
+ sim.startV4Adventure();assert.equal(journeyStarts,0);
+ sim.handleShakeCup(true);assert.equal(sim.stats.phase,phase);
+ assert.equal(loadSavedBroadcast().studioPaused,true);
+ sim.handlePlayerMessage('今晚签筒真有意思');await wait(900);
+ assert(events.some(x=>x.text==='签筒今天挺有脾气'));
+ assert(requests.some(x=>x.mode==='ambient_danmaku' && x.history?.length));
+ sim.offerOptionalCaller();
+ assert(sim.getWaitingQueue().some(x=>x.id==='worker'));
+ sim.acceptCaller('worker');assert.equal(sim.getActiveCaller()?.id,'worker');
+ sim.handlePlayerMessage('你好');await wait(800);
+ assert.equal(lastCaller?.lastLine,'我就蹲这儿等好运呢。');
+ assert.equal(sim.getActiveCaller().resolved,false);
+ sim.handlePlayerMessage('你刚才说什么');await wait(800);
+ assert(requests.filter(x=>x.mode==='parse_and_reply').some(x=>x.history?.some(y=>y.includes('你好'))));
+ sim.hangUpCaller();assert.equal(sim.stats.phase,phase);
+ const saved=loadSavedBroadcast();sim.destroy();sim=null;
+ restored=new BroadcastSimulation(cb);restored.startBroadcast(saved);
+ assert.equal(restored.isStudioPaused(),true);
+ restored.setStudioPaused(false);assert.equal(restored.stats.phase,'act2_first_call');
+ restored.returnToStudioAfterV4();assert.equal(restored.stats.phase,'endless');
+ assert.equal(restored.journey.active,false);assert.equal(restored.stats.finaleChapter.signedOff,true);
+ restored.startV4Adventure();assert.equal(journeyStarts,0);
+ restored.acceptCaller('traveler');assert.equal(restored.getActiveCaller()?.id,'traveler');
+ console.log('PASS simulation: pause, block mainline, props, ambient, NPC context, reload, resume, finale return');
+ restored.destroy();restored=null;
+ const env={LLM_API_KEY:'mock-only-not-a-real-key',LLM_MODEL:'deepseek-v4.1-flash'};
+ const request=body=>new Request('https://preview.example/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let upstream;
+ globalThis.fetch=async (_,opts)=>{upstream=JSON.parse(opts.body);return Response.json({choices:[{message:{content:JSON.stringify({intent:'chitchat',reply:'测试回复',lines:['测试弹幕','测试弹幕']})}}]})};
+ let response=await onRequestPost({env,request:request({mode:'ambient_danmaku',playerMessage:'测试',history:['主播：刚才那支签']})});
+ let data=await response.json();assert.deepEqual(data.data.lines,['测试弹幕']);assert.equal(upstream.thinking.type,'disabled');assert(upstream.messages[1].content.includes('刚才那支签'));
+ response=await onRequestPost({env,request:request({mode:'parse_and_reply',callerId:'tandaoyou',playerMessage:'测试'})});data=await response.json();assert.equal(data.data.reply,null);
+ globalThis.fetch=async()=>new Response('',{status:403});
+ response=await onRequestPost({env,request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'upstream_403');
+ response=await onRequestPost({env:{},request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'unconfigured');
+ globalThis.fetch=previousFetch;
+ console.log('PASS proxy mock: history, thinking disabled, dedup, Tan reply protection, upstream 403 and no-key fallback');
+} finally {sim?.destroy();restored?.destroy();await rm(dir,{recursive:true,force:true});}

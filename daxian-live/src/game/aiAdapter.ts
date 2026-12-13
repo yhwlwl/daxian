@@ -33,6 +33,7 @@ export interface VirtualCallerAIRequest {
   discoveredClues?: string[];
   probesLeft?: number;
   resolved?: boolean;
+  history?: string[];
 }
 
 export interface LLMStructuredAssist {
@@ -64,13 +65,19 @@ const DISALLOWED_FOR_AI_REPLY: Set<ActiveCallerState['id']> = new Set([
 
 class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   private disabledForSession = false;
+  private retryAfter = 0;
+
+  private markFailure(reason = ''): void {
+    if (reason === 'unconfigured') this.disabledForSession = true;
+    else this.retryAfter = Date.now() + (reason === 'upstream_403' || reason === 'upstream_401' ? 120000 : 30000);
+  }
 
   public isEnabled(): boolean {
-    return !this.disabledForSession;
+    return !this.disabledForSession && Date.now() >= this.retryAfter;
   }
 
   public async assistTurn(req: VirtualCallerAIRequest): Promise<LLMStructuredAssist | null> {
-    if (this.disabledForSession) return null;
+    if (!this.isEnabled()) return null;
 
     const isTanCaller = DISALLOWED_FOR_AI_REPLY.has(req.callerId);
     const mode = isTanCaller ? 'parse_only' : req.mode || 'parse_and_reply';
@@ -92,6 +99,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
           discoveredClues: req.discoveredClues || [],
           probesLeft: req.probesLeft,
           resolved: req.resolved,
+          history: req.history?.slice(-6),
         }),
         signal: controller.signal,
       });
@@ -101,7 +109,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
         this.disabledForSession = true;
         return null;
       }
-      if (!res.ok) return null;
+      if (!res.ok) { this.markFailure(); return null; }
 
       const payload = (await res.json()) as {
         ok?: boolean;
@@ -109,9 +117,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
         data?: LLMStructuredAssist;
       };
       if (!payload.ok) {
-        if (payload.reason === 'unconfigured') {
-          this.disabledForSession = true;
-        }
+        this.markFailure(payload.reason);
         return null;
       }
       const data = payload.data || null;
@@ -120,6 +126,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
       }
       return data;
     } catch {
+      this.markFailure();
       return null;
     } finally {
       window.clearTimeout(timer);
@@ -134,9 +141,10 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
 
   public async generateAmbientDanmaku(
     roomContext: string,
-    playerMessage = ''
+    playerMessage = '',
+    history: string[] = []
   ): Promise<string[] | null> {
-    if (this.disabledForSession) return null;
+    if (!this.isEnabled()) return null;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 5500);
     try {
@@ -147,6 +155,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
           mode: 'ambient_danmaku',
           roomContext,
           playerMessage,
+          history: history.slice(-6),
         }),
         signal: controller.signal,
       });
@@ -154,20 +163,21 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
         this.disabledForSession = true;
         return null;
       }
-      if (!res.ok) return null;
+      if (!res.ok) { this.markFailure(); return null; }
       const payload = (await res.json()) as {
         ok?: boolean;
         reason?: string;
         data?: { lines?: string[] };
       };
       if (!payload.ok) {
-        if (payload.reason === 'unconfigured') this.disabledForSession = true;
+        this.markFailure(payload.reason);
         return null;
       }
       return Array.isArray(payload.data?.lines) && payload.data!.lines.length > 0
         ? payload.data!.lines
         : null;
     } catch {
+      this.markFailure();
       return null;
     } finally {
       window.clearTimeout(timer);
@@ -176,7 +186,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
 }
 
 let activeAdapter: VirtualCallerAIAdapter & {
-  generateAmbientDanmaku?: (roomContext: string, playerMessage?: string) => Promise<string[] | null>;
+  generateAmbientDanmaku?: (roomContext: string, playerMessage?: string, history?: string[]) => Promise<string[] | null>;
 } = new CloudflareProxyAIAdapter();
 
 export function registerOptionalCallerAI(adapter: VirtualCallerAIAdapter): void {
@@ -192,10 +202,11 @@ export async function tryOptionalStructuredAssist(
 
 export async function tryOptionalAmbientDanmaku(
   roomContext: string,
-  playerMessage = ''
+  playerMessage = '',
+  history: string[] = []
 ): Promise<string[] | null> {
   if (!activeAdapter.isEnabled() || !activeAdapter.generateAmbientDanmaku) return null;
-  return activeAdapter.generateAmbientDanmaku(roomContext, playerMessage);
+  return activeAdapter.generateAmbientDanmaku(roomContext, playerMessage, history);
 }
 
 export async function tryOptionalVirtualCallerReply(

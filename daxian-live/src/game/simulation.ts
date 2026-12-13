@@ -69,7 +69,6 @@ import {
   LLMStructuredAssist,
   tryOptionalStructuredAssist,
   tryOptionalAmbientDanmaku,
-  tryOptionalVirtualCallerReply,
 } from './aiAdapter';
 import { TanDaoyouEngine } from './tanEngine';
 
@@ -232,6 +231,9 @@ export class BroadcastSimulation {
   private treeTilted = false;
   private lastPlayerActivity = Date.now();
   private ambientAIInFlight = false;
+  private studioPaused = false;
+  private callerAISequence = 0;
+  private callerHistory = new WeakMap<ActiveCallerState, string[]>();
   private lastAmbientAI = 0;
   private lastGuideIssuedAt = Date.now();
   private currentGuideId: string | null = null;
@@ -369,6 +371,7 @@ export class BroadcastSimulation {
 
     if (restored) {
       this.stats = structuredClone(restored.stats);
+      this.studioPaused = !!restored.studioPaused && !restored.stats.finaleChapter.signedOff && !restored.journey.active;
       this.windowScene = restored.windowScene;
       this.signMode = restored.signMode;
       this.finaleCakeActive = !!restored.finaleCakeActive;
@@ -579,7 +582,7 @@ export class BroadcastSimulation {
   }
 
   public startV4Adventure(): void {
-    if (this.stats.finaleChapter.signedOff || this.journey.active) return;
+    if (this.studioPaused || this.stats.finaleChapter.signedOff || this.journey.active) return;
     if (this.activeCaller) {
       if (!this.completedCallers.has(this.activeCaller.id)) {
         this.completedCallers.add(this.activeCaller.id);
@@ -618,7 +621,35 @@ export class BroadcastSimulation {
     this.cb.onStartV4Journey(structuredClone(this.v4Progress));
   }
 
+  public isStudioPaused(): boolean { return this.studioPaused; }
+
+  public setStudioPaused(paused: boolean): void {
+    if (this.journey.active || this.activeCaller || this.stats.finaleChapter.signedOff) return;
+    this.studioPaused = paused;
+    if (paused) {
+      this.setPersistentGuide(null);
+      this.offerOptionalCaller();
+    } else {
+      this.syncDirectorGuide(false);
+    }
+    this.saveSnapshot();
+  }
+
+  public canAcceptCaller(id: CallerId): boolean {
+    if (this.journey.active || this.activeCaller) return false;
+    if (this.studioPaused) return ['worker', 'traveler', 'veteran'].includes(id);
+    const phases: Partial<Record<CallerId, BroadcastPhase>> = {
+      fish: 'act2_first_call', skeptic: 'act3_challenge',
+      tan_piggy_duel: 'act5_piggy_chaos', bicker: 'act6_case_and_rules',
+      tandaoyou: 'act8_self_divine',
+    };
+    if (id === 'tan_blind_test') return false;
+    if (this.stats.phase === 'endless') return !this.isTanCallerId(id);
+    return !phases[id] || phases[id] === this.stats.phase;
+  }
+
   public returnToStudioAfterV4(): void {
+    this.studioPaused = false;
     this.journey = { ...this.journey, active: false, completed: true };
     this.stats.finaleChapter = { ...this.stats.finaleChapter, unlocked: true, journeyCompleted: true, signedOff: true, permanentWorldUnlocked: true };
     this.stats.phase = 'endless';
@@ -761,6 +792,7 @@ export class BroadcastSimulation {
         chronicle: structuredClone(this.chronicle),
         recentChats: this.recentChats.slice(-18),
         flags: { ...this.flags },
+        studioPaused: this.studioPaused,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -1006,6 +1038,7 @@ export class BroadcastSimulation {
   }
 
   public evaluatePhaseProgression(): void {
+    if (this.studioPaused) return;
     const f = this.flags;
     if (this.stats.sticksShaken > 0) f.act1ShookStick = true;
     if (this.chronicle.piggyRecords.length > 0) f.act5PiggyDone = true;
@@ -1050,7 +1083,7 @@ export class BroadcastSimulation {
   }
 
   public syncDirectorGuide(announce = false): void {
-    if (!this.running || this.journey.active) return;
+    if (!this.running || this.journey.active || this.studioPaused) return;
     this.evaluatePhaseProgression();
 
     if (this.stats.phase === 'act10_finale' && !this.stats.finaleChapter.signedOff) {
@@ -1372,6 +1405,18 @@ export class BroadcastSimulation {
 
     const text = this.pickNonRepeatingAmbient(pool);
     this.pushViewerChat(Math.floor(Math.random() * VIEWERS.length), text);
+    if ((this.studioPaused || this.stats.phase === 'endless') && !this.ambientAIInFlight &&
+      Date.now() - this.lastAmbientAI >= 30000 && Math.random() < 0.25) {
+      this.ambientAIInFlight = true;
+      this.lastAmbientAI = Date.now();
+      const history = this.recentChats.filter(m => m.isHost || (!m.badgeType && !m.isTan && !m.isGift))
+        .slice(-6).map(m => (m.isHost ? '主播：' : '观众：') + m.text.slice(0,80));
+      void tryOptionalAmbientDanmaku('圣诞夜直播间，观众正在自由聊天', '', history).then(lines => {
+        if (this.running && !this.journey.active && !this.activeCaller && (this.studioPaused || this.stats.phase === 'endless') && lines?.[0]) {
+          this.pushViewerChat(Math.floor(Math.random() * VIEWERS.length), lines[0]);
+        }
+      }).catch(() => {}).finally(() => { this.ambientAIInFlight = false; });
+    }
   }
 
   private directorBeatTick(): void {
@@ -1432,8 +1477,7 @@ export class BroadcastSimulation {
 
   public acceptCaller(id: CallerId): void {
     this.lastPlayerActivity = Date.now();
-    if (this.activeCaller || this.journey.active) return;
-    if (id === 'tandaoyou' && this.stats.phase !== 'act8_self_divine') return;
+    if (!this.canAcceptCaller(id)) return;
     const allKnown = [
       ...this.waitingQueue,
       ...REGULAR_CALLERS,
@@ -2522,12 +2566,12 @@ export class BroadcastSimulation {
         if (!this.running || this.journey.active || this.activeCaller) return;
         this.pushViewerChat(Math.floor(Math.random() * VIEWERS.length), replies[Math.floor(Math.random() * replies.length)]);
       };
-      if (!this.ambientAIInFlight && now - this.lastAmbientAI >= 5000) {
+      if (!this.ambientAIInFlight && now - this.lastAmbientAI >= 8000) {
         this.ambientAIInFlight = true;
         this.lastAmbientAI = now;
-        void tryOptionalAmbientDanmaku(`圣诞直播间，窗外${this.windowScene === 'rain' ? '下雨' : '雪夜'}，主播正在与观众闲聊`, text)
+        void tryOptionalAmbientDanmaku(`圣诞直播间，窗外${this.windowScene === 'rain' ? '下雨' : '雪夜'}，主播正在与观众闲聊`, text, this.recentChats.filter(m => m.isHost || (!m.badgeType && !m.isTan && !m.isGift)).slice(-6).map(m => (m.isHost ? '主播：' : '观众：') + m.text.slice(0,80)))
           .then(lines => {
-            if (!this.running || this.journey.active || this.activeCaller) return;
+            if (!this.running || this.journey.active || this.activeCaller || this.lastInputAt !== now) return;
             if (!lines?.length) fallback();
             else lines.forEach((line, i) => this.schedule(i * 650, () => {
               if (!this.journey.active && !this.activeCaller) this.pushViewerChat(Math.floor(Math.random() * VIEWERS.length), line);
@@ -2577,7 +2621,7 @@ export class BroadcastSimulation {
     }
 
     // Only upgrade chitchat or ambiguous intent using LLM semantic assist
-    if (next.intent === 'chitchat' && assist.intent && assist.intent !== 'chitchat') {
+    if (next.intent === 'chitchat' && assist.intent && ['tentative_guess','direct_guess','revise_guess','probe_question','absurd_joke'].includes(assist.intent)) {
       next.intent = assist.intent;
       if (assist.intent === 'revise_guess') next.isRevision = true;
       if (assist.intent === 'explicit_skip') next.isExplicitSkip = true;
@@ -2594,6 +2638,9 @@ export class BroadcastSimulation {
   private async handleCallerDialogueWithAssist(parsed: ParsedUtterance): Promise<void> {
     const c = this.activeCaller;
     if (!c) return;
+    const sequence = ++this.callerAISequence;
+    const history = [...(this.callerHistory.get(c) || []), '观众：' + c.lastLine.slice(0,100)];
+    this.callerHistory.set(c, [...history, '主播：' + parsed.raw.slice(0,100)].slice(-8));
 
     // For clear local commands (skip/hangup/rematch/reveal/probe), run instantaneously;
     // for ambiguous chitchat or free guesses, optionally enrich via /api/chat (cached 0ms when offline!).
@@ -2601,12 +2648,14 @@ export class BroadcastSimulation {
     let llmReply: string | null = null;
     let llmMood: ActiveCallerState['mood'] | undefined;
 
+    const sideSmallTalk = ['traveler', 'worker', 'veteran'].includes(c.id) &&
+      /^(你好|嗨|哈+|笑死|你是谁|吃饭了吗|圣诞快乐|晚上好|在吗|你怎么|你刚才)/.test(parsed.raw);
     const shouldConsultLLM =
-      parsed.intent === 'chitchat' ||
+      sideSmallTalk || parsed.intent === 'chitchat' ||
       (c.id === 'skeptic' && !parsed.guesses.item && !parsed.isQuestion) ||
       (!this.isTanCallerId(c.id) && parsed.intent === 'absurd_joke');
 
-    if (shouldConsultLLM) {
+    if (shouldConsultLLM && !c.resolved && !this.isTanCallerId(c.id)) {
       const assist = await tryOptionalStructuredAssist({
         mode: this.isTanCallerId(c.id) ? 'parse_only' : 'parse_and_reply',
         callerId: c.id,
@@ -2618,10 +2667,11 @@ export class BroadcastSimulation {
         discoveredClues: c.discoveredClues.map((x) => `${x.tag}: ${x.text}`),
         probesLeft: c.maxProbeTurns ? Math.max(0, c.maxProbeTurns - c.probesUsed) : undefined,
         resolved: c.resolved,
+        history: history.slice(-6),
       });
-      if (this.activeCaller !== c || this.journey.active) return;
+      if (this.activeCaller !== c || this.journey.active || c.resolved || sequence !== this.callerAISequence) return;
       const merged = this.mergeAssistIntoParsed(parsed, assist);
-      enriched = merged.parsed;
+      enriched = sideSmallTalk ? {...parsed, intent: 'chitchat'} : merged.parsed;
       llmReply = merged.llmReply;
       llmMood = merged.llmMood;
     }
@@ -2815,6 +2865,11 @@ export class BroadcastSimulation {
           this.callerSpeak('光嘴上说不算啊，点开盒直接翻。', 'laughing')
         );
       }
+      return;
+    }
+    if (['traveler', 'worker', 'veteran'].includes(c.id) && !c.resolved &&
+      /^(你好|嗨|哈+|笑死|你是谁|吃饭了吗|圣诞快乐|晚上好|在吗|你怎么|你刚才)/.test(parsed.raw)) {
+      this.schedule(400, () => { if (this.activeCaller === c) this.callerSpeak(llmReply || '哈哈，大仙晚上好，今天来蹭点好运。', llmMood || 'happy'); });
       return;
     }
     if (c.id === 'traveler') {
@@ -3053,11 +3108,9 @@ export class BroadcastSimulation {
     if (llmReply) {
       this.schedule(460, () => this.callerSpeak(llmReply, llmMood || 'curious'));
     } else {
-      this.replyWithOptionalAI(
-        c,
-        parsed.raw,
-        '别卖关子了大仙，随便蒙个衣服颜色或者直接点「揭晓」都行！'
-      );
+      this.schedule(460, () => {
+        if (this.activeCaller === c) this.callerSpeak('别卖关子了大仙，随便蒙个衣服颜色吧！', 'curious');
+      });
     }
   }
 
@@ -3470,22 +3523,6 @@ export class BroadcastSimulation {
         llmReply || '大仙别光看热闹呀，随便指认一个（室友/自己梦游/野猫）我马上去对质！',
         llmMood || 'curious'
       );
-    });
-  }
-
-  private async replyWithOptionalAI(c: ActiveCallerState, playerMsg: string, fallback: string): Promise<void> {
-    const aiReply = await tryOptionalVirtualCallerReply({
-      callerId: c.id,
-      callerName: c.name,
-      playerMessage: playerMsg,
-      turnCount: c.turns,
-      lockedSummaryHint: c.tag,
-      discoveredClues: c.discoveredClues.map((x) => `${x.tag}: ${x.text}`),
-    });
-    this.schedule(550, () => {
-      if (this.activeCaller?.id === c.id) {
-        this.callerSpeak(aiReply || fallback, 'curious');
-      }
     });
   }
 
