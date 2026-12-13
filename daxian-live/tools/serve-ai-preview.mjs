@@ -1,7 +1,7 @@
 /**
  * Tiny isolated Node adapter for the existing Pages chat handler.
  * Deployment: bundle this file with esbuild; use a loopback-only service and
- * a TLS reverse proxy with authentication. The API credential is a systemd
+ * a TLS reverse proxy with authentication. The API credential is a restricted service
  * credential file, not a browser/build environment variable.
  */
 import { createServer } from 'node:http';
@@ -11,7 +11,7 @@ import { onRequestGet, onRequestPost } from '../functions/api/chat.ts';
 
 const origin = 'https://www.tantantan.tech';
 const port = 18731;
-const apiKey = readFileSync(join(process.env.CREDENTIALS_DIRECTORY, 'llm_api_key'), 'utf8').trim();
+const apiKey = readFileSync(join(process.env.CREDENTIALS_DIRECTORY, 'llm-api-key'), 'utf8').trim();
 if (!apiKey) throw new Error('Missing preview credential');
 const env = { LLM_API_KEY: apiKey };
 let day = '', used = 0, active = 0;
