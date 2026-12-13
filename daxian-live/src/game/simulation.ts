@@ -68,6 +68,7 @@ import {
 import {
   LLMStructuredAssist,
   tryOptionalStructuredAssist,
+  tryOptionalAmbientDanmaku,
   tryOptionalVirtualCallerReply,
 } from './aiAdapter';
 import { TanDaoyouEngine } from './tanEngine';
@@ -230,6 +231,8 @@ export class BroadcastSimulation {
   private cakeCut = false;
   private treeTilted = false;
   private lastPlayerActivity = Date.now();
+  private ambientAIInFlight = false;
+  private lastAmbientAI = 0;
   private lastGuideIssuedAt = Date.now();
   private currentGuideId: string | null = null;
   private lastInputSig = '';
@@ -576,6 +579,7 @@ export class BroadcastSimulation {
   }
 
   public startV4Adventure(): void {
+    if (this.stats.finaleChapter.signedOff || this.journey.active) return;
     if (this.activeCaller) {
       if (!this.completedCallers.has(this.activeCaller.id)) {
         this.completedCallers.add(this.activeCaller.id);
@@ -612,6 +616,33 @@ export class BroadcastSimulation {
     this.setPersistentGuide(null);
     this.saveSnapshot();
     this.cb.onStartV4Journey(structuredClone(this.v4Progress));
+  }
+
+  public returnToStudioAfterV4(): void {
+    this.journey = { ...this.journey, active: false, completed: true };
+    this.stats.finaleChapter = { ...this.stats.finaleChapter, unlocked: true, journeyCompleted: true, signedOff: true, permanentWorldUnlocked: true };
+    this.stats.phase = 'endless';
+    this.waitingQueue = this.waitingQueue.filter(c => !this.isTanCallerId(c.id));
+    this.activeCaller = null;
+    this.cb.onActiveCallerChange(null);
+    this.setPersistentGuide(null);
+    this.cb.onStatsChange({ ...this.stats });
+    this.cb.onCallerQueueChange([...this.waitingQueue], this.waitingQueue[0] ?? null);
+    this.offerOptionalCaller();
+    this.cb.onDaxianReact('celebrate', '又回来啦！今天不赶时间，想玩什么就玩什么。', 3.5);
+    this.pushViewerChat(0, '诶大仙又开播了？刚好我还没走');
+    this.saveSnapshot();
+  }
+
+  public offerOptionalCaller(): void {
+    if (this.journey.active || this.activeCaller) return;
+    const ids: CallerId[] = ['worker', 'traveler', 'veteran'];
+    const next = ids.find(id => !this.completedCallers.has(id) && !this.waitingQueue.some(c => c.id === id));
+    const req = REGULAR_CALLERS.find(c => c.id === next);
+    if (!req) return;
+    this.waitingQueue.push(req);
+    this.cb.onCallerQueueChange([...this.waitingQueue], null);
+    this.saveSnapshot();
   }
 
   public setV4Progress(progress: V4StoryProgress): void {
@@ -967,6 +998,7 @@ export class BroadcastSimulation {
       this.cb.onHighlightProp(null);
       return;
     }
+    if (this.currentGuideId === card.id) return;
     this.currentGuideId = card.id;
     this.lastGuideIssuedAt = Date.now();
     this.cb.onCueCard({ ...card, createdAt: this.lastGuideIssuedAt });
@@ -991,29 +1023,26 @@ export class BroadcastSimulation {
       nextPhase = 'act10_finale';
     } else if (this.journey.active) {
       nextPhase = 'act9_journey';
-    } else if (f.act7TalismanDone && f.act7SnowDone && f.act6RuleStormDone) {
+    } else if (!f.act1ShookStick && this.activeCaller?.id !== 'fish') {
+      nextPhase = 'act1_opening';
+    } else if (!f.act2FirstCallDone) {
+      nextPhase = 'act2_first_call';
+    } else if (!f.act3SkepticDone) {
+      nextPhase = 'act3_challenge';
+    } else if (!f.act5PiggyDone) {
+      f.act4TanExposed = true;
+      nextPhase = 'act5_piggy_chaos';
+    } else if (!f.act6BickerDone || !f.act6RuleStormDone) {
+      nextPhase = 'act6_case_and_rules';
+    } else if (!f.act7TalismanDone || !f.act7SnowDone) {
+      nextPhase = 'act7_talisman_snow';
+    } else {
       nextPhase = 'act8_self_divine';
       if (!f.act8FinaleUnlocked) {
         f.act8FinaleUnlocked = true;
         this.stats.finaleChapter.unlocked = true;
         this.cb.onFinaleReady();
       }
-    } else if (f.act6RuleStormDone) {
-      nextPhase = 'act7_talisman_snow';
-    } else if (f.act5PiggyDone) {
-      nextPhase = 'act6_case_and_rules';
-    } else if (f.act4TanExposed) {
-      nextPhase = 'act5_piggy_chaos';
-    } else if (f.act3SkepticDone) {
-      // Skip repetitive tan_blind_test quiz: jump straight to Daily Piggy!
-      f.act4TanExposed = true;
-      nextPhase = 'act5_piggy_chaos';
-    } else if (f.act2FirstCallDone) {
-      nextPhase = 'act3_challenge';
-    } else if (f.act1ShookStick || this.activeCaller?.id === 'fish') {
-      nextPhase = 'act2_first_call';
-    } else {
-      nextPhase = 'act1_opening';
     }
 
     this.stats.phase = nextPhase;
@@ -1356,9 +1385,11 @@ export class BroadcastSimulation {
 
     // Progressive clarity: if player stays silent for 22s on a persistent guide, escalate gently!
     const idleSec = (Date.now() - this.lastPlayerActivity) / 1000;
-    if (idleSec >= 22 && this.currentGuideId && !this.activeCaller) {
+    if (idleSec >= 45 && !this.currentGuideId && !this.activeCaller) {
       this.syncDirectorGuide(false);
     }
+
+    if (idleSec >= 18 && !this.activeCaller && this.waitingQueue.length < 2) this.offerOptionalCaller();
 
     // In endless post-game mode, keep optional bonus callers (worker/traveler/veteran) available
     if (this.stats.phase === 'endless' && !this.activeCaller && this.waitingQueue.length < 2) {
@@ -1401,6 +1432,8 @@ export class BroadcastSimulation {
 
   public acceptCaller(id: CallerId): void {
     this.lastPlayerActivity = Date.now();
+    if (this.activeCaller || this.journey.active) return;
+    if (id === 'tandaoyou' && this.stats.phase !== 'act8_self_divine') return;
     const allKnown = [
       ...this.waitingQueue,
       ...REGULAR_CALLERS,
@@ -1803,7 +1836,7 @@ export class BroadcastSimulation {
     }
 
     // Immediate narrative bridge — NEVER drop player into a silent void!
-    const bridgeDelay = autoBridgeNext ? 1400 : 2200;
+    const bridgeDelay = autoBridgeNext ? 8500 : 6500;
     this.scheduleBridge(bridgeDelay, () => {
       if (!this.activeCaller && !this.journey.active) {
         this.syncDirectorGuide(true);
@@ -2485,12 +2518,22 @@ export class BroadcastSimulation {
         '大仙你这语气挺稳啊。',
         '行，先点个赞再说。',
       ];
-      this.schedule(800, () => {
-        this.pushViewerChat(
-          Math.floor(Math.random() * VIEWERS.length),
-          replies[Math.floor(Math.random() * replies.length)]
-        );
-      });
+      const fallback = () => {
+        if (!this.running || this.journey.active || this.activeCaller) return;
+        this.pushViewerChat(Math.floor(Math.random() * VIEWERS.length), replies[Math.floor(Math.random() * replies.length)]);
+      };
+      if (!this.ambientAIInFlight && now - this.lastAmbientAI >= 5000) {
+        this.ambientAIInFlight = true;
+        this.lastAmbientAI = now;
+        void tryOptionalAmbientDanmaku(`圣诞直播间，窗外${this.windowScene === 'rain' ? '下雨' : '雪夜'}，主播正在与观众闲聊`, text)
+          .then(lines => {
+            if (!this.running || this.journey.active || this.activeCaller) return;
+            if (!lines?.length) fallback();
+            else lines.forEach((line, i) => this.schedule(i * 650, () => {
+              if (!this.journey.active && !this.activeCaller) this.pushViewerChat(Math.floor(Math.random() * VIEWERS.length), line);
+            }));
+          }).catch(fallback).finally(() => { this.ambientAIInFlight = false; });
+      } else this.schedule(800, fallback);
     }
     this.saveSnapshot();
   }
@@ -2576,7 +2619,7 @@ export class BroadcastSimulation {
         probesLeft: c.maxProbeTurns ? Math.max(0, c.maxProbeTurns - c.probesUsed) : undefined,
         resolved: c.resolved,
       });
-      if (this.activeCaller?.id !== c.id) return;
+      if (this.activeCaller !== c || this.journey.active) return;
       const merged = this.mergeAssistIntoParsed(parsed, assist);
       enriched = merged.parsed;
       llmReply = merged.llmReply;

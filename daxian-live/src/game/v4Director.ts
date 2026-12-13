@@ -111,6 +111,7 @@ export interface V4DirectorHost {
   onMoment: (moment: string) => void;
   onArchiveUpdated: (archive: V4PermanentWorldArchive) => void;
   onRestartStory: () => void;
+  onReturnToLive: () => void;
 }
 
 /**
@@ -346,6 +347,7 @@ export class V4StoryDirector {
           ...this.audio(),
           onArchiveUpdated: (arch) => this.host.onArchiveUpdated(arch),
           onRestartStory: () => this.host.onRestartStory(),
+          onReturnToLive: () => this.host.onReturnToLive(),
         }
       );
     }

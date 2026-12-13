@@ -45,7 +45,8 @@ npm run preview  # 本地预览生产构建产物（端口 4173）
 - **Build command（构建命令）**：`npm run build`
 - **Build output directory（输出目录）**：`dist`
 - **Node.js 版本**：`22`（`NODE_VERSION=22`）
-- **可选环境变量（不配置也能 100% 离线流畅运行）**：
+- **可选 AI 配置**：Pages Functions 可绑定 Workers AI（名称 `AI`，默认快速 Llama 模型），或者配置以下 OpenAI 兼容环境变量（优先使用）。未配置或超时则回退本地逻辑。玩家自由发言可能发送到模型处理，请勿输入隐私信息。
+- **可选环境变量**：
   - `LLM_API_BASE`：OpenAI 兼容接口地址（如 `https://api.openai.com/v1`）
   - `LLM_API_KEY`：API Key（仅存 Cloudflare 服务端 Secrets，绝不暴露到前端）
   - `LLM_MODEL`：模型名称（如 `gpt-4o-mini`）

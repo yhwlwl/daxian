@@ -7866,3 +7866,7 @@ body {
 .v56a-stage[data-outside=true] .v56a-ui-layer{top:11%;bottom:auto}
 .v4-act5-overlay.is-stardust-handoff{animation:none}
 .is-stardust-handoff .v4-act5-hud{animation:v56a-stardust-handoff 1.4s ease-out both}
+
+/* A quiet, non-blocking way back to the main broadcast after free exploration. */
+.studio-resume { display:flex; justify-content:flex-end; pointer-events:none; padding:4px 8px; }
+.studio-resume button { pointer-events:auto; background:rgba(23,24,32,.76); color:#f7e3bd; border:1px solid rgba(247,227,189,.38); border-radius:999px; padding:7px 13px; font-size:12px; }

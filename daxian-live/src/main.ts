@@ -121,6 +121,7 @@ class DaxianLiveApp {
   private bannerHideTimer = 0;
   private currentToast: CallerRequest | null = null;
   private currentCue: CueCard | null = null;
+  private exploringStudio = false;
   private currentQueue: CallerRequest[] = [];
   private currentCaller: ActiveCallerState | null = null;
   private currentTan: TanState | null = null;
@@ -744,6 +745,16 @@ class DaxianLiveApp {
             isMuted:()=>this.sound.isMuted(),
             onToggleMute:()=>{ this.sound.setMuted(!this.sound.isMuted());return this.sound.isMuted() },
             onArchiveUpdated: () => {},
+            onReturnToLive: () => {
+              this.returningView?.destroy();
+              this.returningView = undefined;
+              this.savedSession = loadSavedBroadcast();
+              if (!this.shell.classList.contains('is-live')) this.startLive(Boolean(this.savedSession));
+              this.activeV4?.destroy();
+              this.activeV4 = null;
+              this.sim.returnToStudioAfterV4();
+              this.renderTopBanner();
+            },
             onRestartStory: () => {
               this.restartStory();
             },
@@ -931,6 +942,17 @@ class DaxianLiveApp {
       return;
     }
 
+    if (this.exploringStudio && !this.currentCaller && this.currentCue?.persistent) {
+      const card = this.currentCue;
+      this.topBannerSlot.innerHTML = '<div class="studio-resume"><button type="button" class="v-btn ghost" data-resume-guide>接着播 ›</button></div>';
+      this.topBannerSlot.querySelector('[data-resume-guide]')?.addEventListener('click', () => {
+        this.exploringStudio = false;
+        this.currentCue = { ...card, createdAt: Date.now() };
+        this.renderTopBanner();
+      });
+      return;
+    }
+
     // Priority 2: Persistent Tan Stage-Manager Guide (including Act 2 first-call left-aligned guide!)
     if (this.currentCue) {
       const isCallGuide = !!this.currentCaller && this.currentCue.id.startsWith('guide-fish-');
@@ -973,7 +995,7 @@ class DaxianLiveApp {
 
   private renderCueBanner(card: CueCard, persistent: boolean, narrowForPiP: boolean): void {
     const elapsedMs = card.createdAt ? Date.now() - card.createdAt : 0;
-    const escalationMs = card.id === 'guide-act8-finale' ? 5000 : 18000;
+    const escalationMs = 45000;
     const showEscalated = Boolean(card.escalatedText && elapsedMs >= escalationMs);
     const displayText = showEscalated && card.escalatedText ? card.escalatedText : card.text;
 
@@ -996,11 +1018,18 @@ class DaxianLiveApp {
           ${
             !persistent
               ? `<button type="button" class="v-btn ghost" data-cue-close="1" aria-label="收起">✕</button>`
+              : card.id.startsWith('guide-')
+              ? `<button type="button" class="v-btn ghost" data-explore-studio>先玩会儿</button>`
               : ''
           }
         </div>
       </div>
     `;
+    this.topBannerSlot.querySelector('[data-explore-studio]')?.addEventListener('click', () => {
+      this.exploringStudio = true;
+      this.sim.offerOptionalCaller();
+      this.renderTopBanner();
+    });
     this.topBannerSlot.querySelector('[data-cue-close]')?.addEventListener('click', () => {
       this.currentCue = null;
       this.renderTopBanner();
@@ -1621,6 +1650,12 @@ class DaxianLiveApp {
       onCakeShared: (slices) => this.sim.recordCabinCakeShared(slices),
       onMoment: (moment) => this.sim.recordExternalMoment(moment),
       onArchiveUpdated: () => {},
+      onReturnToLive: () => {
+        this.activeV4?.destroy();
+        this.activeV4 = null;
+        this.sim.returnToStudioAfterV4();
+        this.renderTopBanner();
+      },
       onRestartStory: () => {
         // Clears ONLY mainline story_save — Permanent World Archive stays preserved forever!
         this.restartStory();

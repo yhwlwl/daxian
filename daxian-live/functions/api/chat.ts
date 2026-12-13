@@ -15,6 +15,7 @@
  */
 
 interface Env {
+  AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   LLM_API_BASE?: string;
   LLM_API_KEY?: string;
   LLM_MODEL?: string;
@@ -77,7 +78,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   const apiBase = (env.LLM_API_BASE || '').trim().replace(/\/+$/, '');
   const model = (env.LLM_MODEL || '').trim();
 
-  if (!apiKey || !apiBase || !model) {
+  const external = Boolean(apiKey && apiBase && model);
+  if (!external && !env.AI) {
     return jsonResponse({ ok: false, reason: 'unconfigured' }, 200);
   }
 
@@ -88,6 +90,10 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     return jsonResponse({ ok: false, reason: 'bad_json' }, 400);
   }
 
+  if (!body || !['parse_only', 'parse_and_reply', 'ambient_danmaku'].includes(body.mode)) return jsonResponse({ok:false,reason:'bad_mode'},400);
+  if (body.discoveredClues && !Array.isArray(body.discoveredClues)) return jsonResponse({ok:false,reason:'bad_clues'},400);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return jsonResponse({ok:false,reason:'bad_origin'},403);
   const playerMessage = String(body.playerMessage || '').trim().slice(0, 140);
   if (!playerMessage && body.mode !== 'ambient_danmaku') {
     return jsonResponse({ ok: false, reason: 'empty_message' }, 400);
@@ -96,7 +102,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   const callerId = String(body.callerId || '');
   // HARD BOUNDARY: Never simulate Tan Daoyou or real people via AI!
   const allowReply =
-    body.mode === 'parse_and_reply' && Boolean(callerId) && !TAN_CALLER_IDS.has(callerId);
+    body.mode === 'parse_and_reply' && Boolean(callerId) && ['fish','skeptic','bicker','worker','traveler','veteran'].includes(callerId) && !TAN_CALLER_IDS.has(callerId);
 
   let systemPrompt = '';
   let userContent = `玩家（笑死了大仙）刚才说：「${playerMessage}」`;
@@ -106,7 +112,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 当前直播间状态：${String(body.roomContext || '圣诞夜算命直播中').slice(0, 180)}。
 ${ANTI_AI_STYLE_RULES}
 严禁扮演“谭道友”或“笑死了大仙”，严禁编造现实回忆。
-请生成 1～2 条真实松弛的普通观众短弹幕（每条 6～20 字），只输出合法 JSON：
+不要催主播推进剧情，不要说认识主播或见过往事。直接回应主播这句话，允许吐槽或接梗，不要机械夸奖。请生成 1～2 条真实松弛的普通观众短弹幕（每条 6～20 字），只输出合法 JSON：
 { "lines": ["弹幕1", "弹幕2"] }`;
     userContent = playerMessage
       ? `主播刚说了：「${playerMessage}」，给两条自然的路人弹幕。`
@@ -173,6 +179,9 @@ ${ANTI_AI_STYLE_RULES}
       ? apiBase
       : `${apiBase}/chat/completions`;
 
+    const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }];
+    let data: { response?: string; choices?: Array<{ message?: { content?: string } }> };
+    if (external) {
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -183,10 +192,7 @@ ${ANTI_AI_STYLE_RULES}
         model,
         temperature: 0.45,
         max_tokens: 220,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userContent },
-        ],
+        messages,
       }),
       signal: controller.signal,
     });
@@ -195,10 +201,14 @@ ${ANTI_AI_STYLE_RULES}
       return jsonResponse({ ok: false, reason: `upstream_${res.status}` }, 200);
     }
 
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = data?.choices?.[0]?.message?.content || '';
+    data = await res.json() as typeof data;
+    } else {
+      data = await Promise.race([
+        env.AI!.run('@cf/meta/llama-3.1-8b-instruct-fast', {messages, max_tokens:220, temperature:0.55}),
+        new Promise<never>((_,reject)=>controller.signal.addEventListener('abort',()=>reject(new DOMException('timeout','AbortError')),{once:true}))
+      ]) as typeof data;
+    }
+    const content = data?.choices?.[0]?.message?.content || data?.response || '';
     const parsed = extractJsonObject(content);
     if (!parsed) {
       return jsonResponse({ ok: false, reason: 'invalid_llm_json' }, 200);
@@ -213,6 +223,12 @@ ${ANTI_AI_STYLE_RULES}
       return jsonResponse({ ok: true, data: { lines } }, 200);
     }
 
+    const allowed: Record<string,string[]> = {posture:['crossleg','crossed_knee','lounging','leaning','standing'],facing:['window','lamp','front','north','south','east','west'],color:['red','green','white','blue'],activity:['sweet_potato','spin_pen','milk_tea','screenshot'],item:['coffee_potato','mulled_wine','luosifen','cat_figure','candy_tin','empty'],culprit:['roommate','self','cat']};
+    const g = parsed.guesses && typeof parsed.guesses === 'object' ? parsed.guesses as Record<string,unknown> : {};
+    parsed.guesses = Object.fromEntries(Object.entries(allowed).map(([k,v])=>[k,typeof g[k]==='string' && v.includes(g[k] as string)?g[k]:null]));
+    if(typeof g.freeItemText==='string') (parsed.guesses as Record<string,unknown>).freeItemText=g.freeItemText.slice(0,60);
+    if(!['probe_question','tentative_guess','direct_guess','revise_guess','negate_candidate','final_confirm','explicit_skip','absurd_joke','chitchat'].includes(String(parsed.intent))) delete parsed.intent;
+    if(!['curious','happy','shocked','laughing','smug','neutral'].includes(String(parsed.mood))) delete parsed.mood;
     // Double-enforce zero AI dialogue for Tan callers
     if (!allowReply) {
       parsed.reply = null;
@@ -231,6 +247,6 @@ ${ANTI_AI_STYLE_RULES}
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const { env } = context;
-  const configured = Boolean(env.LLM_API_KEY && env.LLM_API_BASE && env.LLM_MODEL);
+  const configured = Boolean((env.LLM_API_KEY && env.LLM_API_BASE && env.LLM_MODEL) || env.AI);
   return jsonResponse({ ok: true, configured }, 200);
 }
