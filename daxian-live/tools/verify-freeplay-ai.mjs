@@ -67,7 +67,7 @@ try {
  restored.acceptCaller('traveler');assert.equal(restored.getActiveCaller()?.id,'traveler');
  console.log('PASS simulation: pause, block mainline, props, ambient, NPC context, reload, resume, finale return');
  restored.destroy();restored=null;
- const env={LLM_API_KEY:'mock-only-not-a-real-key',LLM_MODEL:'deepseek-v4.1-flash'};
+ const env={LLM_API_KEY:'mock-only-not-a-real-key',LLM_API_BASE:'https://opencode.ai/inference/go/openai/v1',LLM_MODEL:'deepseek-v4.1-flash'};
  const request=body=>new Request('https://preview.example/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  let upstream, upstreamHeaders, upstreamRedirect;
  globalThis.fetch=async (_,opts)=>{upstream=JSON.parse(opts.body);upstreamHeaders=new Headers(opts.headers);upstreamRedirect=opts.redirect;return Response.json({choices:[{message:{content:JSON.stringify({intent:'chitchat',reply:'测试回复',lines:['测试弹幕','测试弹幕']})}}]})};
@@ -86,7 +86,7 @@ try {
  response=await onRequestPost({env,request:request({mode:'parse_and_reply',callerId:'tandaoyou',playerMessage:'测试'})});data=await response.json();assert.equal(data.data.reply,null);
  globalThis.fetch=async()=>new Response('',{status:403});
  response=await onRequestPost({env,request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'upstream_403');
- response=await onRequestPost({env:{},request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'unconfigured');
+ response=await onRequestPost({env:{LLM_API_KEY:'mock-only-not-a-real-key'},request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'unconfigured');
  globalThis.fetch=previousFetch;
  console.log('PASS proxy mock: history, thinking disabled, dedup, Tan reply protection, upstream 403 and no-key fallback');
 } finally {sim?.destroy();restored?.destroy();await rm(dir,{recursive:true,force:true});}
