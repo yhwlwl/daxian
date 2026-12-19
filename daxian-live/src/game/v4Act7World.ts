@@ -25,6 +25,7 @@ export interface V4Act7Callbacks extends AlpineAudio {
   ) => void;
   onArchiveUpdated: (archive: V4PermanentWorldArchive) => void;
   onRestartStory: () => void;
+  onReturnToLive: () => void;
 }
 
 export function loadWorldArchive(): V4PermanentWorldArchive | null {
@@ -93,6 +94,7 @@ export class V4Act7WorldOverlay {
      <nav>
       <button id="vistaMenu" aria-expanded="false">留念</button>
       <button id="a7FormalSignOffBtn">正式下播</button>
+      <button id="a7ReturnLiveBtn" hidden>回直播间</button>
      </nav>
      <div class="vistaOptions" hidden>
       <button id="a7ReadLetterBtn">重读圣诞来信</button>
@@ -124,6 +126,9 @@ export class V4Act7WorldOverlay {
     };
     const sign = get('a7FormalSignOffBtn');
     sign.hidden = this.archive.signedOffOnce;
+    const returnLive = get('a7ReturnLiveBtn');
+    returnLive.hidden = !this.archive.signedOffOnce;
+    returnLive.onclick = () => this.cb.onReturnToLive();
     if (sign.hidden) get('vistaMenu').textContent = '留念 · 重温';
     const mute = get('vistaMute');
     mute.textContent = cb.isMuted?.() ? '开启声音' : '静音';
@@ -242,7 +247,7 @@ export class V4Act7WorldOverlay {
             }
             this.cb.score?.('breeze');this.view.setCoda(0);
             this.root.classList.remove('inCoda');card.remove();backdrop.remove();end.remove();get('vistaMute').style.visibility='';get('vistaMute').style.opacity='';tools.hidden=true;
-            get('vistaMenu').textContent='留念 · 重温';replay.hidden=false;this.playing=false;return;
+            get('vistaMenu').textContent='留念 · 重温';replay.hidden=false;returnLive.hidden=false;tools.hidden=false;this.playing=false;return;
           }
         }else last=0;
         this.raf=requestAnimationFrame(step);
@@ -252,7 +257,7 @@ export class V4Act7WorldOverlay {
     sign.onclick=()=>play(Number(container.dataset.preview?.match(/^end([012])$/)?.[1]??0),true);
     replay.onclick=()=>play();
     if(this.archive.codaSegment!==undefined&&!this.archive.signedOffOnce)play(this.archive.codaSegment,true);
-    else if(sign.hidden)tools.hidden=true;
+    else if(sign.hidden)tools.hidden=false;
   }
   private persist() {
     const ok = saveWorldArchive(this.archive);

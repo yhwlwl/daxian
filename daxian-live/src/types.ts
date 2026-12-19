@@ -725,4 +725,5 @@ export interface PersistedLiveSave {
   chronicle: BroadcastChronicle;
   recentChats: ChatMessage[];
   flags: DirectorMilestoneFlags;
+  studioPaused?: boolean;
 }

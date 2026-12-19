@@ -746,6 +746,16 @@ class DaxianLiveApp {
             isMuted:()=>this.sound.isMuted(),
             onToggleMute:()=>{ this.sound.setMuted(!this.sound.isMuted());return this.sound.isMuted() },
             onArchiveUpdated: () => {},
+            onReturnToLive: () => {
+              this.returningView?.destroy();
+              this.returningView = undefined;
+              this.savedSession = loadSavedBroadcast();
+              if (!this.shell.classList.contains('is-live')) this.startLive(Boolean(this.savedSession));
+              this.activeV4?.destroy();
+              this.activeV4 = null;
+              this.sim.returnToStudioAfterV4();
+              this.renderTopBanner();
+            },
             onRestartStory: () => {
               this.restartStory();
             },
@@ -933,6 +943,15 @@ class DaxianLiveApp {
       return;
     }
 
+    if (this.sim?.isStudioPaused() && !this.currentCaller) {
+      this.topBannerSlot.innerHTML = '<div class="studio-resume"><button type="button" class="v-btn ghost" data-resume-guide>接着播 ›</button></div>';
+      this.topBannerSlot.querySelector('[data-resume-guide]')?.addEventListener('click', () => {
+        this.sim.setStudioPaused(false);
+        this.renderTopBanner();
+      });
+      return;
+    }
+
     // Priority 2: Persistent Tan Stage-Manager Guide (including Act 2 first-call left-aligned guide!)
     if (this.currentCue) {
       const isCallGuide = !!this.currentCaller && this.currentCue.id.startsWith('guide-fish-');
@@ -975,7 +994,7 @@ class DaxianLiveApp {
 
   private renderCueBanner(card: CueCard, persistent: boolean, narrowForPiP: boolean): void {
     const elapsedMs = card.createdAt ? Date.now() - card.createdAt : 0;
-    const escalationMs = card.id === 'guide-act8-finale' ? 5000 : 18000;
+    const escalationMs = 45000;
     const showEscalated = Boolean(card.escalatedText && elapsedMs >= escalationMs);
     const displayText = showEscalated && card.escalatedText ? card.escalatedText : card.text;
 
@@ -998,11 +1017,17 @@ class DaxianLiveApp {
           ${
             !persistent
               ? `<button type="button" class="v-btn ghost" data-cue-close="1" aria-label="收起">✕</button>`
+              : card.id.startsWith('guide-') && !this.currentCaller
+              ? `<button type="button" class="v-btn ghost" data-explore-studio>先玩会儿</button>`
               : ''
           }
         </div>
       </div>
     `;
+    this.topBannerSlot.querySelector('[data-explore-studio]')?.addEventListener('click', () => {
+      this.sim.setStudioPaused(true);
+      this.renderTopBanner();
+    });
     this.topBannerSlot.querySelector('[data-cue-close]')?.addEventListener('click', () => {
       this.currentCue = null;
       this.renderTopBanner();
@@ -1623,6 +1648,12 @@ class DaxianLiveApp {
       onCakeShared: (slices) => this.sim.recordCabinCakeShared(slices),
       onMoment: (moment) => this.sim.recordExternalMoment(moment),
       onArchiveUpdated: () => {},
+      onReturnToLive: () => {
+        this.activeV4?.destroy();
+        this.activeV4 = null;
+        this.sim.returnToStudioAfterV4();
+        this.renderTopBanner();
+      },
       onRestartStory: () => {
         // Clears ONLY mainline story_save — Permanent World Archive stays preserved forever!
         this.restartStory();
@@ -1815,7 +1846,7 @@ class DaxianLiveApp {
               )}</div>
             </div>
             <button type="button" class="btn-accept" data-accept-id="${c.id}" ${
-              this.currentCaller ? 'disabled style="opacity:0.45"' : ''
+              !this.sim.canAcceptCaller(c.id) ? 'disabled style="opacity:0.45"' : ''
             }>接麦</button>
           </div>
         `
@@ -1830,7 +1861,7 @@ class DaxianLiveApp {
             .join('')
         : '<span style="font-size:12px;color:rgba(255,235,205,0.55)">多算命、写符、连麦图一乐就能解锁限定名号！</span>';
 
-    const canSummonFinale = this.sim.stats.finaleChapter.unlocked;
+    const canSummonFinale = this.sim.stats.finaleChapter.unlocked && !this.sim.isStudioPaused();
     const showPiggyQuickBtn =
       this.sim.chronicle.piggyRecords.length === 0 || this.sim.stats.phase === 'endless';
     const isAwaitingSignoff =
