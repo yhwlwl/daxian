@@ -68,6 +68,21 @@ function chatEndpoint(): string {
   return typeof document === 'undefined' ? '/api/chat' : new URL('./api/chat', document.baseURI).pathname;
 }
 
+/**
+ * Runtime AI toggle: strictly OFF by default so all normal gameplay, NLP, danmaku,
+ * and caller banter run 100% locally with zero `/api/chat` network calls.
+ * Preserved intact as future reserve and testable via setRuntimeAIEnabled(true) / registerOptionalCallerAI().
+ */
+let runtimeAIEnabled = false;
+
+export function isRuntimeAIEnabled(): boolean {
+  return runtimeAIEnabled;
+}
+
+export function setRuntimeAIEnabled(enabled: boolean): void {
+  runtimeAIEnabled = enabled;
+}
+
 class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   private disabledForSession = false;
   private retryAfter = 0;
@@ -92,7 +107,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   }
 
   public isEnabled(): boolean {
-    return !this.disabledForSession && Date.now() >= this.retryAfter;
+    return runtimeAIEnabled && !this.disabledForSession && Date.now() >= this.retryAfter;
   }
 
   public async assistTurn(req: VirtualCallerAIRequest): Promise<LLMStructuredAssist | null> {

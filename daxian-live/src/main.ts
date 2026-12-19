@@ -672,6 +672,8 @@ class DaxianLiveApp {
       },
       onShowSouvenir: () => this.openSouvenirModal(),
       onSignModeChange: (mode) => this.studio.setSignMode(mode),
+      onTalismanFly: (target, dataUrl) => this.studio.triggerTalismanFly(target, dataUrl),
+      onSealDeskPiggy: (dataUrl) => this.studio.sealDeskPiggy(dataUrl),
       onSound: (sfx) => this.playSfx(sfx),
     });
 
@@ -859,6 +861,9 @@ class DaxianLiveApp {
       if (e.target === this.introGuideModal) this.hideIntroGuide();
     });
 
+    this.chatInput.addEventListener('focus', () => this.sim?.notifyUserTyping());
+    this.chatInput.addEventListener('input', () => this.sim?.notifyUserTyping());
+
     document.getElementById('chatForm')!.addEventListener('submit', (e) => {
       e.preventDefault();
       this.sound.unlock();
@@ -1019,16 +1024,7 @@ class DaxianLiveApp {
       return;
     }
 
-    if (this.sim?.isStudioPaused() && !this.currentCaller) {
-      this.topBannerSlot.innerHTML = '<div class="studio-resume"><button type="button" class="v-btn ghost" data-resume-guide>接着播 ›</button></div>';
-      this.topBannerSlot.querySelector('[data-resume-guide]')?.addEventListener('click', () => {
-        this.sim.setStudioPaused(false);
-        this.renderTopBanner();
-      });
-      return;
-    }
-
-    // Priority 2: Persistent Tan Stage-Manager Guide (including Act 2 first-call left-aligned guide!)
+    // Priority 2: Light Natural Guide Banner (non-intrusive, dismissible anytime!)
     if (this.currentCue) {
       const isCallGuide = !!this.currentCaller && this.currentCue.id.startsWith('guide-fish-');
       if (!this.currentCaller || isCallGuide) {
@@ -1037,7 +1033,7 @@ class DaxianLiveApp {
       }
     }
 
-    // Priority 3: Mic Request Toast (when idle & no persistent guide already owns the lane)
+    // Priority 3: Mic Request Toast (when idle & no guide already owns the lane)
     if (this.currentToast && !this.currentCaller) {
       const req = this.currentToast;
       this.topBannerSlot.innerHTML = `
@@ -1093,19 +1089,16 @@ class DaxianLiveApp {
           ${
             !persistent
               ? `<button type="button" class="v-btn ghost" data-cue-close="1" aria-label="收起">✕</button>`
-              : card.id.startsWith('guide-') && !this.currentCaller
-              ? `<button type="button" class="v-btn ghost" data-explore-studio>先玩会儿</button>`
               : ''
           }
         </div>
       </div>
     `;
-    this.topBannerSlot.querySelector('[data-explore-studio]')?.addEventListener('click', () => {
-      this.sim.setStudioPaused(true);
-      this.renderTopBanner();
-    });
     this.topBannerSlot.querySelector('[data-cue-close]')?.addEventListener('click', () => {
       this.currentCue = null;
+      if (card.id.startsWith('guide-')) {
+        this.sim.deferCurrentGuide();
+      }
       this.renderTopBanner();
     });
     this.topBannerSlot.querySelector('[data-cue-cta]')?.addEventListener('click', () => {
@@ -1633,10 +1626,12 @@ class DaxianLiveApp {
 
   private openTalismanDrawer(purpose: 'normal' | 'seal_tan'): void {
     if (this.activeTalisman) return;
+    this.sim.setOverlayBusy(true);
     this.activeTalisman = new TalismanDrawer(
       this.shell,
       (res) => {
         this.activeTalisman = null;
+        this.sim.setOverlayBusy(false);
         this.studio.showHeldTalisman(res.dataUrl, 9.0);
         this.sim.handleTalismanCreated(res.dataUrl, res.label, purpose);
         if (this.currentCaller) {
@@ -1645,12 +1640,14 @@ class DaxianLiveApp {
       },
       () => {
         this.activeTalisman = null;
+        this.sim.setOverlayBusy(false);
       }
     );
   }
 
   private openPiggyGame(restored: ActivePiggyState | null): void {
     if (this.activePiggy) return;
+    this.sim.setOverlayBusy(true);
     this.activePiggy = new PiggyGameOverlay(this.shell, restored);
     if (this.currentCaller) this.renderCallerPiP(this.currentCaller);
     this.sim.setActivePiggyState(this.activePiggy.exportState());
@@ -1663,6 +1660,7 @@ class DaxianLiveApp {
     };
     this.activePiggy.onClose = () => {
       this.activePiggy = null;
+      this.sim.setOverlayBusy(false);
       this.sim.handlePiggyOverlayClosed();
       if (this.currentCaller) this.renderCallerPiP(this.currentCaller);
     };
@@ -1952,9 +1950,8 @@ class DaxianLiveApp {
             .join('')
         : '<span style="font-size:12px;color:rgba(255,235,205,0.55)">多算命、写符、连麦图一乐就能解锁限定名号！</span>';
 
-    const canSummonFinale = this.sim.stats.finaleChapter.unlocked && !this.sim.isStudioPaused();
-    const showPiggyQuickBtn =
-      this.sim.chronicle.piggyRecords.length === 0 || this.sim.stats.phase === 'endless';
+    const canSummonFinale = this.sim.stats.finaleChapter.unlocked;
+    const showPiggyQuickBtn = !this.currentCaller;
     const isAwaitingSignoff =
       this.sim.stats.phase === 'act10_finale' && !this.sim.stats.finaleChapter.signedOff;
 

@@ -449,6 +449,7 @@ export type PropChainEventId =
   | 'rocket_hit_tree'
   | 'tree_fixed'
   | 'piggy_stole_dumpling'
+  | 'piggy_sealed'
   | 'fee_storm'
   | 'rain_stopped'
   | 'easter_0617'
@@ -789,10 +790,16 @@ export interface PendingCallbackEvent {
   id: string;
   callerId: CallerId;
   sender: string;
+  badge?: string;
   text: string;
   giftType?: GiftType;
   giftName?: string;
   giftNote?: string;
+  giftBoost?: number;
+  recordPrediction?: { hit: boolean; topic: string };
+  chronicleRecord?: ChronicleCallerRecord;
+  addTitle?: string;
+  daxianReact?: { mood: DaxianMood; caption: string; duration?: number };
   dueAt: number;
   fired?: boolean;
 }
