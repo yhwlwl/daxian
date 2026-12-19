@@ -12,6 +12,16 @@
       content="《笑死了大仙 · 2026 圣诞特别直播间》——化身疯狂兔子大仙，亲自主持一场荒诞、热闹、笑料百出的圣诞算命互动直播。"
     />
     <title>笑死了大仙 · 2026 圣诞特别直播间</title>
+    <script>
+      (function () {
+        var p = window.location.pathname;
+        if (p && !p.endsWith('/') && !/\.[^/]+$/.test(p)) {
+          var b = document.createElement('base');
+          b.href = p + '/';
+          document.head.appendChild(b);
+        }
+      })();
+    </script>
     <link rel="icon" type="image/jpeg" href="./assets/daxian_avatar.jpg" />
   </head>
   <body>

@@ -326,29 +326,73 @@ export function rollFishSecret(): LockedFishSecret {
 }
 
 export function rollTanBlindSecret(): LockedTanBlindSecret {
-  const postures: Array<Pick<LockedTanBlindSecret, 'posture' | 'postureCanon'>> = [
-    { posture: '盘腿瘫在椅子上', postureCanon: 'crossleg' },
-    { posture: '翘着二郎腿抖脚', postureCanon: 'crossed_knee' },
-    { posture: '趴在桌上托腮盯屏幕', postureCanon: 'leaning' },
-    { posture: '背着手站在窗边', postureCanon: 'standing' },
+  const presets: LockedTanBlindSecret[] = [
+    {
+      photoKey: 'sweet_potato',
+      posture: '盘腿缩在转椅上',
+      postureCanon: 'crossleg',
+      facing: '侧对着暖黄台灯',
+      facingCanon: 'lamp',
+      activity: '偷偷啃热烤红薯',
+      activityCanon: 'sweet_potato',
+      activityEmoji: '🍠',
+      clues: {
+        posture: '（转椅吱呀转了半圈）两只脚都缩到椅面上了，地板太凉。',
+        facing: '（光线暖暖的）我歪着头靠近右边那盏小暖灯，照得脸发黄。',
+        activity: '（轻轻吹了口气，纸袋窸窣响）有点烫嘴，香得我差点忘看弹幕。',
+        sound: '（塑料袋和小口呼气声）可不是瓜子，剥开皮冒热气的那种。',
+      },
+    },
+    {
+      photoKey: 'spin_pen',
+      posture: '趴在桌上单手托腮',
+      postureCanon: 'leaning',
+      facing: '半转身靠着雪夜窗边',
+      facingCanon: 'window',
+      activity: '手里一直转黑笔',
+      activityCanon: 'spin_pen',
+      activityEmoji: '🖊️',
+      clues: {
+        posture: '（手肘抵在桌沿）半趴在桌上撑着下巴，看你还能编出什么花。',
+        facing: '（玻璃上隐约有冷蓝反光）侧着身子靠窗坐，外面雪都快落窗沿了。',
+        activity: '（咔哒一声掉桌上又捡起）右手闲不住，一直在指缝里转细长玩意儿。',
+        sound: '（轻微塑料敲桌面声）刚手滑转飞了一次，别笑。',
+      },
+    },
+    {
+      photoKey: 'milk_tea',
+      posture: '翘着二郎腿靠椅子',
+      postureCanon: 'crossed_knee',
+      facing: '侧身对着书架那边',
+      facingCanon: 'bookshelf',
+      activity: '双手捧着热珍珠奶茶',
+      activityCanon: 'milk_tea',
+      activityEmoji: '🧋',
+      clues: {
+        posture: '（鞋尖晃了两下）一条腿搭在另一条腿上，舒服得很。',
+        facing: '（身旁一排书脊）没正对屏幕，稍微侧向旁边那排书架。',
+        activity: '（吸管搅了两下冰/热杯盖）两只手捧着热乎甜的，三分糖去冰。',
+        sound: '（微微咕噜吸管声）大冬天不捧一杯怎么当场控。',
+      },
+    },
+    {
+      photoKey: 'coffee_mug',
+      posture: '端端正正坐在电脑前',
+      postureCanon: 'upright',
+      facing: '正对着发光显示器',
+      facingCanon: 'monitor',
+      activity: '端着热咖啡杯看播',
+      activityCanon: 'coffee_mug',
+      activityEmoji: '☕',
+      clues: {
+        posture: '（坐姿难得老实）腰杆挺直老老实实坐椅子上，没瘫也没翘腿。',
+        facing: '（屏幕微光映在眼镜上）正脸冲着电脑显示器，一眼不错盯你直播间。',
+        activity: '（陶瓷杯轻轻碰了桌垫）手里握着个暖烘烘的陶瓷马克杯，提神用的。',
+        sound: '（轻轻啜饮一口）苦香苦香的，喝完好继续给你记小本本。',
+      },
+    },
   ];
-  const facings: Array<Pick<LockedTanBlindSecret, 'facing' | 'facingCanon'>> = [
-    { facing: '朝正北对着窗', facingCanon: 'north' },
-    { facing: '朝正南对着台灯', facingCanon: 'south' },
-    { facing: '朝正东对着书架', facingCanon: 'east' },
-    { facing: '朝正西对着房门', facingCanon: 'west' },
-  ];
-  const activities: Array<Pick<LockedTanBlindSecret, 'activity' | 'activityCanon' | 'activityEmoji'>> = [
-    { activity: '偷偷啃烤红薯', activityCanon: 'sweet_potato', activityEmoji: '🍠' },
-    { activity: '手里一直转笔', activityCanon: 'spin_pen', activityEmoji: '🖊️' },
-    { activity: '捧着热奶茶暖手', activityCanon: 'milk_tea', activityEmoji: '🧋' },
-    { activity: '偷偷截大仙表情包', activityCanon: 'screenshot', activityEmoji: '📸' },
-  ];
-  return {
-    ...postures[Math.floor(Math.random() * postures.length)],
-    ...facings[Math.floor(Math.random() * facings.length)],
-    ...activities[Math.floor(Math.random() * activities.length)],
-  };
+  return { ...presets[Math.floor(Math.random() * presets.length)] };
 }
 
 export function rollWorkerSecret(): LockedWorkerSecret {

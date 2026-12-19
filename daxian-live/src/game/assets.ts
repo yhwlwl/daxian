@@ -14,8 +14,15 @@ export const ASSETS = {
     traveler: './assets/daxian_traveler.png',
   },
   tan: {
-    /** Temporary placeholder portrait — swap once Tan Daoyou's final design is finalized. */
+    /** Study portrait for general calls & coffee-mug blind reveal. */
     studyPortrait: './assets/tan_placeholder.jpg',
+    /** 4 pixel-matched Tan blind-test reveal illustrations. */
+    blindReveals: {
+      sweet_potato: './assets/callers/tan_blind_sweet_potato.jpg',
+      spin_pen: './assets/callers/tan_blind_spin_pen.jpg',
+      milk_tea: './assets/callers/tan_blind_milk_tea.jpg',
+      coffee_mug: './assets/tan_placeholder.jpg',
+    },
     /** Optional 2.5D exploration sprite once finalized. */
     travelerSprite: null as string | null,
   },
@@ -37,6 +44,7 @@ export const ASSETS = {
     },
     bicker: {
       dorm: './assets/callers/bicker_dorm.jpg',
+      roommateCam: './assets/callers/bicker_roommate_cam.jpg',
       roommate: './assets/callers/bicker_reveal_roommate.jpg',
       self: './assets/callers/bicker_reveal_self.jpg',
       cat: './assets/callers/bicker_reveal_cat.jpg',
@@ -44,6 +52,9 @@ export const ASSETS = {
     worker: './assets/callers/worker_office.jpg',
     traveler: './assets/callers/traveler_window.jpg',
     veteran: './assets/callers/veteran_fan.jpg',
+    gift_box: './assets/callers/worker_office.jpg',
+    choice_divine: './assets/callers/traveler_window.jpg',
+    reverse_quiz: './assets/callers/veteran_fan.jpg',
   },
   world: {
     laBoardwalkPano: './assets/la/la_boardwalk_pano.jpg',
@@ -118,11 +129,14 @@ export const ASSETS = {
 export function resolveCallerArtUrl(caller: ActiveCallerState | null): string | null {
   if (!caller) return null;
 
-  if (
-    caller.id === 'tandaoyou' ||
-    caller.id === 'tan_blind_test' ||
-    caller.id === 'tan_piggy_duel'
-  ) {
+  if (caller.id === 'tan_blind_test' && caller.tanBlindSecret) {
+    if (caller.secretRevealed) {
+      return ASSETS.tan.blindReveals[caller.tanBlindSecret.photoKey] || ASSETS.tan.studyPortrait;
+    }
+    return ASSETS.tan.studyPortrait;
+  }
+
+  if (caller.id === 'tandaoyou' || caller.id === 'tan_piggy_duel' || caller.id === 'tan_blind_test') {
     return ASSETS.tan.studyPortrait;
   }
 
@@ -147,6 +161,9 @@ export function resolveCallerArtUrl(caller: ActiveCallerState | null): string | 
   if (caller.id === 'worker') return ASSETS.callers.worker;
   if (caller.id === 'traveler') return ASSETS.callers.traveler;
   if (caller.id === 'veteran') return ASSETS.callers.veteran;
+  if (caller.id === 'gift_box') return ASSETS.callers.gift_box;
+  if (caller.id === 'choice_divine') return ASSETS.callers.choice_divine;
+  if (caller.id === 'reverse_quiz') return ASSETS.callers.reverse_quiz;
 
   return null;
 }

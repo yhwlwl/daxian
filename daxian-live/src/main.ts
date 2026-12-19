@@ -135,12 +135,86 @@ class DaxianLiveApp {
 
   constructor(root: HTMLElement) {
     this.root = root;
+    this.applySubpathCssVars();
     this.savedSession = loadSavedBroadcast();
     this.permanentWorld = loadPermanentWorld();
     this.mountDOM();
     this.initEngines();
     this.bindUIEvents();
+    this.bindViewportObservers();
     this.mountDebugPanel();
+  }
+
+  private applySubpathCssVars(): void {
+    const base = document.baseURI;
+    const vars: Record<string, string> = {
+      '--bg-studio-cutout': './assets/studio_bg_cutout.png',
+      '--bg-alpine-snow-tall': './assets/v56b/alpine_snow_tall.webp',
+      '--bg-alpine-snow-wide': './assets/v56b/alpine_snow_wide.webp',
+      '--bg-alpine-tall': './assets/v56b/alpine_tall.webp',
+      '--bg-alpine-wide': './assets/v56b/alpine_wide.webp',
+    };
+    const rootStyle = document.documentElement.style;
+    for (const [k, rel] of Object.entries(vars)) {
+      try {
+        rootStyle.setProperty(k, `url("${new URL(rel, base).href}")`);
+      } catch {
+        rootStyle.setProperty(k, `url("${rel}")`);
+      }
+    }
+  }
+
+  private showAssetFallbackBanner(failedKeys: string[]): void {
+    if (document.getElementById('assetFallbackBanner')) return;
+    const banner = document.createElement('div');
+    banner.id = 'assetFallbackBanner';
+    banner.className = 'asset-fallback-banner';
+    banner.setAttribute('role', 'alert');
+    banner.innerHTML = `
+      <span>部分直播间素材未加载（${failedKeys.length} 项），已自动切到保底画面，可继续正常互动。</span>
+      <button type="button" id="retryAssetsBtn">刷新重试</button>
+    `;
+    this.shell.appendChild(banner);
+    banner.querySelector('#retryAssetsBtn')?.addEventListener('click', () => {
+      window.location.reload();
+    });
+  }
+
+  private syncStageReservedBottom(): void {
+    const shellRect = this.shell.getBoundingClientRect();
+    const chatZone = this.shell.querySelector('.chat-zone') as HTMLElement | null;
+    if (!chatZone || shellRect.height <= 0) return;
+    const czRect = chatZone.getBoundingClientRect();
+    const occupiedFromBottom = Math.max(150, shellRect.bottom - czRect.top + 8);
+    this.studio?.setReservedBottom(occupiedFromBottom);
+  }
+
+  private bindViewportObservers(): void {
+    const chatZone = this.shell.querySelector('.chat-zone') as HTMLElement | null;
+    if (chatZone && typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => this.syncStageReservedBottom());
+      ro.observe(chatZone);
+    }
+
+    const vv = window.visualViewport;
+    const onViewportChange = () => {
+      const fullH = window.innerHeight || 844;
+      const visH = vv ? vv.height : fullH;
+      const kbOpen = fullH - visH > 120 || visH < 520;
+      this.shell.classList.toggle('keyboard-open', kbOpen);
+      if (vv && kbOpen) {
+        this.shell.style.height = `${Math.round(visH)}px`;
+      } else {
+        this.shell.style.height = '';
+      }
+      this.studio?.resize();
+      this.syncStageReservedBottom();
+    };
+    if (vv) {
+      vv.addEventListener('resize', onViewportChange);
+      vv.addEventListener('scroll', onViewportChange);
+    }
+    window.addEventListener('resize', () => this.syncStageReservedBottom());
   }
 
   private mountDebugPanel(): void {
@@ -570,6 +644,7 @@ class DaxianLiveApp {
         this.renderCallerDialogueCard(caller);
         this.renderCallerContextBar(caller);
         if (this.clueOpen && caller) this.renderCluePopover(caller);
+        requestAnimationFrame(() => this.syncStageReservedBottom());
       },
       onCallerReveal: (caller, result) => {
         this.currentCaller = caller;
@@ -579,6 +654,7 @@ class DaxianLiveApp {
         this.renderCallerPiP(caller);
         this.renderCallerDialogueCard(caller);
         this.renderCallerContextBar(caller);
+        requestAnimationFrame(() => this.syncStageReservedBottom());
       },
       onEmptyRevealPrompt: () => {
         // Free-flow caller mode never blocks reveal with an empty-prompt modal
@@ -598,6 +674,10 @@ class DaxianLiveApp {
       onSignModeChange: (mode) => this.studio.setSignMode(mode),
       onSound: (sfx) => this.playSfx(sfx),
     });
+
+    this.studio.onAssetFailure = (failedKeys) => {
+      this.showAssetFallbackBanner(failedKeys);
+    };
 
     this.studio.onInteraction = (hit) => {
       this.sound.unlock();
@@ -692,9 +772,7 @@ class DaxianLiveApp {
     if (useSaved?.stats.latestTalismanUrl) {
       this.studio.showHeldTalisman(useSaved.stats.latestTalismanUrl, 4.5);
     }
-    if (!resume) {
-      this.showIntroGuide();
-    }
+    requestAnimationFrame(() => this.syncStageReservedBottom());
   }
 
   private showIntroGuide(): void {
@@ -1067,7 +1145,16 @@ class DaxianLiveApp {
       : '';
     item.innerHTML = `${badgeHtml}<span class="chat-sender">${this.escapeHtml(
       msg.sender
-    )}:</span><span class="chat-text">${this.escapeHtml(msg.text)}</span>`;
+    )}:</span><span class="chat-text">${this.escapeHtml(msg.text)}</span>${
+      msg.isTan ? '<span class="tan-tap-hint">⚖️</span>' : ''
+    }`;
+    if (msg.isTan) {
+      item.title = '点击处置或互动谭道友';
+      item.addEventListener('click', () => {
+        this.sound.unlock();
+        this.openTanActionMenu();
+      });
+    }
     this.chatListEl.appendChild(item);
 
     while (this.chatListEl.children.length > 46) {
@@ -1145,6 +1232,12 @@ class DaxianLiveApp {
       const camCanvas = this.pipSlot.querySelector('.caller-pip-canvas') as HTMLCanvasElement;
       this.callerCam = new CallerCamRenderer(camCanvas);
       this.callerCam.start();
+      if (isTan) {
+        this.pipSlot.querySelector('#pipVideoClick')?.addEventListener('click', () => {
+          this.sound.unlock();
+          this.openTanActionMenu();
+        });
+      }
     }
 
     this.callerCam?.setCaller(caller, this.currentTan);
@@ -1895,8 +1988,11 @@ class DaxianLiveApp {
         ? `<button type="button" class="btn-ghost" style="width:100%;margin-top:8px" data-reopen-souvenir="1">🖼️ 查看圣诞纪念与来信</button>`
         : '';
 
+    const v4Archive = loadWorldArchive();
     const worldBtn =
-      this.sim.stats.finaleChapter.permanentWorldUnlocked || this.permanentWorld
+      this.sim.stats.finaleChapter.permanentWorldUnlocked ||
+      this.permanentWorld ||
+      Boolean(v4Archive && (v4Archive.signedOffOnce || v4Archive.codaSegment !== undefined))
         ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-open-world="1">✨ 回到圣诞夜 · 重温奇迹与来信</button>`
         : '';
 
@@ -1959,6 +2055,39 @@ class DaxianLiveApp {
     });
     this.drawerContent.querySelector('[data-open-world]')?.addEventListener('click', () => {
       this.drawerBackdrop.classList.add('hidden');
+      const liveV4Archive = loadWorldArchive();
+      if (liveV4Archive && (liveV4Archive.signedOffOnce || liveV4Archive.codaSegment !== undefined)) {
+        this.activeV4?.destroy();
+        this.activeV4 = null;
+        this.returningView?.destroy();
+        this.returningView = new V4Act7WorldOverlay(
+          this.shell,
+          liveV4Archive.stats,
+          liveV4Archive.tan,
+          liveV4Archive.chronicle,
+          {
+            onSound: (sfx) => this.playSfx(sfx),
+            score: (cue) => this.sound.alpine(cue),
+            isMuted: () => this.sound.isMuted(),
+            onToggleMute: () => {
+              this.sound.setMuted(!this.sound.isMuted());
+              return this.sound.isMuted();
+            },
+            onArchiveUpdated: () => {},
+            onReturnToLive: () => {
+              this.returningView?.destroy();
+              this.returningView = undefined;
+              this.sim.returnToStudioAfterV4();
+              this.renderTopBanner();
+            },
+            onRestartStory: () => {
+              this.restartStory();
+            },
+          },
+          true
+        );
+        return;
+      }
       const archive = this.sim.stats.finaleChapter.permanentWorldUnlocked
         ? this.buildCurrentWorldArchive()
         : this.permanentWorld;

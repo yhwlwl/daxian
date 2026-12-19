@@ -131,17 +131,20 @@ function matchWithNegation(
   return { matched: true, negated: NEGATION_PREFIX.test(before) };
 }
 
-export const POSTURE_LABELS: Record<FishPostureCanon, string> = {
-  crossleg: '盘腿窝沙发',
+export const POSTURE_LABELS: Record<FishPostureCanon | 'upright', string> = {
+  crossleg: '盘腿坐着',
   crossed_knee: '翘二郎腿',
   lounging: '窝床躺着',
-  leaning: '趴桌/坐桌旁',
+  leaning: '趴桌/托腮',
   standing: '站着',
+  upright: '端正坐着',
 };
 
 export const FACING_LABELS: Record<FishFacingCanon | TanFacingCanon, string> = {
   window: '靠窗/背窗',
   lamp: '对着台灯',
+  bookshelf: '对着书架',
+  monitor: '对着电脑屏幕',
   front: '朝正前方',
   north: '朝正北',
   south: '朝正南',
@@ -160,6 +163,7 @@ export const ACTIVITY_LABELS: Record<TanActivityCanon, string> = {
   sweet_potato: '吃烤红薯',
   spin_pen: '转笔',
   milk_tea: '喝热奶茶',
+  coffee_mug: '端咖啡杯',
   screenshot: '偷截黑图',
 };
 

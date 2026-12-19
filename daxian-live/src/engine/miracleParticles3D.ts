@@ -452,37 +452,52 @@ export class MiracleParticles3DEngine {
         powerPreference: 'high-performance',
         preserveDrawingBuffer: true,
       });
+      this.renderer.setPixelRatio(dpr);
+      this.renderer.setSize(width, height);
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.06;
+      this.renderer.domElement.className = 'miracle3d-canvas';
+      this.container.innerHTML = '';
+      this.container.appendChild(this.renderer.domElement);
+
+      this.scene = new THREE.Scene();
+      this.scene.background = new THREE.Color(0x040715);
+      this.scene.fog = new THREE.FogExp2(0x040818, 0.011);
+
+      const aspect = width / height;
+      this.camZ = aspect < 0.72 ? 11.4 : 8.5;
+      this.camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 80);
+      this.camera.position.set(0, 0.25, this.camZ);
+      this.camera.lookAt(0, 0.12, 0);
+
+      // Calibrated luxury UnrealBloomPass: rich emerald body stays crisp, golden garlands & crown star glow!
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.58, 0.45, 0.58);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+
+      this.renderer.domElement.addEventListener(
+        'webglcontextlost',
+        (ev) => {
+          ev.preventDefault();
+          if (this.destroyed || !this.webglAvailable) return;
+          this.webglAvailable = false;
+          cancelAnimationFrame(this.rafId);
+          this.mountFallback2D();
+        },
+        { signal: this.lifetime.signal }
+      );
     } catch {
+      this.renderer?.dispose();
+      this.renderer = null;
+      this.composer = null;
       this.webglAvailable = false;
       this.mountFallback2D();
       return;
     }
 
-    this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(width, height);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
-    this.renderer.domElement.className = 'miracle3d-canvas';
-    this.container.innerHTML = '';
-    this.container.appendChild(this.renderer.domElement);
-
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x040715);
-    this.scene.fog = new THREE.FogExp2(0x040818, 0.011);
-
     const aspect = width / height;
-    this.camZ = aspect < 0.72 ? 11.4 : 8.5;
-    this.camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 80);
-    this.camera.position.set(0, 0.25, this.camZ);
-    this.camera.lookAt(0, 0.12, 0);
-
-    // Calibrated luxury UnrealBloomPass: rich emerald body stays crisp, golden garlands & crown star glow!
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.58, 0.45, 0.58);
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
-
     this.worldGroup = new THREE.Group();
     this.worldGroup.position.y = aspect < 0.72 ? 0.66 : 0.10;
     this.scene.add(this.worldGroup);
@@ -1513,17 +1528,28 @@ export class MiracleParticles3DEngine {
     const w = Math.max(300, Math.round(rect.width || 390));
     const h = Math.max(240, Math.round(rect.height || 844));
     const dpr = Math.min(2, window.devicePixelRatio || 1, 1920 / Math.max(w, h));
-    if(this.valleyPortalMat&&(this.camera.aspect>=1)!==(w>=h)){
-      this.valleyPortalMat.map?.dispose()
-      const next=this.textureLoader.load('./assets/v56b/'+(w>=h?'wide':'tall')+'Snow.webp')
-      next.colorSpace=THREE.SRGBColorSpace;this.valleyPortalMat.map=next
+    const prevWasLandscape = this.camera.aspect >= 1;
+    const nextIsLandscape = w >= h;
+    this.camera.aspect = w / h;
+    if (this.valleyPortalMat && prevWasLandscape !== nextIsLandscape) {
+      this.valleyPortalMat.map?.dispose();
+      const next = this.textureLoader.load(
+        './assets/v56b/' + (nextIsLandscape ? 'wide' : 'tall') + 'Snow.webp',
+        undefined,
+        undefined,
+        () => {
+          // Keep solid night sky fallback if optional portal texture fails
+        }
+      );
+      next.colorSpace = THREE.SRGBColorSpace;
+      this.valleyPortalMat.map = next;
     }
     this.frameSky(w, h);
-    this.camZ=this.camera.aspect<.72?11.4:8.5;
-    this.camera.position.z=this.camZ;
-    this.camera.lookAt(0,.12,0);
-    if(this.worldGroup)this.worldGroup.position.y=this.camera.aspect<.72?.66:.1;
-    for(const mat of [this.bodyMat,this.sparkleMat])if(mat)mat.uniforms.uCamZ.value=this.camZ;
+    this.camZ = this.camera.aspect < 0.72 ? 11.4 : 8.5;
+    this.camera.position.z = this.camZ;
+    this.camera.lookAt(0, 0.12, 0);
+    if (this.worldGroup) this.worldGroup.position.y = this.camera.aspect < 0.72 ? 0.66 : 0.1;
+    for (const mat of [this.bodyMat, this.sparkleMat]) if (mat) mat.uniforms.uCamZ.value = this.camZ;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
@@ -1773,9 +1799,17 @@ export class MiracleParticles3DEngine {
       lastFrame = now;
       const stage = this.currentStage;
       const t = this.reduced ? 0 : (now - started) * .001;
-      const wide = c.clientWidth >= 1.2 * c.clientHeight;
-      const W = Math.round(760 * c.clientWidth / Math.max(1,c.clientHeight)), H=760;
-      if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+      const cssW = Math.max(300, c.clientWidth || this.container.clientWidth || 390);
+      const cssH = Math.max(240, c.clientHeight || this.container.clientHeight || 844);
+      const wide = cssW >= 1.2 * cssH;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetH = Math.min(1280, Math.round(Math.max(760, cssH * dpr)));
+      const W = Math.max(300, Math.round((targetH * cssW) / Math.max(1, cssH)));
+      const H = targetH;
+      if (c.width !== W || c.height !== H) {
+        c.width = W;
+        c.height = H;
+      }
       ctx.fillStyle='#040715';
       ctx.fillRect(0,0,W,H);
       if(stage!=='galaxy'&&sky.naturalWidth){
