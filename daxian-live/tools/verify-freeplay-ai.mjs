@@ -12,14 +12,14 @@ const store = new Map();
 globalThis.location = {search:''};
 globalThis.localStorage = {getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
 globalThis.window = globalThis;
-const bundle = async (entry,name) => {
+const bundle = async (entry,name,enableAI = false) => {
  const outfile=join(dir,name+'.mjs');
- await build({entryPoints:[entry],outfile,bundle:true,platform:'node',format:'esm',logLevel:'silent',loader:{'.html':'text','.css':'empty'}});
+ await build({entryPoints:[entry],outfile,bundle:true,platform:'node',format:'esm',logLevel:'silent',define:{'import.meta.env.VITE_DAXIAN_ENABLE_AI':JSON.stringify(enableAI ? 'true' : '')},loader:{'.html':'text','.css':'empty'}});
  return import(pathToFileURL(outfile).href);
 };
 let sim, restored;
 try {
- const {BroadcastSimulation,loadSavedBroadcast} = await bundle('src/game/simulation.ts','simulation');
+ const {BroadcastSimulation,loadSavedBroadcast} = await bundle('src/game/simulation.ts','simulation',true);
  const {onRequestPost} = await bundle('functions/api/chat.ts','proxy');
  let events=[], lastCaller=null, journeyStarts=0;
  const cb=new Proxy({}, {get:(_,p)=> (...args)=>{
@@ -67,7 +67,12 @@ try {
  restored.acceptCaller('traveler');assert.equal(restored.getActiveCaller()?.id,'traveler');
  console.log('PASS simulation: pause, block mainline, props, ambient, NPC context, reload, resume, finale return');
  restored.destroy();restored=null;
- const env={LLM_API_KEY:'mock-only-not-a-real-key',LLM_API_BASE:'https://opencode.ai/inference/go/openai/v1',LLM_MODEL:'deepseek-v4.1-flash'};
+ const local=await bundle('src/game/aiAdapter.ts','local-only');
+ const localRequests=requests.length;
+ assert.equal(await local.tryOptionalAmbientDanmaku('直播间','本地弹幕'),null);
+ assert.equal(await local.tryOptionalStructuredAssist({callerId:'worker',playerMessage:'你好'}),null);
+ assert.equal(requests.length,localRequests);
+ const env={DAXIAN_ENABLE_AI:'true',LLM_API_KEY:'mock-only-not-a-real-key',LLM_API_BASE:'https://opencode.ai/inference/go/openai/v1',LLM_MODEL:'deepseek-v4.1-flash'};
  const request=body=>new Request('https://preview.example/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  let upstream, upstreamHeaders, upstreamRedirect;
  globalThis.fetch=async (_,opts)=>{upstream=JSON.parse(opts.body);upstreamHeaders=new Headers(opts.headers);upstreamRedirect=opts.redirect;return Response.json({choices:[{message:{content:JSON.stringify({intent:'chitchat',reply:'测试回复',lines:['测试弹幕','测试弹幕']})}}]})};
@@ -86,7 +91,7 @@ try {
  response=await onRequestPost({env,request:request({mode:'parse_and_reply',callerId:'tandaoyou',playerMessage:'测试'})});data=await response.json();assert.equal(data.data.reply,null);
  globalThis.fetch=async()=>new Response('',{status:403});
  response=await onRequestPost({env,request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'upstream_403');
- response=await onRequestPost({env:{LLM_API_KEY:'mock-only-not-a-real-key'},request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'unconfigured');
+ response=await onRequestPost({env:{...env,DAXIAN_ENABLE_AI:undefined},request:request({mode:'ambient_danmaku',playerMessage:'测试'})});assert.equal((await response.json()).reason,'unconfigured');
  globalThis.fetch=previousFetch;
  console.log('PASS proxy mock: history, thinking disabled, dedup, Tan reply protection, upstream 403 and no-key fallback');
 } finally {sim?.destroy();restored?.destroy();await rm(dir,{recursive:true,force:true});}
