@@ -110,6 +110,12 @@ export interface LockedFishSecret {
   gesture?: string;
   backdrop?: string;
   promptQuestion?: string;
+  clues?: {
+    clothes: string;
+    posture: string;
+    light: string;
+    colorTone: string;
+  };
 }
 
 export type TanPostureCanon = 'crossleg' | 'crossed_knee' | 'leaning' | 'standing' | 'upright';
@@ -133,11 +139,17 @@ export interface LockedTanBlindSecret {
   };
 }
 
-export type GiftBoxItemCanon = 'hot_water_bag' | 'mini_cymbal' | 'cat_socks';
+export type GiftBoxItemCanon =
+  | 'hot_water_bag'
+  | 'mini_cymbal'
+  | 'cat_socks'
+  | 'brick_pillow'
+  | 'onion_candle';
 
 export interface LockedGiftBoxSecret {
   canon: GiftBoxItemCanon;
   item: string;
+  emoji: string;
   wrapperDesc: string;
   senderNote: string;
   clues: {
@@ -158,7 +170,7 @@ export interface LockedChoiceDivineSecret {
 
 export interface LockedReverseQuizSecret {
   prompt: string;
-  options: Array<{ id: string; label: string; hints: string[] }>;
+  options: Array<{ id: string; label: string; emoji: string; hints: string[] }>;
 }
 
 export interface LockedWorkerSecret {
@@ -658,6 +670,7 @@ export interface BroadcastChronicle {
   }>;
   reversePiggyRecords?: Array<{
     target: '小红猪' | '柠檬猪';
+    hiddenIndex?: number;
     tanTries: number;
     tanWon: boolean;
     timestamp: number;

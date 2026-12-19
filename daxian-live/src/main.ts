@@ -424,6 +424,7 @@ class DaxianLiveApp {
           <button type="button" class="quick-chip" data-say="行规我定的，只能我叫你道友。">📜 提醒行规</button>
           <button type="button" class="quick-chip" data-say="谢谢大哥的超级火箭，祝明年发大财。">🚀 感谢火箭</button>
           <button type="button" class="quick-chip" data-action="draw">🖌️ 亲手画符</button>
+          <button type="button" class="quick-chip" data-action="seal_piggy">🟡 给小红猪贴符</button>
           <button type="button" class="quick-chip" data-action="piggy">🐷 每日猜猪</button>
         </div>
 
@@ -434,7 +435,7 @@ class DaxianLiveApp {
               type="text"
               class="chat-input"
               id="chatInput"
-              placeholder="打字聊天 / 凭感觉猜答案…"
+              placeholder="打字聊天 / 问线索 / 凭感觉猜答案…"
               autocomplete="off"
               maxlength="96"
             />
@@ -476,14 +477,14 @@ class DaxianLiveApp {
                 <div class="ig-prop-pill"><span>🖌️</span><b>毛笔</b> 亲手画符</div>
                 <div class="ig-prop-pill"><span>🪵</span><b>木牌</b> 翻面换规矩</div>
                 <div class="ig-prop-pill"><span>🔮</span><b>水晶球</b> 长按施法</div>
-                <div class="ig-prop-pill"><span>🐷</span><b>墨镜猪</b> 每日猜猪</div>
+                <div class="ig-prop-pill"><span>🐷</span><b>墨镜猪</b> 正反猜猪</div>
               </div>
             </div>
 
             <div class="ig-section">
               <div class="ig-list">
-                <div class="ig-row"><b>🎙️ 自由瞎猜连麦：</b>顶部弹申请时点「接麦」，直接凭感觉猜颜色、猜盒子、断家务事，猜错了随时改口，不想猜也能点「直接揭晓」。</div>
-                <div class="ig-row"><b>📜 谭道友接梗：</b>他是榜一兼场控，平时陪着斗嘴吐槽；真不小心破了行规时，顶部会出现轻提醒条让你回应他。</div>
+                <div class="ig-row"><b>🎙️ 自然连麦互动：</b>顶部弹申请时点「接麦」，可以先问线索再凭感觉打字猜，猜错了随时改口，猜过一嘴就能点「揭晓」看真相。</div>
+                <div class="ig-row"><b>📜 谭道友接梗：</b>他是榜一兼场控，陪你斗嘴、考盲猜、玩正反猜猪；破行规时顶部会出现轻提醒条让你处置他。</div>
               </div>
             </div>
 
@@ -887,6 +888,8 @@ class DaxianLiveApp {
       this.quickPopover.classList.add('hidden');
       if (btn.dataset.action === 'draw') {
         this.openTalismanDrawer('normal');
+      } else if (btn.dataset.action === 'seal_piggy') {
+        this.sim.sealDeskPiggyWithTalisman();
       } else if (btn.dataset.action === 'piggy') {
         this.openPiggyGame(this.sim.getPausedPiggy());
       } else if (btn.dataset.say) {
@@ -1262,9 +1265,16 @@ class DaxianLiveApp {
         (caller.id === 'fish' ||
           caller.id === 'tan_blind_test' ||
           caller.id === 'skeptic' ||
-          caller.id === 'bicker')
+          caller.id === 'bicker' ||
+          caller.id === 'gift_box')
       ) {
-        btns.push('<button type="button" class="pip-btn gold" data-pip="reveal">直接揭晓</button>');
+        const revealBtnLabel =
+          caller.id === 'gift_box'
+            ? '拆箱揭晓'
+            : caller.id === 'skeptic'
+            ? '开盖揭晓'
+            : '揭晓答案';
+        btns.push(`<button type="button" class="pip-btn gold" data-pip="reveal">${revealBtnLabel}</button>`);
       } else if (caller.id === 'tan_piggy_duel' && !this.activePiggy) {
         btns.push('<button type="button" class="pip-btn gold" data-pip="piggy">开盒</button>');
       }
@@ -1304,11 +1314,25 @@ class DaxianLiveApp {
     const shouldPulse = spokenKey !== this.lastSpokenKey;
     this.lastSpokenKey = spokenKey;
 
+    const clueBtn =
+      caller.discoveredClues.length > 0
+        ? `<button type="button" class="cdc-mini-btn" data-cdc-clues="1">📋 线索 (${caller.discoveredClues.length})</button>`
+        : '';
+
     const revealPill =
       caller.resolved && caller.revealResult
         ? `<button type="button" class="cdc-mini-btn gold" data-cdc-reopen-reveal="1">${this.escapeHtml(
             caller.revealResult.title
           )} · 明细</button>`
+        : '';
+
+    const roommateLive = Boolean(caller.roommateSpeakingUntil && caller.roommateSpeakingUntil > Date.now());
+    const dualSpeakersHtml =
+      caller.id === 'bicker'
+        ? `<div class="cdc-dual-speakers">
+             <span class="cdc-speaker-pill${!roommateLive ? ' is-live' : ''}">🍊 熬夜冠军小王</span>
+             <span class="cdc-speaker-pill${roommateLive ? ' is-live' : ''}">🕶️ 物理课代表·室友</span>
+           </div>`
         : '';
 
     this.callerDialogueCard.className = `caller-dialogue-card${isTan ? ' is-tan' : ''}`;
@@ -1319,11 +1343,24 @@ class DaxianLiveApp {
           <span class="cdc-name">${this.escapeHtml(caller.name)}</span>
         </div>
         <div class="cdc-head-actions">
+          ${clueBtn}
           ${revealPill}
         </div>
       </div>
+      ${dualSpeakersHtml}
       <div class="cdc-speech${shouldPulse ? ' pulse' : ''}">${this.escapeHtml(caller.lastLine)}</div>
     `;
+
+    this.callerDialogueCard.querySelector('[data-cdc-clues]')?.addEventListener('click', () => {
+      this.clueOpen = !this.clueOpen;
+      if (this.clueOpen) {
+        this.quickPopover.classList.add('hidden');
+        this.renderCluePopover(caller);
+        this.cluePopover.classList.remove('hidden');
+      } else {
+        this.cluePopover.classList.add('hidden');
+      }
+    });
 
     this.callerDialogueCard.querySelector('[data-cdc-reopen-reveal]')?.addEventListener('click', () => {
       if (caller.revealResult) this.showRevealSpotlight(caller, caller.revealResult);
@@ -1332,7 +1369,7 @@ class DaxianLiveApp {
 
   /**
    * Compact single-row Active Caller Context Strip:
-   * Direct blind-guess chips +「直接揭晓」or relaxed post-reveal riff chips (never replaces free typing!).
+   * Natural probe & investigation chips (NEVER exhaustive mechanical answer lists!) + Reveal CTA.
    */
   private renderCallerContextBar(caller: ActiveCallerState | null): void {
     if (!caller) {
@@ -1350,6 +1387,11 @@ class DaxianLiveApp {
         if (picked.length > 0) {
           parts.push(`<span class="ctx-pill status">已猜：${this.escapeHtml(picked.join(' · '))}</span>`);
         }
+      } else if (caller.id === 'tan_blind_test') {
+        const picked = [g.postureLabel, g.facingLabel, g.activityLabel].filter(Boolean);
+        if (picked.length > 0) {
+          parts.push(`<span class="ctx-pill status">已猜(${picked.length}/3)：${this.escapeHtml(picked.join(' · '))}</span>`);
+        }
       } else if (caller.id === 'skeptic') {
         const guessTxt = g.itemLabel || g.freeItemText || g.freeGuessText;
         if (guessTxt) {
@@ -1359,6 +1401,11 @@ class DaxianLiveApp {
         const guessTxt = g.culpritLabel || g.freeGuessText;
         if (guessTxt) {
           parts.push(`<span class="ctx-pill status">先怀疑：${this.escapeHtml(guessTxt)}</span>`);
+        }
+      } else if (caller.id === 'gift_box') {
+        const guessTxt = g.giftItemLabel || g.freeItemText || g.freeGuessText;
+        if (guessTxt) {
+          parts.push(`<span class="ctx-pill status">已猜：${this.escapeHtml(guessTxt)}</span>`);
         }
       }
     }
@@ -1370,33 +1417,68 @@ class DaxianLiveApp {
         );
       }
     } else if (!caller.resolved) {
-      const quickPrompts: Array<{ label: string; say: string }> =
-        caller.id === 'fish'
-          ? [
-              { label: '奶白色', say: '我猜你穿的是奶白色' },
-              { label: '绿色', say: '我猜你穿的是绿色' },
-              { label: '深蓝色', say: '我猜你穿的是深蓝色' },
-              { label: '红色', say: '我猜你穿的是红色' },
-            ]
-          : caller.id === 'skeptic'
-          ? [
-              { label: '热红酒', say: '我猜盒子里是热红酒' },
-              { label: '冰美式', say: '我猜盒子里是冰美式' },
-              { label: '螺蛳粉', say: '我猜盒子里是螺蛳粉' },
-              { label: '空杯', say: '我猜盒子里是空的' },
-            ]
-          : caller.id === 'bicker'
-          ? [
-              { label: '室友偷吃', say: '我猜是室友偷吃的' },
-              { label: '自己梦游', say: '我猜是他自己梦游吃的' },
-              { label: '窗台野猫', say: '我猜是窗台野猫偷吃的' },
-            ]
-          : caller.id === 'worker'
-          ? [
-              { label: '断：中特等奖', say: '今晚稳了，特等奖有戏。' },
-              { label: '断：喜提大饼', say: '八成是老板画大饼😂' },
-            ]
-          : [];
+      let quickPrompts: Array<{ label: string; say: string }> = [];
+      if (caller.id === 'fish') {
+        quickPrompts = [
+          { label: '问衣服材质', say: '你身上穿的是啥材质和款式呀？' },
+          { label: '问姿势/家具', say: '你现在怎么坐着，窝在哪儿呢？' },
+          { label: '问光线背景', say: '屋里光线咋样，背后是啥？' },
+        ];
+      } else if (caller.id === 'tan_blind_test') {
+        quickPrompts = [
+          { label: '问姿势', say: '你现在怎么坐着的呀？' },
+          { label: '问朝向光线', say: '镜头朝哪边，旁边啥光？' },
+          { label: '问手里动静', say: '手里在偷偷干嘛呢，有啥声音？' },
+        ];
+      } else if (caller.id === 'skeptic') {
+        quickPrompts = [
+          { label: '摇一摇听声', say: '你摇一摇保温杯，听听啥声音？' },
+          { label: '闻闻气味', say: '凑近杯口闻闻有啥味儿？' },
+          { label: '摸冷热分量', say: '摸摸杯身冷的热的，重不重？' },
+        ];
+      } else if (caller.id === 'bicker') {
+        quickPrompts = [
+          { label: '查垃圾桶', say: '垃圾桶里有没有橘子皮？' },
+          { label: '看窗台', say: '窗台和纱窗开着没？' },
+          { label: '听室友辩解', say: '让室友说两句，他昨晚干嘛去了？' },
+        ];
+      } else if (caller.id === 'gift_box') {
+        quickPrompts = [
+          { label: '晃盒听声', say: '晃一晃礼盒听听啥动静？' },
+          { label: '问分量形状', say: '盒子里多重，摸着啥形状？' },
+          { label: '闻闻气味', say: '凑近闻闻有啥味道？' },
+        ];
+      } else if (caller.id === 'choice_divine' && caller.choiceDivineSecret) {
+        const s = caller.choiceDivineSecret;
+        quickPrompts = [
+          { label: `选：${s.optionA.label}`, say: `选${s.optionA.label}` },
+          { label: `选：${s.optionB.label}`, say: `选${s.optionB.label}` },
+        ];
+      } else if (caller.id === 'reverse_quiz' && caller.reverseQuizSecret) {
+        if (!caller.reverseHiddenItem) {
+          quickPrompts = caller.reverseQuizSecret.options.map((opt) => ({
+            label: `藏：${opt.emoji}${opt.label}`,
+            say: `我藏的是${opt.label}`,
+          }));
+        } else {
+          quickPrompts = [
+            { label: '提示：热乎能吃', say: '给个提示：是热乎能吃的！' },
+            { label: '提示：桌面法器', say: '给个提示：是桌面摆件法器，不能吃！' },
+            { label: '让他直接猜', say: '不剧透了，你直接猜！' },
+          ];
+        }
+      } else if (caller.id === 'worker') {
+        quickPrompts = [
+          { label: '断：中特等奖', say: '今晚稳了，特等奖有戏。' },
+          { label: '断：喜提大饼', say: '八成是老板画大饼😂' },
+        ];
+      } else if (caller.id === 'traveler') {
+        quickPrompts = [
+          { label: '推：洛杉矶', say: '去洛杉矶晒太阳看海！' },
+          { label: '推：伦敦', say: '去伦敦看圣诞彩灯！' },
+          { label: '推：瑞士', say: '去瑞士阿尔卑斯看雪！' },
+        ];
+      }
 
       for (const qp of quickPrompts) {
         parts.push(
@@ -1404,12 +1486,35 @@ class DaxianLiveApp {
         );
       }
 
-      if (caller.id === 'fish' || caller.id === 'skeptic' || caller.id === 'bicker') {
-        parts.push('<button type="button" class="ctx-pill gold" data-ctx-reveal="1">直接揭晓</button>');
+      if (
+        caller.id === 'fish' ||
+        caller.id === 'tan_blind_test' ||
+        caller.id === 'skeptic' ||
+        caller.id === 'bicker' ||
+        caller.id === 'gift_box'
+      ) {
+        const revLabel =
+          caller.id === 'gift_box'
+            ? '拆箱揭晓'
+            : caller.id === 'skeptic'
+            ? '开盖揭晓'
+            : caller.id === 'tan_blind_test'
+            ? '关磨砂揭晓'
+            : '揭晓答案';
+        parts.push(`<button type="button" class="ctx-pill gold" data-ctx-reveal="1">${revLabel}</button>`);
       }
     } else {
       parts.push('<button type="button" class="ctx-pill ask" data-ctx-say="刚才灯光有点晃眼">刚才灯光晃眼</button>');
       parts.push('<button type="button" class="ctx-pill ask" data-ctx-say="我第一眼说的就是这个">我第一眼说的就是这个</button>');
+      if (
+        caller.id === 'fish' ||
+        caller.id === 'tan_blind_test' ||
+        caller.id === 'skeptic' ||
+        caller.id === 'gift_box' ||
+        caller.id === 'reverse_quiz'
+      ) {
+        parts.push('<button type="button" class="ctx-pill btn" data-ctx-say="再来一局！">🔁 再来一局</button>');
+      }
       parts.push('<button type="button" class="ctx-pill gold" data-ctx-hangup="1">挂麦下一位</button>');
     }
 
@@ -1570,7 +1675,11 @@ class DaxianLiveApp {
 
     const armedAt = performance.now() + 300;
     const canRematch =
-      caller.id === 'fish' || caller.id === 'tan_blind_test' || caller.id === 'skeptic';
+      caller.id === 'fish' ||
+      caller.id === 'tan_blind_test' ||
+      caller.id === 'skeptic' ||
+      caller.id === 'gift_box' ||
+      caller.id === 'reverse_quiz';
 
     const rowsHtml = result.rows
       .map(
@@ -1657,6 +1766,12 @@ class DaxianLiveApp {
     };
     this.activePiggy.onBoxOpened = (info) => {
       this.sim.handlePiggyBoxEvent(info);
+    };
+    this.activePiggy.onReverseStep = (info) => {
+      this.sim.handleReversePiggyStep(info);
+    };
+    this.activePiggy.onReverseComplete = (outcome) => {
+      this.sim.handleReversePiggyComplete(outcome);
     };
     this.activePiggy.onClose = () => {
       this.activePiggy = null;
