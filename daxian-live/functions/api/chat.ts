@@ -111,8 +111,8 @@ function extractJsonObject(raw: string): Record<string, unknown> | null {
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   const { env, request } = context;
   const apiKey = (env.LLM_API_KEY || '').trim();
-  const apiBase = (env.LLM_API_BASE || 'https://opencode.ai/inference/go/openai/v1').trim().replace(/\/+$/, '');
-  const model = (env.LLM_MODEL || 'deepseek-v4.1-flash').trim();
+  const apiBase = (env.LLM_API_BASE || '').trim().replace(/\/+$/, '');
+  const model = (env.LLM_MODEL || '').trim();
 
   if (!apiKey || !apiBase || !model) {
     return jsonResponse({ ok: false, reason: 'unconfigured' }, 200);
@@ -284,6 +284,6 @@ ${ANTI_AI_STYLE_RULES}
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const { env } = context;
-  const configured = Boolean(env.LLM_API_KEY?.trim());
+  const configured = Boolean(env.LLM_API_KEY?.trim() && env.LLM_API_BASE?.trim() && env.LLM_MODEL?.trim());
   return jsonResponse({ ok: true, configured }, 200);
 }
