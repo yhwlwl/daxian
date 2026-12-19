@@ -2230,7 +2230,7 @@ export class BroadcastSimulation {
     } else if (ended.id === 'worker' && actuallyFinished && ended.workerSecret) {
       const sec = ended.workerSecret;
       const pred = sec.playerPrediction || '';
-      const hasNeg = /不中|不会中|中不了|别想|大饼|保底|凉了|没戏|悬|难中|陪跑|谢谢惠顾/.test(pred);
+      const hasNeg = /不中|不会中|中不了|别想|大饼|保底|凉了|没戏|悬|难中|陪跑|谢谢惠顾|不能|不太可能|不可能|安慰奖|没希望/.test(pred);
       const predictedGood = !hasNeg && /中|特等|大奖|稳|休假|发财|必中|火锅|暖手|有戏/.test(pred);
       const actuallyGood = sec.tier === 'jackpot' || sec.tier === 'mid';
       const hit = (actuallyGood && predictedGood) || (!actuallyGood && !predictedGood);
@@ -3643,7 +3643,7 @@ export class BroadcastSimulation {
       }
       c.workerSecret.playerPrediction = parsed.raw;
       c.resolved = true;
-      const hasNeg = /不中|不会中|中不了|别想|大饼|保底|凉了|没戏|悬|难中|陪跑|谢谢惠顾|不能/.test(parsed.raw);
+      const hasNeg = /不中|不会中|中不了|别想|大饼|保底|凉了|没戏|悬|难中|陪跑|谢谢惠顾|不能|不太可能|不可能|安慰奖|没希望/.test(parsed.raw);
       const boldGood = !hasNeg && /特等|中|稳|发财|大奖|休假|一定|必|火锅|暖手|有戏|能/.test(parsed.raw);
       this.cb.onActiveCallerChange({ ...c });
       this.schedule(650, () => {
