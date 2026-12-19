@@ -1,8 +1,9 @@
-import {allowance,decks,grade,paints,pick,realms,viewers} from './oracleDeck'
+import {allowance,decks,grade,twin,paints,pick,realms,viewers} from './oracleDeck'
 import type {BroadcastSimulation} from './simulation'
 import '../styles/oracle.css'
 
 export interface Ledger { rounds:number; streak:number; used:number[][]; level:number; last:string; hits:number }
+const cup='<img class="oracle-icon" alt="" src="./assets/oracle-cup.webp">'
 const titles=['施法失误','成功施法','完美施法']
 const comments=[
  [['公开翻车','签筒都没响，你倒是敢报。','道友，刚才那段我帮你剪了。','这卦算我的，我没扶稳桌子。'],
@@ -43,8 +44,8 @@ export class Oracle {
   private get log(){return this.sim.stats.oracle??={rounds:0,streak:0,used:realms.map(()=>[]),level:0,last:'',hits:0} as Ledger}
   private get level(){return this.log.level}
   private get spec(){return realms[this.level]}
-  private get ready(){return this.log.rounds>=6&&!this.sim.stats.finaleChapter.journeyCompleted&&!this.sim.stats.finaleChapter.signedOff}
-  constructor(private shell:HTMLElement,private sim:BroadcastSimulation,private sound:(n:number)=>void,private react:(hit:boolean,rare:boolean)=>void){
+  private get ready(){return this.log.rounds>=9&&!this.sim.stats.finaleChapter.journeyCompleted&&!this.sim.stats.finaleChapter.signedOff}
+  constructor(private shell:HTMLElement,private sim:BroadcastSimulation,speaking:()=>boolean,private sound:(n:number)=>void,private react:(hit:boolean,rare:boolean)=>void){
     this.entry.className='oracle-entry'
     this.root.className='oracle'
     this.root.hidden=true
@@ -77,22 +78,42 @@ export class Oracle {
     for(const el of [shell,shell.querySelector('.chat-zone')!,shell.querySelector('.top-hud')!])observer.observe(el)
     resize()
     this.eventAt+=this.log.rounds
-    this.home()
+    window.setInterval(()=>{
+      if(!this.sim.casting||document.hidden||this.phase==='reveal'||this.phase==='stop')return
+      const reactions=this.phase==='result'?['别收摊啊，下一位上麦了没','我刚进来，前面有回放吗','谁给我说说刚才发生了啥']:
+        this.phase==='spin'?['不急不急，等它再转一圈','我替你盯着外面那根','谁动我手肘了！']:
+        this.q.line.includes('企鹅')?['企鹅今晚出场费得加两条鱼','企鹅：有事请联系我经纪人']:
+        /室友|寝|闹钟/.test(this.q.line)?['我室友也在看，她说你小心点','别说了，隔壁床已经坐起来了']:
+        /作业|老师|教室/.test(this.q.line)?['别提作业，老师也在公屏里','在座的各位作业都写完了？']:
+        ['我排了半天了，麦在哪儿领','路过，怎么还看进去了','等我拿个充电器','刚才有人拍到猪动了吗']
+      this.murmur(this.dual?reactions:reactions.filter(x=>!x.includes('外面那根')),50)
+    },4200)
+    this.entry.hidden=true
+    const welcome=()=>{
+      if(speaking()){requestAnimationFrame(welcome);return}
+      this.waiting=false
+      this.home()
+      this.entry.hidden=false
+      if(!this.log.rounds&&!this.sim.journey.active)this.chat('谭道友','麦排好了，接九卦咱们就能出发。')
+    }
+    requestAnimationFrame(welcome)
   }
+  private waiting=true
   home(){
-    this.entry.innerHTML=btn('open',`☯　算命馆 · ${this.log.rounds?'继续接麦':'接第一卦'}`,'gold')+(this.ready?btn('story','圣诞出发 ›'):'')
+    this.entry.innerHTML=btn('open',`${cup}算命馆 · ${this.log.rounds?'继续接麦':'接第一卦'}`,'gold')+(this.ready?btn('story','圣诞出发 ›'):'')
   }
   close(){
     cancelAnimationFrame(this.raf);clearTimeout(this.timer)
     if(this.phase==='reveal')this.finish()
+    clearTimeout(this.chatter)
     this.root.hidden=true
     this.shell.classList.remove('casting')
     this.sim.casting=false
-    this.entry.hidden=false
+    this.entry.hidden=this.waiting
     this.home()
   }
   open(){
-    if(this.sim.journey.active||this.sim.casting)return
+    if(this.waiting||this.sim.journey.active||this.sim.casting)return
     this.entry.hidden=true;this.root.hidden=false;this.sim.casting=true
     this.shell.classList.add('casting')
     this.shell.dataset.oracleTop=String(this.root.offsetTop)
@@ -104,6 +125,18 @@ export class Oracle {
     else this.next()
   }
   private chat(name:string,line:string){this.sim.pushExternalChat(name,line,name==='谭道友')}
+  private chatter=0
+  private lastComment=''
+  private murmur(pool:string[],delay=550){
+    clearTimeout(this.chatter)
+    const lines=pool.filter(x=>x!==this.lastComment)
+    const phase=this.phase
+    this.chatter=window.setTimeout(()=>{
+      if(!this.sim.casting||phase!==this.phase)return
+      this.lastComment=pick(lines.length?lines:pool)
+      this.chat(pick(viewers.filter(v=>v!==this.guest)),this.lastComment)
+    },delay)
+  }
   private next(){
     const log=this.log
     if(log.rounds<18)log.level=Math.floor(log.rounds/3)
@@ -134,6 +167,7 @@ export class Oracle {
     }
     this.phase='ask';this.paint();this.sound(3)
     this.chat(this.guest,this.note&&this.repeat?this.note:this.q.line)
+    this.murmur(this.repeat?['还赖在麦上呢哈哈哈','同一个人怎么排了两次队']:this.level>=2?['我刚来，这是在考驾照吗','这俩针我一只眼睛盯一个','这要能中我今天就写作业']:['这也能算？那我先排个队','前面的别挤，我端着碗呢','我先把音量调小，怕她又叫','这位的精神状态很适合本直播间'],700)
     if(this.opponent)this.chat('谭道友',this.opponent==='企鹅'?'我家企鹅说它也会，给它个机会。':'这卦我也来。谁输谁洗碗。')
   }
   private act(id:string){
@@ -158,14 +192,23 @@ export class Oracle {
     else return
     this.sound(4);this.paint()
   }
+  private get dual(){return this.level>=2}
+  private target=0
+  private lead=150
   private get dir(){return this.direction*(this.level>=4&&this.grades.length%2?-1:1)*(this.risk%2?-1:1)}
-  private at(t:number){return this.dir*((t-this.start)*this.spec[2]*(this.risk?1.35:1)/1000-150)}
+  private at(t:number){return this.dir*((t-this.start)*this.spec[2]*(this.risk?1.35:1)/1000-this.lead)}
   private spin(){
+    this.lead=pick([150,180,210,245])
+    this.target=pick([100,140,210,255])
     this.phase='spin';this.paint()
+    this.murmur(this.dual?['我眼睛已经分头行动了','内圈跑反了哈哈哈','谁帮我按住里面那根','两根一起！我先闭眼了']:['有人和我一起屏住呼吸吗','刚刚谁说卡了的，别吓我','这回眼镜戴正了','等一下，我手机也跟着转了'],430)
     this.start=performance.now()
     const needle=this.root.querySelector<HTMLElement>('.needle')!
+    const inner=this.root.querySelector<HTMLElement>('.second-needle')
     const tick=()=>{
-      needle.style.transform='rotate('+this.at(performance.now())+'deg)'
+      const a=this.at(performance.now())
+      needle.style.transform='rotate('+a+'deg)'
+      if(inner)inner.style.transform='rotate('+(this.target+twin(this.level,a,this.spec[3]).offset)+'deg)'
       this.raf=requestAnimationFrame(tick)
     }
     tick()
@@ -174,13 +217,19 @@ export class Oracle {
     if(this.phase!=='spin')return
     cancelAnimationFrame(this.raf)
     this.angle=this.at(time>=this.start&&time<=performance.now()+5?time:performance.now())
-    const g=grade(this.angle,this.spec[3])
+    const outer=grade(this.angle,this.spec[3])
+    const g=this.dual?twin(this.level,this.angle,this.spec[3]).grade:outer
     if(this.risk)this.count=g?this.count*2:1
     else this.grades.push(g)
     this.sound(g)
     this.note=this.risk?(g?'翻倍成功！':'逆转失败，只留一签'):titles[g]
     this.phase='stop';this.paint()
     this.root.dataset.grade=String(g)
+    this.chat(pick(viewers),pick([
+      ['这一下给我按清醒了','没关系，剩下的交给玄学','这手速是赶着下播吗'],
+      ['停住了！','还真给她卡进去了','行，手挺稳'],
+      ['正中间！！！','这一下值得回放','这一手我学了三天']
+    ][g]))
     this.timer=window.setTimeout(()=>this.afterStop(),520)
   }
   private afterStop(){
@@ -188,10 +237,12 @@ export class Oracle {
     if(!this.risk)({rank:this.rank,count:this.count}=allowance(this.level,this.grades))
     const offer=this.rank===2&&this.count>1&&this.count*2<this.spec[1]&&this.risk<2&&(this.risk===1||Math.random()<.55)
     this.phase=offer?'risk':'choose';this.paint()
+    this.murmur(offer?['别贪啊大仙','我已经捂住眼睛了']:['我跟大仙选的一样，虽然我还没选','我把答案写手心里了','我赌她又要改主意','别问我，我上次全错了'],720)
     if(offer)this.chat('谭道友',this.risk?'你还真敢啊？':'道友，见好就收啊。')
   }
   private reveal(){
     this.phase='reveal';this.paint();this.sound(5)
+    this.murmur(['开开开！','麦上那位别笑啊','别眨眼！','录屏已经开了','我手机都拿倒了'],230)
     const cells=this.root.querySelectorAll<HTMLElement>('[data-cell]')
     const label=this.root.querySelector<HTMLElement>('.oracle-hint')!
     const kind=this.q.kind
@@ -255,20 +306,30 @@ export class Oracle {
     this.chat('谭道友',reply);log.last=reply
     this.note=reply
     const odds=(prob*100).toFixed(1).replace(/\.0$/,'')+'%'
-    this.result=`<small>${titles[this.rank]} · ${odds} 命中率</small><strong>${this.rare?'天降奇迹':title}</strong>
-      <b>真相　${this.q.choices[this.answer]}　·　${hit?'猜中啦':'没猜中'}</b>
-      <span>你选了 ${this.selected.map(i=>this.q.choices[i]).join('、')}${this.opponent?'　'+this.opponent+'选了 '+this.q.choices[this.rival]:''}</span>
-      <em>${tag} ${log.rounds===6?'六卦已满 · 随时可以出发':log.rounds===18?'渡劫完成 · 六境随心选':log.rounds<18&&log.rounds%3===0?'下一境 · '+realms[log.rounds/3][0]:''}</em>`
+    const gain=this.sim.settleOracle(hit,this.rank,prob,log.streak,this.level,pick(viewers.filter(v=>v!==this.guest)))
+    this.murmur(this.rare?['把刚才那段置顶！！','谁把隔壁直播间的人都叫来了']:hit?['下一位！我要看连中','主播先别走，顺便算算我','刚才谁说不灵的？']:['这段能剪进宣传片吗','我笑得把耳机线扯掉了','没事，下一位也没看见'],850)
+    const answer=this.q.choices[this.answer]
+    const choices=this.selected.map(i=>i===this.answer?'<b>'+answer+'</b>':this.q.choices[i]).join('、')
+    const milestone=log.rounds===6?'下一境 · 双盘同时锁定':log.rounds===9?'九卦已满 · 可出发':log.rounds===18?'六境已开':log.rounds<18&&log.rounds%3===0?'下一境 · '+realms[log.rounds/3][0]:''
+    this.result=`<div class="outcome ${hit?'hit':'miss'}">
+      <div class="win-title">${hit?'猜中了！':'没猜中'}<small>${this.rare?'天降奇迹':title}</small></div>
+      <div class="truth"><span>正确答案</span><strong>${answer}</strong></div>
+      <div class="your-pick">你选了 ${choices}${this.opponent?'　'+this.opponent+'选了 '+this.q.choices[this.rival]:''}</div>
+      <div class="receipts">${titles[this.rank]} · 命中率 ${odds}　<span>观众 ${gain>=0?'+':''}${gain}</span></div>
+      ${tag||milestone?'<em>'+tag+milestone+'</em>':''}</div>`
     this.sound(this.rare?6:hit?2:0);this.react(hit,this.rare)
     this.paint();this.sim.saveSnapshot()
   }
   private wheel(){
-    const w=this.spec[3], step=this.risk?1:Math.min(this.spec[4],this.grades.length+Number(this.phase==='spin'))
-    const rings=this.risk?1:this.spec[4]
-    return `<div class="dial" style="--w:${w}deg;--p:${w*.4}deg">
-      ${Array.from({length:rings},(_,i)=>`<i class="ring ${i+1===step?'current':''}" style="inset:${i*9}%"></i>`).join('')}
-      <div class="needle" style="inset:${(step-1)*9}%;transform:rotate(${this.phase==='spin'?-150*this.dir:this.angle}deg)"></div>
-      <span>☯</span></div>`
+    const w=this.spec[3], a=this.phase==='spin'?-this.lead*this.dir:this.angle
+    const inner=twin(this.level,a,w)
+    const band=(width:number)=>`--w:${width}deg;--p:${width*.4}deg`
+    return `<div class="dial ${this.dual?'dual':''}" style="${band(w)}">
+      <i class="ring current" style="inset:0"></i>
+      <div class="needle" style="inset:0;transform:rotate(${a}deg)"></div>
+      ${this.dual?`<i class="ring current second-band" style="${band(inner.innerWidth)};transform:rotate(${this.target}deg)"></i>
+      <div class="needle second-needle" style="transform:rotate(${this.target+inner.offset}deg)"></div>`:''}
+      <span class="pivot"></span></div>`
   }
   private paint(){
     const p=this.phase, log=this.log, n=this.spec[1],q=this.q
@@ -278,23 +339,23 @@ export class Oracle {
       hint='六境已开 · 选一境重新上麦'
     }else if(p==='spin'||p==='stop'){
       body=this.wheel()
-      hint=p==='stop'?this.note:(this.risk?'逆天改命':(this.grades.length+1)+' / '+this.spec[4])+'　指针到金色区时锁定，正中最佳'
+      hint=p==='stop'?this.note:(this.risk?'逆天改命':(this.grades.length+1)+' / '+this.spec[4])+(this.dual?'　外针进金区、内针进蓝区，同时锁定':'　指针到金色区时锁定，正中最佳')
       buttons=btn('lock',p==='spin'?'锁 定':this.note,'gold')
     }else if(p==='risk'){
       body=`<div class="verdict"><small>完美施法</small><strong>逆天改命？</strong><b>再锁一次高速罗盘</b><span>成功选 ${this.count*2} 个 · 失误只剩 1 个</span></div>`
       hint=this.risk?'谭道友　你还真敢啊？':'谭道友　见好就收啊。'
       buttons=btn('keep','收手 · 选 '+this.count+' 个')+btn('double','逆天改命','gold')
     }else if(p==='result'){
-      body='<div class="verdict">'+this.result+'</div>'
+      body=this.result
       hint='谭道友　'+this.note
       buttons=(this.ready?btn('story','圣诞出发'):'')+(log.rounds>=18?btn('levels','换境界'):'')+btn('next',this.rematch?'再算一次':'下一卦','gold')
     }else{
       const cols=q.kind==='grid'?3:n===50?10:n===20?5:n===12||n===8?4:n===3?3:5
       const cells=q.choices.map((choice,i)=>`<button data-do="a${i}" data-cell aria-pressed="${this.selected.includes(i)}" ${p==='choose'?'':'disabled'}>${q.kind==='color'?'<i style="background:'+paints[i]+'"></i>':''}${choice}</button>`)
-      if(q.kind==='grid')cells.splice(4,0,'<span>☯</span>')
+      if(q.kind==='grid')cells.splice(4,0,'<span>'+cup+'</span>')
       body=`<div class="tiles ${q.kind} n${n}" style="--cols:${cols}">${cells.join('')}</div>`
       if(p==='ask'){
-        hint=this.note||'先转罗盘，停得越准，能选的答案越多'
+        hint=this.note||(this.dual?'双重罗盘 · 两根针要同时进入各自的亮区':'先转罗盘，停得越准，能选的答案越多')
         buttons=btn('start','开始施法','gold')
       }else if(p==='choose'){
         hint=titles[this.rank]+'　选 '+this.count+' 个 · 已选 '+this.selected.length+' 个'
@@ -307,7 +368,7 @@ export class Oracle {
     this.root.dataset.phase=p
     this.root.classList.toggle('rare',this.rare&&p==='result')
     this.root.dataset.grade=String(this.grades.at(-1)??-1)
-    this.root.innerHTML=`<div class="oracle-top"><b>☯ ${this.spec[0]} · ${log.rounds>=18?'自在':(log.rounds-Number(p==='result')+3)%3+1+'/3'}</b>
+    this.root.innerHTML=`<div class="oracle-top"><b>${cup}${this.spec[0]} · ${log.rounds>=18?'自在':(log.rounds-Number(p==='result')+3)%3+1+'/3'}</b>
       <span>${p==='levels'?'算命馆':this.guest+'　连麦中'}</span>${btn('leave','收摊 ×')}</div>
       <div class="question">${p==='levels'?'本场 '+log.rounds+' 卦 · 命中 '+log.hits+' 卦':q.line}</div>
       <div class="oracle-body">${body}</div>

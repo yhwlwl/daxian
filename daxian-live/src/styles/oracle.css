@@ -1,6 +1,6 @@
 .oracle-entry,.oracle{position:absolute;z-index:17;color:#ffedc9;left:10px;right:10px;text-align:center;font:14px/1.3 system-ui,sans-serif}
 .oracle-entry{display:flex;gap:6px;justify-content:center;pointer-events:none}
-.oracle-entry[hidden],.oracle[hidden],.live-shell:not(.is-live) .oracle-entry,.casting :is(#topBannerSlot,#giftStack){display:none}
+.oracle-entry[hidden],.oracle[hidden],.live-shell:not(.is-live) .oracle-entry,.casting #topBannerSlot{display:none}
 .oracle-entry button,.oracle button{pointer-events:auto;touch-action:manipulation;cursor:pointer;border:1px solid #d2a46175;color:#ffe2ad;background:#301912ee;border-radius:12px;min-width:0;font:inherit;font-weight:650;padding:7px 11px}
 .oracle-entry .gold,.oracle .gold{background:linear-gradient(#ffe3a5,#efb557);border:1px solid #ffdf98;color:#42200d;box-shadow:inset 0 -3px #a4511d50,0 3px 10px #1c060b58}
 .oracle-entry .gold{border-radius:20px;font-size:13px;padding:8px 18px}
@@ -75,3 +75,49 @@
 .oracle.rare .pet{animation:tumble .9s ease-out}
 @keyframes tumble{30%{transform:translateY(-20%) rotate(-20deg)}70%{transform:rotate(88deg)}}
 @media(prefers-reduced-motion:reduce){.oracle,.oracle *{animation:none!important;transition:none!important}}
+.voice-call .voice-stage{display:flex;align-items:center;justify-content:center;gap:22px;margin:18px 0}
+.voice-stage img{height:80px;width:80px;object-fit:cover;border:2px solid #ecc17c;border-radius:50%;transition:transform .22s}
+.voice-wave{display:flex;align-items:center;gap:4px;height:36px}
+.voice-wave i{display:block;border-radius:3px;width:3px;background:#ffe4a4;animation:talk .65s ease-in-out infinite alternate}
+.voice-call.speaking img{transform:scale(1.1)}
+.speaking .voice-wave i{animation:none;height:4px!important;opacity:.55}
+.voice-line{min-height:120px;padding:8px 10px;text-align:left}
+.voice-line b{color:#ffce78;font-size:14px}
+.voice-line p{font-size:18px;line-height:1.65;color:#fff1db;margin:6px 0 12px;animation:takeMic .25s ease;overflow-wrap:anywhere}
+@keyframes talk{to{transform:scaleY(.25)}}
+@keyframes takeMic{from{opacity:0;transform:translateY(5px)}}
+.oracle-icon{display:inline-block;object-fit:contain;width:26px;height:26px;margin-right:4px;vertical-align:middle}
+.oracle-entry .gold{position:relative;padding:8px 18px 8px 43px;animation:takeMic .32s ease-out}
+.oracle-entry .oracle-icon{position:absolute;left:-7px;top:-8px;width:51px;height:51px;filter:drop-shadow(0 2px 3px #22100666)}
+.oracle-top b{display:flex;align-items:center}
+.tiles.grid span img{width:34px;height:34px;margin:0}
+.casting #giftStack{top:max(53px,calc(env(safe-area-inset-top) + 46px));max-width:40%;left:5px}
+.casting .gift-toast{padding:3px 8px;gap:3px}
+.casting .gift-toast-name,.casting .gift-toast-sender{font-size:10px}
+.dial{height:94%}
+.dial .pivot{width:11%;aspect-ratio:1;background:radial-gradient(circle at 32% 30%,#fff6b2,#bf7236 60%,#4e190a);border:2px solid #efcf8f;box-shadow:0 2px 5px #000}
+.dial.dual .ring.current{mask:radial-gradient(transparent 54%,#000 55%)}
+.dial .second-band{inset:14%;background:conic-gradient(from calc(var(--w) / -2),#21c6cd var(--w),transparent 0),#183136;box-shadow:0 0 0 2px #230f06,inset 0 0 0 1px #67d9d0;border-color:#319a9b}
+.dial .second-band:after{background:conic-gradient(from calc(var(--p) / -2),#dcffff var(--p),transparent 0)}
+.dual .needle:not(.second-needle):after{inset:-3% 46% 84%;background:#f55b35;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);box-shadow:inset 0 0 7px #681808}
+.dual .needle:not(.second-needle):before{content:'';position:absolute;inset:15% 49% 47%;background:#ffce79}
+.second-needle{inset:14%}
+.second-needle:after{background:linear-gradient(#00b5bb 28%,#aefbff 29%);filter:drop-shadow(0 0 2px black)}
+.outcome{display:grid;place-items:center;width:100%;gap:clamp(3px,1.65cqh,10px)}
+.win-title{display:flex;align-items:center;gap:9px;font:bold clamp(24px,9cqh,40px)/1.1 'Songti SC',serif;color:#ffd478;animation:seal .28s ease-out}
+.win-title small{font:600 12px system-ui;padding:3px 8px;border-radius:12px;background:#f1ae4930;color:#f7ce86}
+.miss .win-title{color:#ffab93}
+.truth{display:flex;align-items:center;justify-content:center;gap:14px;width:90%;padding:1.4cqh 0;background:linear-gradient(90deg,transparent,#ffcf7f19,transparent);color:#e9c194;font-size:13px}
+.truth strong{font:750 clamp(20px,7.5cqh,34px)/1.15 system-ui;color:white;letter-spacing:.04em}
+.your-pick{font-size:clamp(12px,3.7cqw,16px);max-width:95%;text-wrap:balance}
+.your-pick b,.outcome em{color:#ffda87}
+.receipts,.outcome em{font:12px/1.3 system-ui}
+.receipts{color:#daba99}.receipts span{color:#a9e2cd}
+.oracle[data-phase=result] .oracle-hint{padding-top:5px;border-top:1px solid #d89a5138}
+@container(height < 315px){
+ .oracle-top .oracle-icon{height:19px;width:19px}
+ .outcome{gap:2px}.truth{padding:2px 0}
+ .receipts,.outcome em,.your-pick{font-size:11px}
+ .win-title{font-size:22px}.truth strong{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){.voice-line p,.voice-wave i,.win-title,.oracle-entry .gold{animation:none}}

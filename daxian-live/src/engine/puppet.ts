@@ -749,6 +749,10 @@ export class LiveStudioRenderer {
     }
   }
 
+  public get captionPlaying() {
+    return Boolean(this.hostCaption) && this.elapsed < this.hostCaptionUntil;
+  }
+
   public speak(caption: string, duration = 3.2): void {
     this.hostCaption = caption;
     this.hostCaptionUntil = this.elapsed + duration;

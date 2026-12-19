@@ -211,40 +211,42 @@ export class V4Act1Overlay {
 
   private renderTanCall(): void {
     const ruleBanter = this.buildRuleCallbackLine();
+    const lines = [
+      ['谭道友','大仙，去雪山前，先拐去洛杉矶吹吹海风？'],
+      ['大仙','你还会跨国传送？'],
+      ['谭道友','会啊。上回我一睁眼，就到南极了。'],
+      ['大仙','你上回想去哪儿？'],
+      ['谭道友','……楼下取个外卖。'],
+      ['大仙','这回你看好了，洛杉矶。别把你家企鹅送回老家。'],
+      ['谭道友',ruleBanter.tanLine],
+      ['大仙',ruleBanter.daxianReply],
+    ]
+    let index = 0
     this.root.innerHTML = `
       <div class="v4-act1-backdrop"></div>
-      <div class="v4-act1-card">
+      <div class="v4-act1-card voice-call">
         <div class="v4-pill-head">
-          <span class="v4-act-badge">第一幕 · 直播间压轴</span>
-          <span class="v4-step-tag">2 / 3 谭道友连麦</span>
+          <span class="v4-act-badge">语音连麦中</span>
+          <span class="v4-step-tag">直播间压轴　2 / 3</span>
         </div>
-
-        <div class="v4-act1-duo">
-          <div class="v4-duo-item">
-            <img src="${ASSETS.daxian.avatar}" alt="大仙" class="v4-duo-pic" />
-            <span>笑死了大仙</span>
-          </div>
-          <div class="v4-duo-wave">连麦中</div>
-          <div class="v4-duo-item tan">
-            <img src="${ASSETS.tan.studyPortrait}" alt="谭道友" class="v4-duo-pic" />
-            <span>谭道友</span>
-          </div>
+        <div class="voice-stage">
+          <img src="${ASSETS.daxian.avatar}" alt="大仙" />
+          <div class="voice-wave" aria-hidden="true">${[8,18,12,28,20,9,18,23,12,6].map((h,i)=>`<i style="height:${h}px;animation-delay:-${i*.18}s"></i>`).join('')}</div>
         </div>
-
-        <div class="v4-dialogue-stack">
-          <div class="v4-line tan"><b>谭道友：</b>去雪山之前，要不要先拐去洛杉矶吹吹海风？那边我熟。</div>
-          <div class="v4-line host"><b>大仙：</b>真的假的？</div>
-          <div class="v4-line tan"><b>谭道友：</b>包的。就是我这传送术偶尔有点偏，上回一睁眼，回南极了。</div>
-          <div class="v4-line host"><b>大仙：</b>你那叫回家。先去洛杉矶，可别把我们也带回你家啊。</div>
-          <div class="v4-line tan"><b>谭道友：</b>${this.escapeHtml(ruleBanter.tanLine)}</div>
-          <div class="v4-line host"><b>大仙：</b>${this.escapeHtml(ruleBanter.daxianReply)}</div>
-        </div>
-
-        <button type="button" class="btn-gold v4-main-cta" id="act1FlyBtn">准备传送</button>
-      </div>
-    `;
-
-    this.root.querySelector('#act1FlyBtn')?.addEventListener('click', () => {
+        <div class="voice-line" aria-live="polite"></div>
+        <button type="button" class="btn-gold v4-main-cta" id="act1FlyBtn"></button>
+      </div>`
+    const next = this.root.querySelector<HTMLButtonElement>('#act1FlyBtn')!
+    const show = () => {
+      const [speaker, line] = lines[index]
+      this.root.querySelector('.voice-call')!.classList.toggle('speaking', speaker==='大仙')
+      this.root.querySelector('.voice-line')!.innerHTML =
+        `<b>${speaker}</b><p>${this.escapeHtml(line)}</p>`
+      next.textContent = index===lines.length-1?'准备传送':'下一句　›'
+    }
+    show()
+    next.addEventListener('click', () => {
+      if (++index < lines.length) { show(); return }
       this.cb.onSound?.('glint');
       this.progress.act1Step = 'talisman_cast';
       this.progress.act1RitualStep = 'eyes';

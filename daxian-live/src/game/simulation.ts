@@ -593,7 +593,7 @@ export class BroadcastSimulation {
       // Studio is immediately open & free from second 1 — NO blocking popup or mode banner!
       this.setPersistentGuide(null);
       this.cb.onHighlightProp(null);
-      this.tan.say('大仙，麦排好了。点算命馆接客，今晚算满六卦咱们就能出发。');
+      this.tan.say('麦试好了。今晚谁先来？先说好，我只管排队，不管准不准。');
       this.cb.onDaxianReact('celebrate', '晚上好，圣诞快乐，今晚正式开播。', 3.2);
       this.cb.onSound('speak');
       this.cb.onLikesBurst(8);
@@ -711,7 +711,7 @@ export class BroadcastSimulation {
   public startV4Adventure(bypassPrereqForDebug = false): void {
     if (this.stats.finaleChapter.signedOff || this.journey.active) return;
     this.evaluatePhaseProgression();
-    if (!bypassPrereqForDebug && (this.stats.oracle?.rounds ?? 0)<6) {
+    if (!bypassPrereqForDebug && (this.stats.oracle?.rounds ?? 0)<9) {
       return;
     }
     if (this.activeCaller) {
@@ -1247,7 +1247,7 @@ export class BroadcastSimulation {
     );
 
     const journeyPhase = derivePhaseFromScheduler(this.scheduler, this.stats, this.journey.active);
-    const ready = (this.stats.oracle?.rounds ?? 0)>=6;
+    const ready = (this.stats.oracle?.rounds ?? 0)>=9;
     const nextPhase = ['act9_journey','act10_finale','endless'].includes(journeyPhase)
       ? journeyPhase : ready ? 'act8_self_divine' : 'act2_first_call';
     if (nextPhase === 'act8_self_divine' && ready) {
@@ -1304,14 +1304,34 @@ export class BroadcastSimulation {
     this.saveSnapshot();
   }
 
+  public settleOracle(hit:boolean, rank:number, probability:number, streak:number, level:number, fan:string) {
+    const before = this.stats.viewers
+    const rare = hit && probability <= .10
+    const combo = Math.min(4,Math.max(0,streak-1))
+    const likes = hit ? 80+rank*45+level*50+combo*90+(rare?520:0) : 9+rank*23
+    const delta = hit ? 105+level*80+rank*65+combo*150+(rare?750:0)
+      : rank===2 ? 58 : rank===1 ? 9 : -Math.min(130,24+Math.abs(streak)*12)
+    this.bumpHeatAndAudience(hit?4+combo+level:rank*1.5-2,delta,likes)
+    if (rare || combo>=2) this.sendVirtualGift(fan,'rocket',rare?'天机火箭':'连中火箭','全场起立！',420)
+    else if (hit && (rank===2||combo)) this.sendVirtualGift(fan,'koi','锦鲤','蹭点仙气',175)
+    else if (hit || rank===2) this.sendVirtualGift(fan,'ingot','金元宝',hit?'真灵！':'这手法值得',65)
+    else if (streak===-3) this.sendVirtualGift(fan,'piggy_balloon','小猪气球','挂门口挡一挡',20)
+    this.lastPlayerActivity = Date.now()
+    return this.stats.viewers-before
+  }
+
   private autonomousMetricsTick(): void {
+    if(this.casting){
+      if(Math.random()<.38)this.emitRandomJoin()
+      return
+    }
     const idleSec = (Date.now() - this.lastPlayerActivity) / 1000;
     const isClimax =
       this.stats.phase === 'endless' ||
       this.stats.phase === 'act10_finale' ||
       this.stats.finaleChapter.journeyCompleted;
 
-    const actBonus = Math.min(5, this.stats.callersHandled) * 2400;
+    const actBonus = Math.min(12,this.stats.oracle?.hits??0)*370;
     const targetBaseline = isClimax
       ? 28600
       : Math.round(620 + Math.pow(this.stats.heat, 1.75) * 6 + actBonus);

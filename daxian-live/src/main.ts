@@ -395,8 +395,8 @@ class DaxianLiveApp {
               <span>👥</span>
               <span id="viewerCount">617</span>
             </button>
-            <button type="button" class="hud-pill" id="queueBadgeBtn" title="算命馆">
-              <span>🎙️ 算卦</span>
+            <button type="button" class="hud-pill" id="queueBadgeBtn" title="直播档案">
+              <span>直播档案</span>
               <span id="queueCount" hidden>0</span>
             </button>
             <button type="button" class="hud-pill hud-icon-btn guide-q-btn" id="guideBtn" title="直播间玩法说明" aria-label="玩法说明">?</button>
@@ -485,7 +485,7 @@ class DaxianLiveApp {
 
             <div class="ig-section">
               <div class="ig-list">
-                <div class="ig-row"><b>☯ 算命馆：</b>点接麦，等指针转到金色区再锁定。选满后揭晓，六卦就能去圣诞旅行。</div>
+                <div class="ig-row"><b>算命馆：</b>点接麦，等指针转到金色区再锁定。金丹开始，内外两针要同时进入各自的亮区。完成九卦可去圣诞旅行。</div>
                 <div class="ig-row"><b>📜 谭道友接梗：</b>他是榜一兼场控，陪你斗嘴、考盲猜、玩正反猜猪；破行规时顶部会出现轻提醒条让你处置他。</div>
               </div>
             </div>
@@ -776,7 +776,7 @@ class DaxianLiveApp {
     document.getElementById('preliveOverlay')!.classList.add('hidden');
     this.studio.setLive(true);
     this.sim.startBroadcast(useSaved);
-    this.oracle ??= new Oracle(this.shell,this.sim,i=>{
+    this.oracle ??= new Oracle(this.shell,this.sim,()=>this.studio.captionPlaying,i=>{
       const a=this.sound;
       [()=>a.playWoodFlip(),()=>a.playCupClink(),()=>a.playStarChime(),()=>a.playMicRing(),()=>a.playPop(),()=>a.playShakerRattle(),()=>a.playChristmasChime()][i]()
     },(hit,rare)=>{
@@ -932,7 +932,7 @@ class DaxianLiveApp {
       this.renderQueueDrawer();
       this.drawerBackdrop.classList.remove('hidden');
     };
-    this.queueBadgeBtn.addEventListener('click', ()=>this.oracle?.open());
+    this.queueBadgeBtn.addEventListener('click', openQueueDrawer);
     document.getElementById('viewerPill')!.addEventListener('click', openQueueDrawer);
 
     document.getElementById('closeDrawerBtn')!.addEventListener('click', () => {
@@ -1193,7 +1193,7 @@ class DaxianLiveApp {
       </div>
     `;
     // Keep at most 2 simultaneous gift banners so left sky stays clean
-    while (this.giftStackEl.children.length >= 2) {
+    while (this.giftStackEl.children.length >= (this.sim.casting?1:2)) {
       this.giftStackEl.firstElementChild?.remove();
     }
     this.giftStackEl.appendChild(el);
@@ -1985,7 +1985,7 @@ class DaxianLiveApp {
         ${
           tanOnMic
             ? '<button type="button" class="tan-act-btn danger" data-tan-act="kick_mic">👢 一脚踢下连麦席</button>'
-            : '<button type="button" class="tan-act-btn gold" data-tan-invite="tan_blind_test">☯ 进算命馆</button>'
+            : '<button type="button" class="tan-act-btn gold" data-tan-invite="tan_blind_test">进算命馆</button>'
         }
         <button type="button" class="tan-act-btn gold" data-tan-act="talisman_seal">
           🟡 ${this.sim.stats.latestTalismanUrl ? '亲笔灵符贴脸封印' : '画张符贴他脑门'}
@@ -2103,7 +2103,7 @@ class DaxianLiveApp {
             : !this.sim.stats.finaleChapter.journeyCompleted
             ? `<div style="margin-top:8px;font-size:11.5px;color:rgba(255,226,170,0.62);text-align:center">当前：${
                 PHASE_LABELS[this.sim.stats.phase]
-              } · 完成六卦就能出发</div>`
+              } · 完成九卦就能出发</div>`
             : ''
         }
       `
