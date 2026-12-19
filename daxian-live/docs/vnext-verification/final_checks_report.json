@@ -1,0 +1,79 @@
+{
+  "bicker_and_3_new_side_quests": {
+    "bicker_ok": true,
+    "bicker_pills": 2,
+    "gift_box_ok": true,
+    "choice_divine_ok": true,
+    "reverse_quiz_ok": true,
+    "errors": [],
+    "http_fail": [],
+    "api_chat": []
+  },
+  "act8_and_v4_act1_act2": {
+    "unlocked_btn": 1,
+    "entered_v4": true,
+    "act1_to_act2": false,
+    "errors": [],
+    "http_fail": [],
+    "api_chat": []
+  },
+  "v4_acts_3_to_7": {
+    "act3_swiss": {
+      "extra": {
+        "overlay_mounted": true
+      },
+      "errors": [],
+      "http_fail": [],
+      "api_chat": []
+    },
+    "act4_alps_cabin": {
+      "extra": {
+        "overlay_mounted": true
+      },
+      "errors": [],
+      "http_fail": [],
+      "api_chat": []
+    },
+    "act5_particles": {
+      "extra": {
+        "overlay_mounted": true,
+        "canvas_count": 1
+      },
+      "errors": [],
+      "http_fail": [],
+      "api_chat": []
+    },
+    "act6_bloom": {
+      "extra": {
+        "overlay_mounted": true
+      },
+      "errors": [
+        "console.error: Failed to load resource: the server responded with a status of 404 (File not found)"
+      ],
+      "http_fail": [
+        "404 http://127.0.0.1:41491/daxian-live-preview/assets/v56b/alpine_snow_tall.webp"
+      ],
+      "api_chat": []
+    },
+    "act7_signoff": {
+      "extra": {
+        "overlay_mounted": true,
+        "signed_off_clicked": true,
+        "returned_to_studio": false
+      },
+      "errors": [
+        "console.error: Failed to load resource: the server responded with a status of 404 (File not found)"
+      ],
+      "http_fail": [
+        "404 http://127.0.0.1:41491/daxian-live-preview/assets/v56b/alpine_tall.webp"
+      ],
+      "api_chat": []
+    }
+  },
+  "legacy_and_asset_fallback": {
+    "fallback_banner_visible": true,
+    "legacy_no_pause_ui": false,
+    "pageerrors": [],
+    "api_chat": []
+  }
+}

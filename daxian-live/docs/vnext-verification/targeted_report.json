@@ -1,0 +1,40 @@
+{
+  "act1_to_act2": {
+    "has_warp": true,
+    "act1_to_act2": false,
+    "errors": [],
+    "http_fail": [],
+    "api_chat": []
+  },
+  "act6_mobile": {
+    "overlay_mounted": true,
+    "errors": [],
+    "http_fail": [],
+    "api_chat": []
+  },
+  "act6_desktop": {
+    "overlay_mounted": true,
+    "errors": [],
+    "http_fail": [],
+    "api_chat": []
+  },
+  "act7_signed_off_return": {
+    "returned_to_studio": false,
+    "queue_world_btn": 0,
+    "errors": [],
+    "http_fail": [],
+    "api_chat": []
+  },
+  "act7_desktop": {
+    "overlay_mounted": true,
+    "errors": [],
+    "http_fail": [],
+    "api_chat": []
+  },
+  "fallback_and_buttons": {
+    "banner_visible": true,
+    "pause_toggle_buttons": 0,
+    "pageerrors": [],
+    "api_chat": []
+  }
+}

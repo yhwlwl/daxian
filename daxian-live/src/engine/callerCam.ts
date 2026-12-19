@@ -283,10 +283,10 @@ export class CallerCamRenderer {
       (c.turns > 0 || (c.discoveredClues && c.discoveredClues.length > 0) || c.roommateSpeakingUntil);
     if (roommateActive && this.roommateImg) {
       const speakingNow = Boolean(c.roommateSpeakingUntil && Date.now() < c.roommateSpeakingUntil);
-      const rw = speakingNow ? 96 : 74;
-      const rh = speakingNow ? 114 : 88;
+      const rw = speakingNow ? 94 : 72;
+      const rh = speakingNow ? 112 : 86;
       const rx = w - rw - 8;
-      const ry = h - rh - 34;
+      const ry = h - rh - 54;
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.55)';
       ctx.shadowBlur = 10;

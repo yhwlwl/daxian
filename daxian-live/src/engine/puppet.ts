@@ -88,6 +88,7 @@ export class LiveStudioRenderer {
   private ctx: CanvasRenderingContext2D;
   private images: Record<string, HTMLImageElement> = {};
   private failedAssetKeys = new Set<string>();
+  private pendingAssetFailures: string[] = [];
   private coreAssetsDone = false;
   private rafId = 0;
   private lastTime = 0;
@@ -268,26 +269,28 @@ export class LiveStudioRenderer {
     };
 
     let coreRemaining = Object.keys(coreFiles).length;
+    const finishCoreCheck = () => {
+      this.coreAssetsDone = true;
+      const coreFails = Object.keys(coreFiles).filter((k) => this.failedAssetKeys.has(k));
+      if (coreFails.length > 0) {
+        this.pendingAssetFailures = coreFails;
+        this.onAssetFailure?.(coreFails);
+      }
+    };
     const loadMap = (map: Record<string, string>, isCore: boolean) => {
       for (const [key, filename] of Object.entries(map)) {
         const img = new Image();
         img.onload = () => {
           if (isCore) {
             coreRemaining--;
-            if (coreRemaining <= 0) this.coreAssetsDone = true;
+            if (coreRemaining <= 0) finishCoreCheck();
           }
         };
         img.onerror = () => {
           this.failedAssetKeys.add(key);
           if (isCore) {
             coreRemaining--;
-            if (coreRemaining <= 0) {
-              this.coreAssetsDone = true;
-              const coreFails = Object.keys(coreFiles).filter((k) => this.failedAssetKeys.has(k));
-              if (coreFails.length > 0) {
-                this.onAssetFailure?.(coreFails);
-              }
-            }
+            if (coreRemaining <= 0) finishCoreCheck();
           }
         };
         img.src = base + filename;
@@ -297,6 +300,13 @@ export class LiveStudioRenderer {
 
     loadMap(coreFiles, true);
     loadMap(optionalFiles, false);
+  }
+
+  public setOnAssetFailure(cb: (failedKeys: string[]) => void): void {
+    this.onAssetFailure = cb;
+    if (this.pendingAssetFailures.length > 0) {
+      cb(this.pendingAssetFailures);
+    }
   }
 
   public start(): void {
@@ -323,7 +333,7 @@ export class LiveStudioRenderer {
   }
 
   public setReservedBottom(px: number): void {
-    const clamped = Math.max(140, Math.min(360, Math.round(px)));
+    const clamped = Math.max(140, Math.min(420, Math.round(px)));
     if (Math.abs(clamped - this.reservedBottomPx) > 2) {
       this.reservedBottomPx = clamped;
       this.resize();

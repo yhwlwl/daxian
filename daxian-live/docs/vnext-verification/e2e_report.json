@@ -1,0 +1,135 @@
+{
+  "scenarios": {
+    "A_smoke": [
+      {
+        "label": "root_390x844",
+        "errors": [],
+        "http_fail": [],
+        "api_chat": [],
+        "has_mode_toggle": false,
+        "metrics": {
+          "vw": 390,
+          "vh": 844,
+          "hudMaxRight": 384,
+          "inputFont": 16,
+          "inputVisible": true
+        }
+      },
+      {
+        "label": "subpath_slash_390x844",
+        "errors": [],
+        "http_fail": [],
+        "api_chat": [],
+        "has_mode_toggle": false,
+        "metrics": {
+          "vw": 390,
+          "vh": 844,
+          "hudMaxRight": 384,
+          "inputFont": 16,
+          "inputVisible": true
+        }
+      },
+      {
+        "label": "subpath_noslash_390x844",
+        "errors": [],
+        "http_fail": [],
+        "api_chat": [],
+        "has_mode_toggle": false,
+        "metrics": {
+          "vw": 390,
+          "vh": 844,
+          "hudMaxRight": 384,
+          "inputFont": 16,
+          "inputVisible": true
+        }
+      },
+      {
+        "label": "iphone15_393x852",
+        "errors": [],
+        "http_fail": [],
+        "api_chat": [],
+        "has_mode_toggle": false,
+        "metrics": {
+          "vw": 393,
+          "vh": 852,
+          "hudMaxRight": 387,
+          "inputFont": 16,
+          "inputVisible": true
+        }
+      },
+      {
+        "label": "se_375x667",
+        "errors": [],
+        "http_fail": [],
+        "api_chat": [],
+        "has_mode_toggle": false,
+        "metrics": {
+          "vw": 375,
+          "vh": 667,
+          "hudMaxRight": 369,
+          "inputFont": 16,
+          "inputVisible": true
+        }
+      },
+      {
+        "label": "promax_430x932",
+        "errors": [],
+        "http_fail": [],
+        "api_chat": [],
+        "has_mode_toggle": false,
+        "metrics": {
+          "vw": 430,
+          "vh": 932,
+          "hudMaxRight": 420,
+          "inputFont": 16,
+          "inputVisible": true
+        }
+      },
+      {
+        "label": "desktop_1280x900",
+        "errors": [],
+        "http_fail": [],
+        "api_chat": [],
+        "has_mode_toggle": false,
+        "metrics": {
+          "vw": 1280,
+          "vh": 900,
+          "hudMaxRight": 870,
+          "inputFont": 16,
+          "inputVisible": true
+        }
+      }
+    ],
+    "B_mainline_v4": {
+      "premature_finale_btn": 0,
+      "accepted_fish": true,
+      "fish_has_exhaustive_colors": false,
+      "clue_opened": true,
+      "fish_blocked_empty": true,
+      "accepted_skeptic": false,
+      "accepted_tan_blind": true,
+      "reverse_piggy_finished": true,
+      "accepted_bicker": false,
+      "bicker_dual_pills": 0,
+      "tan_punished": true,
+      "unlocked_finale_btn": 0,
+      "entered_v4": false,
+      "v4_act1_to_act2_ok": false,
+      "errors": [],
+      "http_fail": [],
+      "api_chat": []
+    },
+    "B2_v4_acts": {},
+    "C_freeplay_edge": {
+      "dismissed_cue": false,
+      "reloaded_cleanly": true,
+      "legacy_payload": true,
+      "legacy_no_pause_ui": true,
+      "fallback_banner_visible": false,
+      "errors": [],
+      "http_fail": [],
+      "api_chat": [],
+      "fallback_pageerrors": []
+    }
+  }
+}

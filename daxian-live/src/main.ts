@@ -149,10 +149,10 @@ class DaxianLiveApp {
     const base = document.baseURI;
     const vars: Record<string, string> = {
       '--bg-studio-cutout': './assets/studio_bg_cutout.png',
-      '--bg-alpine-snow-tall': './assets/v56b/alpine_snow_tall.webp',
-      '--bg-alpine-snow-wide': './assets/v56b/alpine_snow_wide.webp',
-      '--bg-alpine-tall': './assets/v56b/alpine_tall.webp',
-      '--bg-alpine-wide': './assets/v56b/alpine_wide.webp',
+      '--bg-alpine-snow-tall': './assets/v56b/tallSnow.webp',
+      '--bg-alpine-snow-wide': './assets/v56b/wideSnow.webp',
+      '--bg-alpine-tall': './assets/v56b/tall.webp',
+      '--bg-alpine-wide': './assets/v56b/wide.webp',
     };
     const rootStyle = document.documentElement.style;
     for (const [k, rel] of Object.entries(vars)) {
@@ -680,9 +680,9 @@ class DaxianLiveApp {
       onSound: (sfx) => this.playSfx(sfx),
     });
 
-    this.studio.onAssetFailure = (failedKeys) => {
+    this.studio.setOnAssetFailure((failedKeys) => {
       this.showAssetFallbackBanner(failedKeys);
-    };
+    });
 
     this.studio.onInteraction = (hit) => {
       this.sound.unlock();
