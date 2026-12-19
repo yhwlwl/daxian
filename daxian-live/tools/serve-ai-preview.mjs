@@ -13,7 +13,12 @@ const origin = 'https://www.tantantan.tech';
 const port = 18731;
 const apiKey = readFileSync(join(process.env.CREDENTIALS_DIRECTORY, 'llm-api-key'), 'utf8').trim();
 if (!apiKey) throw new Error('Missing preview credential');
-const env = { LLM_API_KEY: apiKey };
+const env = {
+  LLM_API_KEY: apiKey,
+  DAXIAN_ENABLE_AI: process.env.DAXIAN_ENABLE_AI,
+  LLM_API_BASE: process.env.LLM_API_BASE,
+  LLM_MODEL: process.env.LLM_MODEL,
+};
 let day = '', used = 0, active = 0;
 const maxDaily = 240;
 const json = (res, status, body) => {
