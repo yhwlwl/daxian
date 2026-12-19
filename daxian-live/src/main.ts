@@ -1,3 +1,4 @@
+import { Oracle } from './game/oracle';
 import './styles/main.css';
 import { SoundEngine } from './engine/audio';
 import { LiveStudioRenderer } from './engine/puppet';
@@ -66,7 +67,7 @@ function giftEmoji(type: GiftBanner['giftType']): string {
 const PHASE_LABELS: Record<BroadcastStats['phase'], string> = {
   prelive: '准备开播',
   act1_opening: '第一幕 · 圣诞开播热场',
-  act2_first_call: '第二幕 · 首场连麦',
+  act2_first_call: '算命馆 · 观众连麦',
   act3_challenge: '第三幕 · 暗盒盲猜',
   act4_tan_expose: '第四幕 · 谭道友连麦',
   act5_piggy_chaos: '第五幕 · 每日猜猪',
@@ -82,6 +83,7 @@ class DaxianLiveApp {
   private root: HTMLElement;
   private shell!: HTMLElement;
   private sound = new SoundEngine();
+  private oracle?:Oracle;
   private studio!: LiveStudioRenderer;
   private sim!: BroadcastSimulation;
   private callerCam: CallerCamRenderer | null = null;
@@ -135,12 +137,86 @@ class DaxianLiveApp {
 
   constructor(root: HTMLElement) {
     this.root = root;
+    this.applySubpathCssVars();
     this.savedSession = loadSavedBroadcast();
     this.permanentWorld = loadPermanentWorld();
     this.mountDOM();
     this.initEngines();
     this.bindUIEvents();
+    this.bindViewportObservers();
     this.mountDebugPanel();
+  }
+
+  private applySubpathCssVars(): void {
+    const base = document.baseURI;
+    const vars: Record<string, string> = {
+      '--bg-studio-cutout': './assets/studio_bg_cutout.png',
+      '--bg-alpine-snow-tall': './assets/v56b/tallSnow.webp',
+      '--bg-alpine-snow-wide': './assets/v56b/wideSnow.webp',
+      '--bg-alpine-tall': './assets/v56b/tall.webp',
+      '--bg-alpine-wide': './assets/v56b/wide.webp',
+    };
+    const rootStyle = document.documentElement.style;
+    for (const [k, rel] of Object.entries(vars)) {
+      try {
+        rootStyle.setProperty(k, `url("${new URL(rel, base).href}")`);
+      } catch {
+        rootStyle.setProperty(k, `url("${rel}")`);
+      }
+    }
+  }
+
+  private showAssetFallbackBanner(failedKeys: string[]): void {
+    if (document.getElementById('assetFallbackBanner')) return;
+    const banner = document.createElement('div');
+    banner.id = 'assetFallbackBanner';
+    banner.className = 'asset-fallback-banner';
+    banner.setAttribute('role', 'alert');
+    banner.innerHTML = `
+      <span>部分直播间素材未加载（${failedKeys.length} 项），已自动切到保底画面，可继续正常互动。</span>
+      <button type="button" id="retryAssetsBtn">刷新重试</button>
+    `;
+    this.shell.appendChild(banner);
+    banner.querySelector('#retryAssetsBtn')?.addEventListener('click', () => {
+      window.location.reload();
+    });
+  }
+
+  private syncStageReservedBottom(): void {
+    const shellRect = this.shell.getBoundingClientRect();
+    const chatZone = this.shell.querySelector('.chat-zone') as HTMLElement | null;
+    if (!chatZone || shellRect.height <= 0) return;
+    const czRect = chatZone.getBoundingClientRect();
+    const occupiedFromBottom = Math.max(150, shellRect.bottom - czRect.top + 8);
+    this.studio?.setReservedBottom(occupiedFromBottom);
+  }
+
+  private bindViewportObservers(): void {
+    const chatZone = this.shell.querySelector('.chat-zone') as HTMLElement | null;
+    if (chatZone && typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => this.syncStageReservedBottom());
+      ro.observe(chatZone);
+    }
+
+    const vv = window.visualViewport;
+    const onViewportChange = () => {
+      const fullH = window.innerHeight || 844;
+      const visH = vv ? vv.height : fullH;
+      const kbOpen = fullH - visH > 120 || visH < 520;
+      this.shell.classList.toggle('keyboard-open', kbOpen);
+      if (vv && kbOpen) {
+        this.shell.style.height = `${Math.round(visH)}px`;
+      } else {
+        this.shell.style.height = '';
+      }
+      this.studio?.resize();
+      this.syncStageReservedBottom();
+    };
+    if (vv) {
+      vv.addEventListener('resize', onViewportChange);
+      vv.addEventListener('scroll', onViewportChange);
+    }
+    window.addEventListener('resize', () => this.syncStageReservedBottom());
   }
 
   private mountDebugPanel(): void {
@@ -171,7 +247,7 @@ class DaxianLiveApp {
       }
     }
     this.shell.dataset.preview=chapter;
-    this.openV4Story(progress, chapter === 'act5_tree' ? 'tree' : chapter === 'act5_constellation' ? 'constellation' : chapter === 'act5_galaxy' ? 'galaxy' : undefined);
+    this.openV4Story(progress, chapter === 'act5_tree'?'tree':chapter === 'act5_galaxy'?'galaxy':chapter === 'act5_constellation' ? 'constellation' : undefined);
     if(chapter.startsWith('end')) this.shell.querySelector<HTMLButtonElement>('#a7FormalSignOffBtn')?.dispatchEvent(new MouseEvent('click'));
     this.debugPanel?.setActive(chapter);
   }
@@ -206,9 +282,7 @@ class DaxianLiveApp {
       act3_train_arrival: 'act3_swiss',
       act4_snowball: 'act4_alps_cabin',
       act4_cabin: 'act4_alps_cabin',
-      act5_galaxy: 'act5_particles',
-      act5_constellation: 'act5_particles',
-      act5_tree: 'act5_particles',
+      act5_tree:'act5_particles',act5_galaxy:'act5_particles',act5_constellation: 'act5_particles',
       act6_bloom: 'act6_bloom',
       act7_world: 'act7_signoff',
       cabin_fire: 'act4_alps_cabin',
@@ -321,9 +395,9 @@ class DaxianLiveApp {
               <span>👥</span>
               <span id="viewerCount">617</span>
             </button>
-            <button type="button" class="hud-pill" id="queueBadgeBtn" title="候麦席与直播战报">
-              <span>🎙️ 候麦</span>
-              <span id="queueCount">0</span>
+            <button type="button" class="hud-pill" id="queueBadgeBtn" title="算命馆">
+              <span>🎙️ 算卦</span>
+              <span id="queueCount" hidden>0</span>
             </button>
             <button type="button" class="hud-pill hud-icon-btn guide-q-btn" id="guideBtn" title="直播间玩法说明" aria-label="玩法说明">?</button>
             <button type="button" class="hud-pill hud-icon-btn" id="muteBtn" aria-label="静音切换">🔊</button>
@@ -352,6 +426,7 @@ class DaxianLiveApp {
           <button type="button" class="quick-chip" data-say="行规我定的，只能我叫你道友。">📜 提醒行规</button>
           <button type="button" class="quick-chip" data-say="谢谢大哥的超级火箭，祝明年发大财。">🚀 感谢火箭</button>
           <button type="button" class="quick-chip" data-action="draw">🖌️ 亲手画符</button>
+          <button type="button" class="quick-chip" data-action="seal_piggy">🟡 给小红猪贴符</button>
           <button type="button" class="quick-chip" data-action="piggy">🐷 每日猜猪</button>
         </div>
 
@@ -362,7 +437,7 @@ class DaxianLiveApp {
               type="text"
               class="chat-input"
               id="chatInput"
-              placeholder="打字聊天 / 凭感觉猜答案…"
+              placeholder="和直播间聊两句…"
               autocomplete="off"
               maxlength="96"
             />
@@ -376,7 +451,7 @@ class DaxianLiveApp {
         <div class="drawer-backdrop hidden" id="drawerBackdrop">
           <div class="drawer-sheet" id="drawerSheet">
             <div class="drawer-head">
-              <div class="drawer-title" id="drawerTitle">🎙️ 候麦席与直播间档案</div>
+              <div class="drawer-title" id="drawerTitle">🎙️ 直播间档案</div>
               <button type="button" class="icon-close-btn" id="closeDrawerBtn" aria-label="关闭抽屉">✕</button>
             </div>
             <div class="drawer-body" id="drawerContent"></div>
@@ -404,14 +479,14 @@ class DaxianLiveApp {
                 <div class="ig-prop-pill"><span>🖌️</span><b>毛笔</b> 亲手画符</div>
                 <div class="ig-prop-pill"><span>🪵</span><b>木牌</b> 翻面换规矩</div>
                 <div class="ig-prop-pill"><span>🔮</span><b>水晶球</b> 长按施法</div>
-                <div class="ig-prop-pill"><span>🐷</span><b>墨镜猪</b> 每日猜猪</div>
+                <div class="ig-prop-pill"><span>🐷</span><b>墨镜猪</b> 正反猜猪</div>
               </div>
             </div>
 
             <div class="ig-section">
               <div class="ig-list">
-                <div class="ig-row"><b>🎙️ 自由瞎猜连麦：</b>顶部弹申请时点「接麦」，直接凭感觉猜颜色、猜盒子、断家务事，猜错了随时改口，不想猜也能点「直接揭晓」。</div>
-                <div class="ig-row"><b>📜 谭道友接梗：</b>他是榜一兼场控，平时陪着斗嘴吐槽；真不小心破了行规时，顶部会出现轻提醒条让你回应他。</div>
+                <div class="ig-row"><b>☯ 算命馆：</b>点接麦，等指针转到金色区再锁定。选满后揭晓，六卦就能去圣诞旅行。</div>
+                <div class="ig-row"><b>📜 谭道友接梗：</b>他是榜一兼场控，陪你斗嘴、考盲猜、玩正反猜猪；破行规时顶部会出现轻提醒条让你处置他。</div>
               </div>
             </div>
 
@@ -518,7 +593,9 @@ class DaxianLiveApp {
       },
       onWindowChange: (scene, instant) => {
         this.studio.setWindowScene(scene, instant);
-        if (scene === 'snow' || scene === 'alps_finale' || scene === 'la_sunset') {
+        if (scene === 'clearing') {
+          this.sound.softenRainAmbience();
+        } else if (scene === 'snow' || scene === 'alps_finale' || scene === 'la_sunset') {
           this.sound.stopRainAmbience();
         }
       },
@@ -572,6 +649,7 @@ class DaxianLiveApp {
         this.renderCallerDialogueCard(caller);
         this.renderCallerContextBar(caller);
         if (this.clueOpen && caller) this.renderCluePopover(caller);
+        requestAnimationFrame(() => this.syncStageReservedBottom());
       },
       onCallerReveal: (caller, result) => {
         this.currentCaller = caller;
@@ -581,6 +659,7 @@ class DaxianLiveApp {
         this.renderCallerPiP(caller);
         this.renderCallerDialogueCard(caller);
         this.renderCallerContextBar(caller);
+        requestAnimationFrame(() => this.syncStageReservedBottom());
       },
       onEmptyRevealPrompt: () => {
         // Free-flow caller mode never blocks reveal with an empty-prompt modal
@@ -598,7 +677,13 @@ class DaxianLiveApp {
       },
       onShowSouvenir: () => this.openSouvenirModal(),
       onSignModeChange: (mode) => this.studio.setSignMode(mode),
+      onTalismanFly: (target, dataUrl) => this.studio.triggerTalismanFly(target, dataUrl),
+      onSealDeskPiggy: (dataUrl) => this.studio.sealDeskPiggy(dataUrl),
       onSound: (sfx) => this.playSfx(sfx),
+    });
+
+    this.studio.setOnAssetFailure((failedKeys) => {
+      this.showAssetFallbackBanner(failedKeys);
     });
 
     this.studio.onInteraction = (hit) => {
@@ -691,12 +776,17 @@ class DaxianLiveApp {
     document.getElementById('preliveOverlay')!.classList.add('hidden');
     this.studio.setLive(true);
     this.sim.startBroadcast(useSaved);
+    this.oracle ??= new Oracle(this.shell,this.sim,i=>{
+      const a=this.sound;
+      [()=>a.playWoodFlip(),()=>a.playCupClink(),()=>a.playStarChime(),()=>a.playMicRing(),()=>a.playPop(),()=>a.playShakerRattle(),()=>a.playChristmasChime()][i]()
+    },(hit,rare)=>{
+      this.studio.triggerMood(hit?'celebrate':'shock',1.4)
+      if(hit)this.studio.spawnLikeHeart(rare?18:4)
+    });
     if (useSaved?.stats.latestTalismanUrl) {
       this.studio.showHeldTalisman(useSaved.stats.latestTalismanUrl, 4.5);
     }
-    if (!resume) {
-      this.showIntroGuide();
-    }
+    requestAnimationFrame(() => this.syncStageReservedBottom());
   }
 
   private showIntroGuide(): void {
@@ -754,6 +844,7 @@ class DaxianLiveApp {
               this.activeV4?.destroy();
               this.activeV4 = null;
               this.sim.returnToStudioAfterV4();
+              this.oracle?.home();
               this.renderTopBanner();
             },
             onRestartStory: () => {
@@ -783,6 +874,9 @@ class DaxianLiveApp {
       if (e.target === this.introGuideModal) this.hideIntroGuide();
     });
 
+    this.chatInput.addEventListener('focus', () => this.sim?.notifyUserTyping());
+    this.chatInput.addEventListener('input', () => this.sim?.notifyUserTyping());
+
     document.getElementById('chatForm')!.addEventListener('submit', (e) => {
       e.preventDefault();
       this.sound.unlock();
@@ -806,6 +900,8 @@ class DaxianLiveApp {
       this.quickPopover.classList.add('hidden');
       if (btn.dataset.action === 'draw') {
         this.openTalismanDrawer('normal');
+      } else if (btn.dataset.action === 'seal_piggy') {
+        this.sim.sealDeskPiggyWithTalisman();
       } else if (btn.dataset.action === 'piggy') {
         this.openPiggyGame(this.sim.getPausedPiggy());
       } else if (btn.dataset.say) {
@@ -836,7 +932,7 @@ class DaxianLiveApp {
       this.renderQueueDrawer();
       this.drawerBackdrop.classList.remove('hidden');
     };
-    this.queueBadgeBtn.addEventListener('click', openQueueDrawer);
+    this.queueBadgeBtn.addEventListener('click', ()=>this.oracle?.open());
     document.getElementById('viewerPill')!.addEventListener('click', openQueueDrawer);
 
     document.getElementById('closeDrawerBtn')!.addEventListener('click', () => {
@@ -943,16 +1039,7 @@ class DaxianLiveApp {
       return;
     }
 
-    if (this.sim?.isStudioPaused() && !this.currentCaller) {
-      this.topBannerSlot.innerHTML = '<div class="studio-resume"><button type="button" class="v-btn ghost" data-resume-guide>接着播 ›</button></div>';
-      this.topBannerSlot.querySelector('[data-resume-guide]')?.addEventListener('click', () => {
-        this.sim.setStudioPaused(false);
-        this.renderTopBanner();
-      });
-      return;
-    }
-
-    // Priority 2: Persistent Tan Stage-Manager Guide (including Act 2 first-call left-aligned guide!)
+    // Priority 2: Light Natural Guide Banner (non-intrusive, dismissible anytime!)
     if (this.currentCue) {
       const isCallGuide = !!this.currentCaller && this.currentCue.id.startsWith('guide-fish-');
       if (!this.currentCaller || isCallGuide) {
@@ -961,7 +1048,7 @@ class DaxianLiveApp {
       }
     }
 
-    // Priority 3: Mic Request Toast (when idle & no persistent guide already owns the lane)
+    // Priority 3: Mic Request Toast (when idle & no guide already owns the lane)
     if (this.currentToast && !this.currentCaller) {
       const req = this.currentToast;
       this.topBannerSlot.innerHTML = `
@@ -1017,19 +1104,16 @@ class DaxianLiveApp {
           ${
             !persistent
               ? `<button type="button" class="v-btn ghost" data-cue-close="1" aria-label="收起">✕</button>`
-              : card.id.startsWith('guide-') && !this.currentCaller
-              ? `<button type="button" class="v-btn ghost" data-explore-studio>先玩会儿</button>`
               : ''
           }
         </div>
       </div>
     `;
-    this.topBannerSlot.querySelector('[data-explore-studio]')?.addEventListener('click', () => {
-      this.sim.setStudioPaused(true);
-      this.renderTopBanner();
-    });
     this.topBannerSlot.querySelector('[data-cue-close]')?.addEventListener('click', () => {
       this.currentCue = null;
+      if (card.id.startsWith('guide-')) {
+        this.sim.deferCurrentGuide();
+      }
       this.renderTopBanner();
     });
     this.topBannerSlot.querySelector('[data-cue-cta]')?.addEventListener('click', () => {
@@ -1069,7 +1153,16 @@ class DaxianLiveApp {
       : '';
     item.innerHTML = `${badgeHtml}<span class="chat-sender">${this.escapeHtml(
       msg.sender
-    )}:</span><span class="chat-text">${this.escapeHtml(msg.text)}</span>`;
+    )}:</span><span class="chat-text">${this.escapeHtml(msg.text)}</span>${
+      msg.isTan ? '<span class="tan-tap-hint">⚖️</span>' : ''
+    }`;
+    if (msg.isTan) {
+      item.title = '点击处置或互动谭道友';
+      item.addEventListener('click', () => {
+        this.sound.unlock();
+        this.openTanActionMenu();
+      });
+    }
     this.chatListEl.appendChild(item);
 
     while (this.chatListEl.children.length > 46) {
@@ -1147,6 +1240,12 @@ class DaxianLiveApp {
       const camCanvas = this.pipSlot.querySelector('.caller-pip-canvas') as HTMLCanvasElement;
       this.callerCam = new CallerCamRenderer(camCanvas);
       this.callerCam.start();
+      if (isTan) {
+        this.pipSlot.querySelector('#pipVideoClick')?.addEventListener('click', () => {
+          this.sound.unlock();
+          this.openTanActionMenu();
+        });
+      }
     }
 
     this.callerCam?.setCaller(caller, this.currentTan);
@@ -1178,9 +1277,16 @@ class DaxianLiveApp {
         (caller.id === 'fish' ||
           caller.id === 'tan_blind_test' ||
           caller.id === 'skeptic' ||
-          caller.id === 'bicker')
+          caller.id === 'bicker' ||
+          caller.id === 'gift_box')
       ) {
-        btns.push('<button type="button" class="pip-btn gold" data-pip="reveal">直接揭晓</button>');
+        const revealBtnLabel =
+          caller.id === 'gift_box'
+            ? '拆箱揭晓'
+            : caller.id === 'skeptic'
+            ? '开盖揭晓'
+            : '揭晓答案';
+        btns.push(`<button type="button" class="pip-btn gold" data-pip="reveal">${revealBtnLabel}</button>`);
       } else if (caller.id === 'tan_piggy_duel' && !this.activePiggy) {
         btns.push('<button type="button" class="pip-btn gold" data-pip="piggy">开盒</button>');
       }
@@ -1220,11 +1326,25 @@ class DaxianLiveApp {
     const shouldPulse = spokenKey !== this.lastSpokenKey;
     this.lastSpokenKey = spokenKey;
 
+    const clueBtn =
+      caller.discoveredClues.length > 0
+        ? `<button type="button" class="cdc-mini-btn" data-cdc-clues="1">📋 线索 (${caller.discoveredClues.length})</button>`
+        : '';
+
     const revealPill =
       caller.resolved && caller.revealResult
         ? `<button type="button" class="cdc-mini-btn gold" data-cdc-reopen-reveal="1">${this.escapeHtml(
             caller.revealResult.title
           )} · 明细</button>`
+        : '';
+
+    const roommateLive = Boolean(caller.roommateSpeakingUntil && caller.roommateSpeakingUntil > Date.now());
+    const dualSpeakersHtml =
+      caller.id === 'bicker'
+        ? `<div class="cdc-dual-speakers">
+             <span class="cdc-speaker-pill${!roommateLive ? ' is-live' : ''}">🍊 熬夜冠军小王</span>
+             <span class="cdc-speaker-pill${roommateLive ? ' is-live' : ''}">🕶️ 物理课代表·室友</span>
+           </div>`
         : '';
 
     this.callerDialogueCard.className = `caller-dialogue-card${isTan ? ' is-tan' : ''}`;
@@ -1235,11 +1355,24 @@ class DaxianLiveApp {
           <span class="cdc-name">${this.escapeHtml(caller.name)}</span>
         </div>
         <div class="cdc-head-actions">
+          ${clueBtn}
           ${revealPill}
         </div>
       </div>
+      ${dualSpeakersHtml}
       <div class="cdc-speech${shouldPulse ? ' pulse' : ''}">${this.escapeHtml(caller.lastLine)}</div>
     `;
+
+    this.callerDialogueCard.querySelector('[data-cdc-clues]')?.addEventListener('click', () => {
+      this.clueOpen = !this.clueOpen;
+      if (this.clueOpen) {
+        this.quickPopover.classList.add('hidden');
+        this.renderCluePopover(caller);
+        this.cluePopover.classList.remove('hidden');
+      } else {
+        this.cluePopover.classList.add('hidden');
+      }
+    });
 
     this.callerDialogueCard.querySelector('[data-cdc-reopen-reveal]')?.addEventListener('click', () => {
       if (caller.revealResult) this.showRevealSpotlight(caller, caller.revealResult);
@@ -1248,7 +1381,7 @@ class DaxianLiveApp {
 
   /**
    * Compact single-row Active Caller Context Strip:
-   * Direct blind-guess chips +「直接揭晓」or relaxed post-reveal riff chips (never replaces free typing!).
+   * Natural probe & investigation chips (NEVER exhaustive mechanical answer lists!) + Reveal CTA.
    */
   private renderCallerContextBar(caller: ActiveCallerState | null): void {
     if (!caller) {
@@ -1266,6 +1399,11 @@ class DaxianLiveApp {
         if (picked.length > 0) {
           parts.push(`<span class="ctx-pill status">已猜：${this.escapeHtml(picked.join(' · '))}</span>`);
         }
+      } else if (caller.id === 'tan_blind_test') {
+        const picked = [g.postureLabel, g.facingLabel, g.activityLabel].filter(Boolean);
+        if (picked.length > 0) {
+          parts.push(`<span class="ctx-pill status">已猜(${picked.length}/3)：${this.escapeHtml(picked.join(' · '))}</span>`);
+        }
       } else if (caller.id === 'skeptic') {
         const guessTxt = g.itemLabel || g.freeItemText || g.freeGuessText;
         if (guessTxt) {
@@ -1275,6 +1413,11 @@ class DaxianLiveApp {
         const guessTxt = g.culpritLabel || g.freeGuessText;
         if (guessTxt) {
           parts.push(`<span class="ctx-pill status">先怀疑：${this.escapeHtml(guessTxt)}</span>`);
+        }
+      } else if (caller.id === 'gift_box') {
+        const guessTxt = g.giftItemLabel || g.freeItemText || g.freeGuessText;
+        if (guessTxt) {
+          parts.push(`<span class="ctx-pill status">已猜：${this.escapeHtml(guessTxt)}</span>`);
         }
       }
     }
@@ -1286,33 +1429,68 @@ class DaxianLiveApp {
         );
       }
     } else if (!caller.resolved) {
-      const quickPrompts: Array<{ label: string; say: string }> =
-        caller.id === 'fish'
-          ? [
-              { label: '奶白色', say: '我猜你穿的是奶白色' },
-              { label: '绿色', say: '我猜你穿的是绿色' },
-              { label: '深蓝色', say: '我猜你穿的是深蓝色' },
-              { label: '红色', say: '我猜你穿的是红色' },
-            ]
-          : caller.id === 'skeptic'
-          ? [
-              { label: '热红酒', say: '我猜盒子里是热红酒' },
-              { label: '冰美式', say: '我猜盒子里是冰美式' },
-              { label: '螺蛳粉', say: '我猜盒子里是螺蛳粉' },
-              { label: '空杯', say: '我猜盒子里是空的' },
-            ]
-          : caller.id === 'bicker'
-          ? [
-              { label: '室友偷吃', say: '我猜是室友偷吃的' },
-              { label: '自己梦游', say: '我猜是他自己梦游吃的' },
-              { label: '窗台野猫', say: '我猜是窗台野猫偷吃的' },
-            ]
-          : caller.id === 'worker'
-          ? [
-              { label: '断：中特等奖', say: '今晚稳了，特等奖有戏。' },
-              { label: '断：喜提大饼', say: '八成是老板画大饼😂' },
-            ]
-          : [];
+      let quickPrompts: Array<{ label: string; say: string }> = [];
+      if (caller.id === 'fish') {
+        quickPrompts = [
+          { label: '问衣服材质', say: '你身上穿的是啥材质和款式呀？' },
+          { label: '问姿势/家具', say: '你现在怎么坐着，窝在哪儿呢？' },
+          { label: '问光线背景', say: '屋里光线咋样，背后是啥？' },
+        ];
+      } else if (caller.id === 'tan_blind_test') {
+        quickPrompts = [
+          { label: '问姿势', say: '你现在怎么坐着的呀？' },
+          { label: '问朝向光线', say: '镜头朝哪边，旁边啥光？' },
+          { label: '问手里动静', say: '手里在偷偷干嘛呢，有啥声音？' },
+        ];
+      } else if (caller.id === 'skeptic') {
+        quickPrompts = [
+          { label: '摇一摇听声', say: '你摇一摇保温杯，听听啥声音？' },
+          { label: '闻闻气味', say: '凑近杯口闻闻有啥味儿？' },
+          { label: '摸冷热分量', say: '摸摸杯身冷的热的，重不重？' },
+        ];
+      } else if (caller.id === 'bicker') {
+        quickPrompts = [
+          { label: '查垃圾桶', say: '垃圾桶里有没有橘子皮？' },
+          { label: '看窗台', say: '窗台和纱窗开着没？' },
+          { label: '听室友辩解', say: '让室友说两句，他昨晚干嘛去了？' },
+        ];
+      } else if (caller.id === 'gift_box') {
+        quickPrompts = [
+          { label: '晃盒听声', say: '晃一晃礼盒听听啥动静？' },
+          { label: '问分量形状', say: '盒子里多重，摸着啥形状？' },
+          { label: '闻闻气味', say: '凑近闻闻有啥味道？' },
+        ];
+      } else if (caller.id === 'choice_divine' && caller.choiceDivineSecret) {
+        const s = caller.choiceDivineSecret;
+        quickPrompts = [
+          { label: `选：${s.optionA.label}`, say: `选${s.optionA.label}` },
+          { label: `选：${s.optionB.label}`, say: `选${s.optionB.label}` },
+        ];
+      } else if (caller.id === 'reverse_quiz' && caller.reverseQuizSecret) {
+        if (!caller.reverseHiddenItem) {
+          quickPrompts = caller.reverseQuizSecret.options.map((opt) => ({
+            label: `藏：${opt.emoji}${opt.label}`,
+            say: `我藏的是${opt.label}`,
+          }));
+        } else {
+          quickPrompts = [
+            { label: '提示：热乎能吃', say: '给个提示：是热乎能吃的！' },
+            { label: '提示：桌面法器', say: '给个提示：是桌面摆件法器，不能吃！' },
+            { label: '让他直接猜', say: '不剧透了，你直接猜！' },
+          ];
+        }
+      } else if (caller.id === 'worker') {
+        quickPrompts = [
+          { label: '断：中特等奖', say: '今晚稳了，特等奖有戏。' },
+          { label: '断：喜提大饼', say: '八成是老板画大饼😂' },
+        ];
+      } else if (caller.id === 'traveler') {
+        quickPrompts = [
+          { label: '推：洛杉矶', say: '去洛杉矶晒太阳看海！' },
+          { label: '推：伦敦', say: '去伦敦看圣诞彩灯！' },
+          { label: '推：瑞士', say: '去瑞士阿尔卑斯看雪！' },
+        ];
+      }
 
       for (const qp of quickPrompts) {
         parts.push(
@@ -1320,12 +1498,35 @@ class DaxianLiveApp {
         );
       }
 
-      if (caller.id === 'fish' || caller.id === 'skeptic' || caller.id === 'bicker') {
-        parts.push('<button type="button" class="ctx-pill gold" data-ctx-reveal="1">直接揭晓</button>');
+      if (
+        caller.id === 'fish' ||
+        caller.id === 'tan_blind_test' ||
+        caller.id === 'skeptic' ||
+        caller.id === 'bicker' ||
+        caller.id === 'gift_box'
+      ) {
+        const revLabel =
+          caller.id === 'gift_box'
+            ? '拆箱揭晓'
+            : caller.id === 'skeptic'
+            ? '开盖揭晓'
+            : caller.id === 'tan_blind_test'
+            ? '关磨砂揭晓'
+            : '揭晓答案';
+        parts.push(`<button type="button" class="ctx-pill gold" data-ctx-reveal="1">${revLabel}</button>`);
       }
     } else {
       parts.push('<button type="button" class="ctx-pill ask" data-ctx-say="刚才灯光有点晃眼">刚才灯光晃眼</button>');
       parts.push('<button type="button" class="ctx-pill ask" data-ctx-say="我第一眼说的就是这个">我第一眼说的就是这个</button>');
+      if (
+        caller.id === 'fish' ||
+        caller.id === 'tan_blind_test' ||
+        caller.id === 'skeptic' ||
+        caller.id === 'gift_box' ||
+        caller.id === 'reverse_quiz'
+      ) {
+        parts.push('<button type="button" class="ctx-pill btn" data-ctx-say="再来一局！">🔁 再来一局</button>');
+      }
       parts.push('<button type="button" class="ctx-pill gold" data-ctx-hangup="1">挂麦下一位</button>');
     }
 
@@ -1486,7 +1687,11 @@ class DaxianLiveApp {
 
     const armedAt = performance.now() + 300;
     const canRematch =
-      caller.id === 'fish' || caller.id === 'tan_blind_test' || caller.id === 'skeptic';
+      caller.id === 'fish' ||
+      caller.id === 'tan_blind_test' ||
+      caller.id === 'skeptic' ||
+      caller.id === 'gift_box' ||
+      caller.id === 'reverse_quiz';
 
     const rowsHtml = result.rows
       .map(
@@ -1542,10 +1747,12 @@ class DaxianLiveApp {
 
   private openTalismanDrawer(purpose: 'normal' | 'seal_tan'): void {
     if (this.activeTalisman) return;
+    this.sim.setOverlayBusy(true);
     this.activeTalisman = new TalismanDrawer(
       this.shell,
       (res) => {
         this.activeTalisman = null;
+        this.sim.setOverlayBusy(false);
         this.studio.showHeldTalisman(res.dataUrl, 9.0);
         this.sim.handleTalismanCreated(res.dataUrl, res.label, purpose);
         if (this.currentCaller) {
@@ -1554,12 +1761,14 @@ class DaxianLiveApp {
       },
       () => {
         this.activeTalisman = null;
+        this.sim.setOverlayBusy(false);
       }
     );
   }
 
   private openPiggyGame(restored: ActivePiggyState | null): void {
     if (this.activePiggy) return;
+    this.sim.setOverlayBusy(true);
     this.activePiggy = new PiggyGameOverlay(this.shell, restored);
     if (this.currentCaller) this.renderCallerPiP(this.currentCaller);
     this.sim.setActivePiggyState(this.activePiggy.exportState());
@@ -1570,8 +1779,15 @@ class DaxianLiveApp {
     this.activePiggy.onBoxOpened = (info) => {
       this.sim.handlePiggyBoxEvent(info);
     };
+    this.activePiggy.onReverseStep = (info) => {
+      this.sim.handleReversePiggyStep(info);
+    };
+    this.activePiggy.onReverseComplete = (outcome) => {
+      this.sim.handleReversePiggyComplete(outcome);
+    };
     this.activePiggy.onClose = () => {
       this.activePiggy = null;
+      this.sim.setOverlayBusy(false);
       this.sim.handlePiggyOverlayClosed();
       if (this.currentCaller) this.renderCallerPiP(this.currentCaller);
     };
@@ -1618,6 +1834,7 @@ class DaxianLiveApp {
     this.cluePopover.classList.add('hidden');
     this.topBannerSlot.innerHTML = '';
 
+    this.oracle?.close();
     this.activeV4 = new V4StoryDirector(this.shell, progress, {
       getStats: () => structuredClone(this.sim.stats),
       getTan: () => this.sim.getTanState(),
@@ -1652,6 +1869,7 @@ class DaxianLiveApp {
         this.activeV4?.destroy();
         this.activeV4 = null;
         this.sim.returnToStudioAfterV4();
+              this.oracle?.home();
         this.renderTopBanner();
       },
       onRestartStory: () => {
@@ -1767,7 +1985,7 @@ class DaxianLiveApp {
         ${
           tanOnMic
             ? '<button type="button" class="tan-act-btn danger" data-tan-act="kick_mic">👢 一脚踢下连麦席</button>'
-            : '<button type="button" class="tan-act-btn gold" data-tan-invite="tan_blind_test">🎙️ 拉他上麦盲猜考</button>'
+            : '<button type="button" class="tan-act-btn gold" data-tan-invite="tan_blind_test">☯ 进算命馆</button>'
         }
         <button type="button" class="tan-act-btn gold" data-tan-act="talisman_seal">
           🟡 ${this.sim.stats.latestTalismanUrl ? '亲笔灵符贴脸封印' : '画张符贴他脑门'}
@@ -1807,7 +2025,7 @@ class DaxianLiveApp {
 
     this.drawerContent.querySelector('[data-tan-invite]')?.addEventListener('click', () => {
       this.drawerBackdrop.classList.add('hidden');
-      this.sim.acceptCaller('tan_blind_test');
+      this.oracle?.open();
     });
 
     this.drawerContent.querySelectorAll('[data-preset-rule]').forEach((btn) => {
@@ -1829,7 +2047,7 @@ class DaxianLiveApp {
 
   private renderQueueDrawer(): void {
     const tan = this.sim.getTanState();
-    this.drawerTitleEl.textContent = '🎙️ 候麦席与直播间档案';
+    this.drawerTitleEl.textContent = '🎙️ 直播间档案';
 
     const queueHtml =
       this.currentQueue.length > 0
@@ -1861,9 +2079,8 @@ class DaxianLiveApp {
             .join('')
         : '<span style="font-size:12px;color:rgba(255,235,205,0.55)">多算命、写符、连麦图一乐就能解锁限定名号！</span>';
 
-    const canSummonFinale = this.sim.stats.finaleChapter.unlocked && !this.sim.isStudioPaused();
-    const showPiggyQuickBtn =
-      this.sim.chronicle.piggyRecords.length === 0 || this.sim.stats.phase === 'endless';
+    const canSummonFinale = this.sim.stats.finaleChapter.unlocked;
+    const showPiggyQuickBtn = !this.currentCaller;
     const isAwaitingSignoff =
       this.sim.stats.phase === 'act10_finale' && !this.sim.stats.finaleChapter.signedOff;
 
@@ -1882,11 +2099,11 @@ class DaxianLiveApp {
           isAwaitingSignoff
             ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-perform-signoff="1">🎄 正式下播 · 领取今晚纪念</button>`
             : canSummonFinale && !this.sim.stats.finaleChapter.journeyCompleted
-            ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-invite-id="tandaoyou">🎄 召唤谭道友上麦（开启圣诞出发）</button>`
+            ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-invite-id="tandaoyou">🎄 开启圣诞旅程</button>`
             : !this.sim.stats.finaleChapter.journeyCompleted
             ? `<div style="margin-top:8px;font-size:11.5px;color:rgba(255,226,170,0.62);text-align:center">当前：${
                 PHASE_LABELS[this.sim.stats.phase]
-              } · 放轻松瞎猜聊天就行！</div>`
+              } · 完成六卦就能出发</div>`
             : ''
         }
       `
@@ -1897,8 +2114,11 @@ class DaxianLiveApp {
         ? `<button type="button" class="btn-ghost" style="width:100%;margin-top:8px" data-reopen-souvenir="1">🖼️ 查看圣诞纪念与来信</button>`
         : '';
 
+    const v4Archive = loadWorldArchive();
     const worldBtn =
-      this.sim.stats.finaleChapter.permanentWorldUnlocked || this.permanentWorld
+      this.sim.stats.finaleChapter.permanentWorldUnlocked ||
+      this.permanentWorld ||
+      Boolean(v4Archive && (v4Archive.signedOffOnce || v4Archive.codaSegment !== undefined))
         ? `<button type="button" class="btn-gold" style="width:100%;margin-top:8px" data-open-world="1">✨ 回到圣诞夜 · 重温奇迹与来信</button>`
         : '';
 
@@ -1908,8 +2128,7 @@ class DaxianLiveApp {
         : tan.memory.classicMoments;
 
     this.drawerContent.innerHTML = `
-      <div class="drawer-section-label" style="margin-top:0">正在候麦 (${this.currentQueue.length})</div>
-      ${queueHtml}
+      <div class="drawer-section-label" style="margin-top:0">算命馆 · 已算 ${this.sim.stats.oracle?.rounds??0} 卦</div>
       <div class="drawer-section-label">今晚直播进度 · ${PHASE_LABELS[this.sim.stats.phase]}</div>
       <div style="font-size:12px;color:#ffebc4;line-height:1.75">
         巅峰在线：<b>${formatCount(this.sim.stats.peakViewers)}</b> ·
@@ -1937,14 +2156,14 @@ class DaxianLiveApp {
       btn.addEventListener('click', () => {
         const id = (btn as HTMLElement).dataset.acceptId as CallerRequest['id'];
         this.drawerBackdrop.classList.add('hidden');
-        this.sim.acceptCaller(id);
+        if(id==='tandaoyou')this.sim.startV4Adventure();else this.oracle?.open();
       });
     });
     this.drawerContent.querySelectorAll('[data-invite-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = (btn as HTMLElement).dataset.inviteId as CallerRequest['id'];
         this.drawerBackdrop.classList.add('hidden');
-        this.sim.acceptCaller(id);
+        if(id==='tandaoyou')this.sim.startV4Adventure();else this.oracle?.open();
       });
     });
     this.drawerContent.querySelector('[data-open-piggy]')?.addEventListener('click', () => {
@@ -1961,6 +2180,40 @@ class DaxianLiveApp {
     });
     this.drawerContent.querySelector('[data-open-world]')?.addEventListener('click', () => {
       this.drawerBackdrop.classList.add('hidden');
+      const liveV4Archive = loadWorldArchive();
+      if (liveV4Archive && (liveV4Archive.signedOffOnce || liveV4Archive.codaSegment !== undefined)) {
+        this.activeV4?.destroy();
+        this.activeV4 = null;
+        this.returningView?.destroy();
+        this.returningView = new V4Act7WorldOverlay(
+          this.shell,
+          liveV4Archive.stats,
+          liveV4Archive.tan,
+          liveV4Archive.chronicle,
+          {
+            onSound: (sfx) => this.playSfx(sfx),
+            score: (cue) => this.sound.alpine(cue),
+            isMuted: () => this.sound.isMuted(),
+            onToggleMute: () => {
+              this.sound.setMuted(!this.sound.isMuted());
+              return this.sound.isMuted();
+            },
+            onArchiveUpdated: () => {},
+            onReturnToLive: () => {
+              this.returningView?.destroy();
+              this.returningView = undefined;
+              this.sim.returnToStudioAfterV4();
+              this.oracle?.home();
+              this.renderTopBanner();
+            },
+            onRestartStory: () => {
+              this.restartStory();
+            },
+          },
+          true
+        );
+        return;
+      }
       const archive = this.sim.stats.finaleChapter.permanentWorldUnlocked
         ? this.buildCurrentWorldArchive()
         : this.permanentWorld;

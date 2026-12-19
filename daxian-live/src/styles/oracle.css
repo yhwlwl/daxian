@@ -1,0 +1,77 @@
+.oracle-entry,.oracle{position:absolute;z-index:17;color:#ffedc9;left:10px;right:10px;text-align:center;font:14px/1.3 system-ui,sans-serif}
+.oracle-entry{display:flex;gap:6px;justify-content:center;pointer-events:none}
+.oracle-entry[hidden],.oracle[hidden],.live-shell:not(.is-live) .oracle-entry,.casting :is(#topBannerSlot,#giftStack){display:none}
+.oracle-entry button,.oracle button{pointer-events:auto;touch-action:manipulation;cursor:pointer;border:1px solid #d2a46175;color:#ffe2ad;background:#301912ee;border-radius:12px;min-width:0;font:inherit;font-weight:650;padding:7px 11px}
+.oracle-entry .gold,.oracle .gold{background:linear-gradient(#ffe3a5,#efb557);border:1px solid #ffdf98;color:#42200d;box-shadow:inset 0 -3px #a4511d50,0 3px 10px #1c060b58}
+.oracle-entry .gold{border-radius:20px;font-size:13px;padding:8px 18px}
+.oracle{container-type:size;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:5px;padding:10px 12px 12px;border-radius:20px;border:1px solid #e2b566;background:radial-gradient(ellipse at 50% 55%,#55281bca,transparent 75%),linear-gradient(160deg,#361813f7,#1b0e0af7);box-shadow:inset 0 0 0 4px #2a120b,inset 0 0 0 5px #c18e4c59,0 7px 24px #10050066}
+.oracle-top,.oracle-foot{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.oracle-top{color:#f1c57f;font-size:12px}
+.oracle-top span{color:#f6dfc1}
+.oracle-top button{font-size:12px;border:0;background:none;padding:4px}
+.question,.verdict strong{font:bold clamp(16px,5cqw,23px)/1.4 'Songti SC',serif;letter-spacing:.04em;color:#fff3d5}
+.oracle-body{display:grid;place-items:center;min-height:0;grid-template:100% / 100%}
+.oracle-hint{font-size:clamp(12px,3.45cqw,15px);color:#f8d89d;line-height:1.4;min-height:1.4em;border-radius:8px}
+.oracle-foot button{flex:1;height:43px;padding:0 4px}
+.oracle-foot .gold{font-size:16px}
+.oracle-foot button:disabled{opacity:.64}
+.tiles{width:100%;height:100%;max-height:70cqw;display:grid;align-content:center;gap:6px;grid-template-columns:repeat(var(--cols,3),1fr);grid-auto-rows:minmax(0,56px)}
+.tiles button{padding:0;display:flex;justify-content:center;align-items:center;gap:3px;background:linear-gradient(160deg,#62371f,#35180f);color:#fff0ca;border-color:#b27a43;font-size:clamp(14px,4.4cqw,19px);font-variant-numeric:tabular-nums;border-radius:9px}
+.tiles button:disabled{opacity:1;cursor:default}
+.tiles.n5 button{font-size:4cqw}
+.tiles.n50,.tiles.n20{gap:3px}
+.tiles.n50 button{font-size:clamp(12px,3.9cqw,18px);border-radius:6px}
+.tiles i{display:block;width:4cqw;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 1px 3px #fff5}
+.tiles.grid{max-width:200px}
+.tiles span{place-self:center;font-size:24px;color:#f7cf89}
+.tiles.card button{box-shadow:inset 0 0 0 3px #44200e,inset 0 0 0 4px #f6b65b55}
+.tiles button[aria-pressed=true],.tiles button.lit{color:#351704;background:#ffdc89;border-color:#fff4ca;box-shadow:inset 0 0 0 2px #d88b32}
+.tiles button.lit{outline:2px solid white;transform:translateY(-2px)}
+.tiles .spent{transform:rotateY(90deg);opacity:0!important;transition:.25s}
+.grid .spent{transform:scale(.3);background:#ff8e20!important}
+.dial{height:100%;max-height:70cqw;aspect-ratio:1;position:relative;display:grid;place-items:center;border-radius:50%;background:repeating-conic-gradient(#d3a360 0 1deg,transparent 1deg 6deg),#321608;box-shadow:0 0 0 2px #d6a45a,0 0 0 5px #371c0c}
+.dial:before{content:'';position:absolute;inset:5%;border-radius:50%;background:radial-gradient(#743b20,#23100a)}
+.ring{position:absolute;border:1px solid #dea96080;border-radius:50%}
+.ring.current{background:conic-gradient(from calc(var(--w) / -2),#efa833 var(--w),transparent 0),conic-gradient(#41231388,#301c1288);box-shadow:inset 0 0 0 1px #fdca79;mask:radial-gradient(transparent 50%,#000 51%)}
+.ring.current:after{content:'';position:absolute;inset:0;background:conic-gradient(from calc(var(--p) / -2),#fffad0 var(--p),transparent 0);border-radius:50%}
+.needle{position:absolute;will-change:transform}
+.needle:after{content:'';position:absolute;inset:-3% 46% 35%;background:linear-gradient(#ef4832 28%,#fff3bc 29%);clip-path:polygon(50% 0,100% 30%,70% 100%,30% 100%,0 30%)}
+.dial span{position:relative;font-size:min(12cqw,14cqh);background:#301405;color:#ffda83;border:1px solid;border-radius:50%;line-height:1.1}
+.verdict{display:grid;align-content:center;gap:1.8cqh}
+.verdict strong{font-size:clamp(21px,9cqh,40px);color:#ffdb8a;animation:seal .3s ease-out}
+.verdict span,.verdict small,.verdict em{font:13px/1.3 system-ui;color:#e5c9a4}
+.verdict em{color:#ffd478}
+.pet{position:absolute;right:3%;top:-21%;height:27%;animation:peck .9s ease-out;pointer-events:none}
+.pet img{height:100%}.pet b{position:absolute;left:35%;top:-10%;color:#ffda73;background:#291509}
+.oracle.rare{animation:fortune .85s ease-out}
+@keyframes fortune{30%{box-shadow:inset 0 0 90px #fda926,0 0 25px #e2aa44}}
+@keyframes seal{from{transform:scale(1.4);opacity:0}}
+@keyframes peck{0%{transform:translateX(130%)}70%{transform:rotate(-30deg)}}
+@container (height < 300px){
+ .oracle-top,.oracle-top button,.oracle-hint{font-size:11px}.oracle-top button{padding:1px}
+ .oracle-foot button{height:33px}.question{font-size:15px}.verdict{gap:2px}
+ .tiles{gap:3px}.verdict span,.verdict small,.verdict em{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.oracle,.oracle *{animation:none!important;transition:none!important}}
+.casting .chat-list{height:clamp(64px,12dvh,116px);min-height:0}
+.casting .studio-canvas{pointer-events:none}
+.casting .chat-zone{gap:0}
+.casting .join-ticker{position:absolute;visibility:hidden}
+.tiles.n3 button,.tiles.n5 button{height:min(26cqh,29cqw);align-self:center;box-shadow:inset 0 0 0 3px #44200e,inset 0 0 0 4px #f6b65b55}
+.tiles.n3,.tiles.n5{grid-auto-rows:minmax(0,1fr)}
+.tiles.n3 button::before,.tiles.n5 button::before{content:'✦';color:#e6ba72;font-size:11px}
+.tiles.n3 button,.tiles.n5 button{flex-direction:column}
+.tiles.n3 button[aria-pressed=true],.tiles.n5 button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #d88b32}
+.tiles.n3 button[aria-pressed=true]:before,.tiles.n5 button[aria-pressed=true]:before{color:#6b3517;content:'✓'}
+.tiles.color button:before{display:none}
+@media(max-height:620px){.casting .chat-list{height:56px}.oracle{padding:7px;gap:3px}}
+.oracle[data-phase=stop][data-grade="0"] .dial{animation:wobble .24s ease-out}
+.oracle[data-phase=stop][data-grade="2"] .dial{box-shadow:0 0 0 2px #ffeda7,0 0 0 6px #683114,0 0 0 7px #f5c05c}
+.oracle[data-phase=stop][data-grade="2"] .dial span{color:#472104;background:#ffe6a5;animation:seal .32s}
+@keyframes wobble{25%{transform:translateX(4px)}75%{transform:translateX(-4px)}}
+.burst{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.burst i{position:absolute;left:49%;top:46%;color:#ffdc86;opacity:0;animation:scatter 1s var(--delay) ease-out}
+@keyframes scatter{0%{opacity:0;transform:rotate(var(--angle)) translateY(28px)}20%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateY(54cqw)}}
+.oracle.rare .pet{animation:tumble .9s ease-out}
+@keyframes tumble{30%{transform:translateY(-20%) rotate(-20deg)}70%{transform:rotate(88deg)}}
+@media(prefers-reduced-motion:reduce){.oracle,.oracle *{animation:none!important;transition:none!important}}

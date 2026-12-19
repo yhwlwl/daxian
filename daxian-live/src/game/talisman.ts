@@ -72,14 +72,19 @@ export class TalismanDrawer {
     if (!ctx) throw new Error('Talisman canvas 2D context unavailable');
     this.ctx = ctx;
 
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.canvas.width = Math.round(320 * dpr);
+    this.canvas.height = Math.round(480 * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
     this.drawBasePaper();
     this.bindEvents();
   }
 
   private drawBasePaper(): void {
     const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
+    const w = 320;
+    const h = 480;
 
     // Warm antique golden talisman parchment
     const grad = ctx.createLinearGradient(0, 0, w, h);
@@ -119,7 +124,7 @@ export class TalismanDrawer {
     ctx.stroke();
 
     ctx.fillStyle = 'rgba(182, 29, 34, 0.78)';
-    ctx.font = '700 22px "Ma Shan Zheng", serif';
+    ctx.font = '700 22px "STKaiti", "Kaiti SC", "KaiTi", "Noto Serif CJK SC", serif';
     ctx.textAlign = 'center';
     ctx.fillText('笑死了大仙 · 敕令', w / 2, 88);
 
@@ -127,7 +132,7 @@ export class TalismanDrawer {
     if (this.activeGuide) {
       ctx.save();
       ctx.fillStyle = 'rgba(165, 28, 34, 0.16)';
-      ctx.font = '700 62px "Ma Shan Zheng", "Noto Sans SC", serif';
+      ctx.font = '700 62px "STKaiti", "Kaiti SC", "KaiTi", "Noto Serif CJK SC", serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const chars = Array.from(this.activeGuide);
@@ -143,8 +148,8 @@ export class TalismanDrawer {
   private getCanvasPoint(e: PointerEvent): { x: number; y: number } {
     const rect = this.canvas.getBoundingClientRect();
     return {
-      x: ((e.clientX - rect.left) / rect.width) * this.canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * this.canvas.height,
+      x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * 320,
+      y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * 480,
     };
   }
 
@@ -261,7 +266,7 @@ export class TalismanDrawer {
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#ffefba';
-    ctx.font = '700 24px "Ma Shan Zheng", serif';
+    ctx.font = '700 24px "STKaiti", "Kaiti SC", "KaiTi", "Noto Serif CJK SC", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('大仙', 0, -11);

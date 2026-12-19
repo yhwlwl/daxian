@@ -3,7 +3,10 @@ import {
   FortuneStick,
   JourneyStopId,
   LockedBickerSecret,
+  LockedChoiceDivineSecret,
   LockedFishSecret,
+  LockedGiftBoxSecret,
+  LockedReverseQuizSecret,
   LockedSkepticSecret,
   LockedTanBlindSecret,
   LockedWorkerSecret,
@@ -97,6 +100,46 @@ export const BANTER_CHAINS: BanterChain[] = [
       { who: 16, text: '大仙刚才是不是偷偷斜眼看弹幕了' },
       { who: 0, text: '戳一下兔耳朵试试，会弹的' },
       { who: 9, text: '别乱戳眼镜，歪了又要推眼镜装高人了' },
+    ],
+  },
+  {
+    weather: 'rain',
+    lines: [
+      { who: 11, text: '热红酒续第二杯了，听窗外雨点看大仙摇签挺舒服' },
+      { who: 12, text: '桌角那只小红猪看着老实，我总觉得它惦记着吃的' },
+      { who: 4, text: '别提了，上次看到它偷溜过去抢饺子笑得我差点呛着' },
+    ],
+  },
+  {
+    weather: 'any',
+    lines: [
+      { who: 14, text: '候麦席人越来越多了，大仙想接哪个接哪个挺自在' },
+      { who: 2, text: '我刚看有人想让大仙帮挑夜宵，还有人要反过来考大仙' },
+      { who: 17, text: '砂糖橘已经剥好两盘，随时准备看下一位乐子' },
+    ],
+  },
+  {
+    weather: 'any',
+    lines: [
+      { who: 18, text: '两点还不睡的集合了，大仙直播间比咖啡提神' },
+      { who: 3, text: '你们发现没，谭道友嘴上拆台，大伙真起哄他又帮着控场' },
+      { who: 15, text: '经典嘴硬房管，建议大仙画张符先备着' },
+    ],
+  },
+  {
+    weather: 'snow',
+    lines: [
+      { who: 8, text: '窗外雪飘起来以后，整个直播间灯光都变得像圣诞童话了' },
+      { who: 17, text: '大仙这波唤雪直接封神，我要把这屏截下来当壁纸' },
+      { who: 2, text: '雪夜配热奶茶再看大仙算一卦，今年圣诞圆满了' },
+    ],
+  },
+  {
+    weather: 'any',
+    lines: [
+      { who: 6, text: '半夜好饿，有没有人跟我一样看大仙看馋热饺子了' },
+      { who: 5, text: '别说了，我在被窝里已经被香迷糊了' },
+      { who: 10, text: '让大仙罚榜一交一盘热饺子大伙一起云吃哈哈' },
     ],
   },
 ];
@@ -210,35 +253,35 @@ export const REGULAR_CALLERS: CallerRequest[] = [
     id: 'fish',
     name: '小鱼干不加辣',
     tag: '盲猜穿啥',
-    teaser: '开了磨砂镜头，大仙猜猜我今天穿什么颜色？',
+    teaser: '开了磨砂镜头，大仙猜猜我今天穿什么颜色和姿势？',
     priority: 1,
   },
   {
     id: 'skeptic',
     name: '物理系阿哲',
     tag: '猜杯中物',
-    teaser: '不锈钢保温杯里藏了样东西，大仙直接盲猜，中了刷火箭。',
+    teaser: '不锈钢保温杯里藏了样东西，大仙探线索或盲猜，中了刷火箭。',
     priority: 2,
   },
   {
     id: 'bicker',
     name: '熬夜冠军小王',
     tag: '宿舍橘子案',
-    teaser: '最后一只圣诞橘子没了，大仙帮我猜猜到底是谁吃的？',
+    teaser: '最后一只圣诞橘子没了，大仙帮我听双方辩解断个案！',
     priority: 3,
   },
   {
     id: 'worker',
     name: '钱包在哭',
     tag: '公司抽奖',
-    teaser: '公司圣诞抽奖马上开了，大仙帮我算算能不能中。',
+    teaser: '公司圣诞抽奖马上开了，大仙帮我算算今晚能不能中。',
     priority: 4,
   },
   {
     id: 'traveler',
     name: '想逃去过冬',
     tag: '远行指路',
-    teaser: '年假纠结去洛杉矶、伦敦还是瑞士，大仙帮我选一个。',
+    teaser: '年假纠结去洛杉矶、伦敦还是瑞士，大仙帮我拍板。',
     priority: 5,
   },
   {
@@ -247,6 +290,27 @@ export const REGULAR_CALLERS: CallerRequest[] = [
     tag: '给猫起名',
     teaser: '明年要养只胖小猫，请大仙给赐个响亮名字。',
     priority: 6,
+  },
+  {
+    id: 'gift_box',
+    name: '拆礼物犹豫症·阿琳',
+    tag: '奇怪礼物盲猜',
+    teaser: '收到损友寄来的奇怪圣诞礼盒，晃起来怪怪的，帮我盲猜是啥！',
+    priority: 7,
+  },
+  {
+    id: 'choice_divine',
+    name: '纠结星人小周',
+    tag: '二选一占卜',
+    teaser: '今晚有两个安排纠结死了，求大仙凭感觉帮我二选一！',
+    priority: 8,
+  },
+  {
+    id: 'reverse_quiz',
+    name: '脑洞观众大白',
+    tag: '反向猜大仙',
+    teaser: '换大仙藏一样法宝，我来问线索反猜大仙手里拿的是啥！',
+    priority: 9,
   },
 ];
 
@@ -288,78 +352,347 @@ export const PRESET_CUSTOM_RULES = [
 ];
 
 export function rollFishSecret(): LockedFishSecret {
-  // Keep only modest winter outfits matched to the actual reveal artwork (white / green / blue);
-  // red remains freely guessable as a valid miss!
+  // Single source of truth matched 1:1 to public/assets/callers/fish_{red,white,green,blue}.jpg
   const presets: LockedFishSecret[] = [
+    {
+      color: '大红色雪花麋鹿圣诞毛衣',
+      colorCanon: 'red',
+      outfitCanon: 'sweater',
+      colorHex: '#b9262c',
+      posture: '窝在棕色沙发里耸肩笑着坐着',
+      postureCanon: 'crossleg',
+      facing: '面对镜头，右手边亮着暖黄台灯',
+      facingCanon: 'lamp',
+      gesture: '双肩微微缩着，吐着小舌头笑',
+      backdrop: '暖色沙发、红果插花、雪夜窗景',
+      promptQuestion: '大仙晚上好，我开了磨砂镜头！你先问问屋里感觉，或者直接猜我穿啥颜色的衣服？',
+      clues: {
+        clothes: '是件针织毛线衫，胸前织着雪花和小麋鹿，过节气氛挺足的～',
+        posture: '我窝在棕色沙发里坐着呢，手没托腮，肩膀微微缩着挺暖和。',
+        light: '右手边有盏暖黄台灯和一小瓶红果插花，身后是飘雪的木格子窗。',
+        colorTone: '衣服色调挺鲜明喜庆的，一眼就能看出来的那种，不是素白也不是暗蓝。',
+      },
+    },
     {
       color: '奶白色毛绒小熊睡衣',
       colorCanon: 'white',
       outfitCanon: 'hoodie',
       colorHex: '#f1ece2',
-      posture: '盘腿窝在沙发床垫里托腮坐着',
+      posture: '盘腿窝在毛绒大床上单手托腮坐着',
       postureCanon: 'crossleg',
-      facing: '面朝正前方看镜头',
-      facingCanon: 'front',
+      facing: '面朝正前方，背后是雪窗和小灯串',
+      facingCanon: 'window',
+      gesture: '右手托着脸颊，戴着小金鱼发卡',
+      backdrop: '满床毛绒抱枕、格子枕头、床头小灯屋',
+      promptQuestion: '大仙晚上好，磨砂拉上啦！你可以问衣服材质或姿势，也可以直接盲猜我穿的啥色和啥姿势！',
+      clues: {
+        clothes: '毛茸茸的连帽居家睡衣，带两个毛球抽绳，胸口还绣着只小熊。',
+        posture: '盘着腿窝在一堆软乎乎的毛绒抱枕里，单手托着脸看你直播呢。',
+        light: '身后是飘雪窗户和床头一串暖光小灯泡，旁边摆着发光小木屋。',
+        colorTone: '衣服是特别温柔素净的浅色系，和床上毛毯差不多一个调调。',
+      },
     },
     {
-      color: '绿色星星绒睡衣',
+      color: '浅绿色星星绒面睡衣',
       colorCanon: 'green',
       outfitCanon: 'pajamas',
       colorHex: '#2b9348',
-      posture: '盘腿窝在扶手沙发里坐着',
+      posture: '盘腿窝在棕色扶手沙发里双手放膝盖',
       postureCanon: 'crossleg',
-      facing: '面朝正前方看镜头',
-      facingCanon: 'front',
+      facing: '面朝镜头，右手边是台灯与书架',
+      facingCanon: 'lamp',
+      gesture: '双手乖乖并排放在膝盖上，穿着厚针织袜',
+      backdrop: '单人棕沙发、格子靠枕、米白针织披毯',
+      promptQuestion: '大仙晚上好，我开了磨砂镜头～猜猜我身上这件居家服是啥颜色，顺便能蒙中姿势更厉害！',
+      clues: {
+        clothes: '软乎乎的翻领扣子绒面睡衣，上面印满了浅黄色的小星星。',
+        posture: '盘着腿缩在扶手沙发里，两只手老老实实搭在膝盖上，穿着厚毛线袜。',
+        light: '右边桌上立着暖黄台灯，背后左边是雪夜木窗，沙发扶手搭着米色针织毯。',
+        colorTone: '衣服颜色挺清新跳脱的，带点自然生机感，反正不是圣诞红也不是深暗色。',
+      },
     },
     {
-      color: '深蓝色厚羽绒外套',
+      color: '深蓝色菱格厚羽绒外套',
       colorCanon: 'blue',
       outfitCanon: 'coat',
       colorHex: '#275dad',
-      posture: '坐在木桌前单手托腮',
+      posture: '靠在木书桌前单手托腮前倾',
       postureCanon: 'leaning',
-      facing: '面朝正前方看镜头',
+      facing: '正对着镜头，背后是拱形大雪窗',
       facingCanon: 'front',
+      gesture: '右手撑着脸颊，前臂搭在原木桌面上',
+      backdrop: '拱形彩灯大窗、木质书桌、后方书架台灯',
+      promptQuestion: '大仙晚上好！刚回来连羽绒服都没脱就开了磨砂，大仙猜猜我这外套啥颜色、什么姿势？',
+      clues: {
+        clothes: '穿得最厚实，是件菱格带拉链和毛绒翻领的冬日外套，里面叠穿了针织毛衣。',
+        posture: '我没窝在床或沙发上，而是上半身前倾趴靠在木书桌前，单手托着下巴呢。',
+        light: '背后是一扇挂满暖灯串的拱形雪景窗，右手边是书架和暖黄小灯。',
+        colorTone: '外套是沉稳耐看的深冷色系，和夜空有点接近，不刺眼。',
+      },
     },
   ];
   return { ...presets[Math.floor(Math.random() * presets.length)] };
 }
 
 export function rollTanBlindSecret(): LockedTanBlindSecret {
-  const postures: Array<Pick<LockedTanBlindSecret, 'posture' | 'postureCanon'>> = [
-    { posture: '盘腿瘫在椅子上', postureCanon: 'crossleg' },
-    { posture: '翘着二郎腿抖脚', postureCanon: 'crossed_knee' },
-    { posture: '趴在桌上托腮盯屏幕', postureCanon: 'leaning' },
-    { posture: '背着手站在窗边', postureCanon: 'standing' },
+  const presets: LockedTanBlindSecret[] = [
+    {
+      photoKey: 'sweet_potato',
+      posture: '盘腿缩在转椅上',
+      postureCanon: 'crossleg',
+      facing: '侧对着暖黄台灯',
+      facingCanon: 'lamp',
+      activity: '偷偷啃热烤红薯',
+      activityCanon: 'sweet_potato',
+      activityEmoji: '🍠',
+      clues: {
+        posture: '（转椅吱呀转了半圈）两只脚都缩到椅面上了，地板太凉。',
+        facing: '（光线暖暖的）我歪着头靠近右边那盏小暖灯，照得脸发黄。',
+        activity: '（轻轻吹了口气，纸袋窸窣响）有点烫嘴，香得我差点忘看弹幕。',
+        sound: '（塑料袋和小口呼气声）可不是瓜子，剥开皮冒热气的那种。',
+      },
+    },
+    {
+      photoKey: 'spin_pen',
+      posture: '趴在桌上单手托腮',
+      postureCanon: 'leaning',
+      facing: '半转身靠着雪夜窗边',
+      facingCanon: 'window',
+      activity: '手里一直转黑笔',
+      activityCanon: 'spin_pen',
+      activityEmoji: '🖊️',
+      clues: {
+        posture: '（手肘抵在桌沿）半趴在桌上撑着下巴，看你还能编出什么花。',
+        facing: '（玻璃上隐约有冷蓝反光）侧着身子靠窗坐，外面雪都快落窗沿了。',
+        activity: '（咔哒一声掉桌上又捡起）右手闲不住，一直在指缝里转细长玩意儿。',
+        sound: '（轻微塑料敲桌面声）刚手滑转飞了一次，别笑。',
+      },
+    },
+    {
+      photoKey: 'milk_tea',
+      posture: '翘着二郎腿靠椅子',
+      postureCanon: 'crossed_knee',
+      facing: '侧身对着书架那边',
+      facingCanon: 'bookshelf',
+      activity: '双手捧着热珍珠奶茶',
+      activityCanon: 'milk_tea',
+      activityEmoji: '🧋',
+      clues: {
+        posture: '（鞋尖晃了两下）一条腿搭在另一条腿上，舒服得很。',
+        facing: '（身旁一排书脊）没正对屏幕，稍微侧向旁边那排书架。',
+        activity: '（吸管搅了两下杯盖）两只手捧着热乎甜的，三分糖去冰。',
+        sound: '（微微咕噜吸管声）大冬天不捧一杯怎么当场控。',
+      },
+    },
+    {
+      photoKey: 'coffee_mug',
+      posture: '端端正正坐在电脑前',
+      postureCanon: 'upright',
+      facing: '正对着发光显示器',
+      facingCanon: 'monitor',
+      activity: '端着热咖啡杯看播',
+      activityCanon: 'coffee_mug',
+      activityEmoji: '☕',
+      clues: {
+        posture: '（坐姿难得老实）腰杆挺直老老实实坐椅子上，没瘫也没翘腿。',
+        facing: '（屏幕微光映在眼镜上）正脸冲着电脑显示器，一眼不错盯你直播间。',
+        activity: '（陶瓷杯轻轻碰了桌垫）手里握着个暖烘烘的陶瓷马克杯，提神用的。',
+        sound: '（轻轻啜饮一口）苦香苦香的，喝完好继续给你记小本本。',
+      },
+    },
   ];
-  const facings: Array<Pick<LockedTanBlindSecret, 'facing' | 'facingCanon'>> = [
-    { facing: '朝正北对着窗', facingCanon: 'north' },
-    { facing: '朝正南对着台灯', facingCanon: 'south' },
-    { facing: '朝正东对着书架', facingCanon: 'east' },
-    { facing: '朝正西对着房门', facingCanon: 'west' },
-  ];
-  const activities: Array<Pick<LockedTanBlindSecret, 'activity' | 'activityCanon' | 'activityEmoji'>> = [
-    { activity: '偷偷啃烤红薯', activityCanon: 'sweet_potato', activityEmoji: '🍠' },
-    { activity: '手里一直转笔', activityCanon: 'spin_pen', activityEmoji: '🖊️' },
-    { activity: '捧着热奶茶暖手', activityCanon: 'milk_tea', activityEmoji: '🧋' },
-    { activity: '偷偷截大仙表情包', activityCanon: 'screenshot', activityEmoji: '📸' },
-  ];
-  return {
-    ...postures[Math.floor(Math.random() * postures.length)],
-    ...facings[Math.floor(Math.random() * facings.length)],
-    ...activities[Math.floor(Math.random() * activities.length)],
-  };
+  return { ...presets[Math.floor(Math.random() * presets.length)] };
 }
 
 export function rollWorkerSecret(): LockedWorkerSecret {
   const pool: LockedWorkerSecret[] = [
     { prize: '特等奖：带薪休假一周', tier: 'jackpot' },
-    { prize: '二等奖：火锅双人券', tier: 'mid' },
-    { prize: '三等奖：圣诞暖手宝', tier: 'mid' },
+    { prize: '特等奖：年度双人温泉酒店券', tier: 'jackpot' },
+    { prize: '二等奖：火锅双人霸王餐券', tier: 'mid' },
+    { prize: '三等奖：圣诞暖手宝礼盒', tier: 'mid' },
     { prize: '安慰奖：大蒜味护手霜', tier: 'gag' },
     { prize: '老板现场画的大饼一张', tier: 'gag' },
+    { prize: '谢谢惠顾 · 附赠老板励志明信片', tier: 'gag' },
   ];
   return { ...pool[Math.floor(Math.random() * pool.length)] };
+}
+
+export function rollGiftBoxSecret(): LockedGiftBoxSecret {
+  const pool: LockedGiftBoxSecret[] = [
+    {
+      canon: 'hot_water_bag',
+      item: '毛绒招财猫热水袋',
+      emoji: '🔥',
+      wrapperDesc: '包得像个鼓囊囊的大方枕头，还系了根红丝带',
+      senderNote: '卡片写着：冬天暖手别老喊冷，记得灌热水别直接啃！',
+      clues: {
+        sound: '晃起来几乎没响声，只有拉链头偶尔轻碰一下塑料盖。',
+        weight: '还没灌水，轻飘飘的，捏起来软乎乎中间有点胶皮弹性。',
+        shape: '扁扁方方的带毛绒外套，顶部好像摸得到一个圆拧盖。',
+        smell: '一点新绒布和轻微橡胶味，绝对不是吃的。',
+      },
+      callbackLine: '【拆箱回访】大仙！我灌满热水抱怀里了，损友居然难得送了件真暖和的【毛绒招财猫热水袋】🔥 谢谢大仙陪我拆盲盒！',
+    },
+    {
+      canon: 'mini_cymbal',
+      item: '迷你桌面铜镲（助兴小锣）',
+      emoji: '🥁',
+      wrapperDesc: '扁圆的小礼盒，稍微一碰就发出清脆金属回音',
+      senderNote: '卡片写着：以后讲冷笑话没人捧场时，自己敲两下！',
+      clues: {
+        sound: '稍微抖一下就“锵——”的一声，金属余音能绕屋三秒！',
+        weight: '小小一盒但压手，金属质感很明显。',
+        shape: '两片扁圆对称的硬片叠在一起，中间带个小绳扣。',
+        smell: '淡淡金属味，凑近闻像铜器。',
+      },
+      callbackLine: '【拆箱回访】大仙笑死我了！刚给损友发语音敲了两下【迷你桌面铜镲】🥁，他问我是不是真准备去说相声了哈哈！',
+    },
+    {
+      canon: 'cat_socks',
+      item: '三双毛绒猫爪厚棉袜',
+      emoji: '🧦',
+      wrapperDesc: '软塌塌一个糖果卷造型，隔着包装袋能捏出小肉垫凸起',
+      senderNote: '卡片写着：地板冰凉，套上它走路自带静音猫步！',
+      clues: {
+        sound: '怎么摇都悄无声息，连纸盒碰撞声都没有。',
+        weight: '特别轻，拿在手里软绵绵的还能对折。',
+        shape: '卷成三条长筒软布团，底部缝着一排立体软垫。',
+        smell: '一股新棉织品的干净太阳味。',
+      },
+      callbackLine: '【拆箱回访】大仙！我立马穿上这三双【毛绒猫爪厚棉袜】🧦踩地毯了，底下真有粉色小肉垫，暖和到不想脱！',
+    },
+    {
+      canon: 'brick_pillow',
+      item: '超逼真红砖头大抱枕',
+      emoji: '🧱',
+      wrapperDesc: '四四方方沉甸甸的牛皮纸箱，外表画着“小心轻放”',
+      senderNote: '卡片写着：谁惹你生气就拿它砸，绝不伤人还解压！',
+      clues: {
+        sound: '拍上去闷闷的噗噗声，完全不像硬砖头。',
+        weight: '看着像块大板砖，拎起来却轻得离谱！',
+        shape: '标准长方体棱角分明，但一按就能整个陷进去回弹。',
+        smell: '就普通印染抱枕的棉絮味。',
+      },
+      callbackLine: '【拆箱回访】大仙！我举着【超逼真红砖头抱枕】🧱拍了张照吓得室友差点跳起来，哈哈哈哈圣诞最佳整蛊礼！',
+    },
+    {
+      canon: 'onion_candle',
+      item: '逼真紫洋葱造型香薰蜡烛',
+      emoji: '🕯️',
+      wrapperDesc: '包了好几层防震泡泡纸的圆筒礼盒，神秘兮兮的',
+      senderNote: '卡片写着：别切它，点着了真不辣眼睛，反而香着呢！',
+      clues: {
+        sound: '敲起来闷实实的硬响，里面只有一根细棉线露在外头。',
+        weight: '圆滚滚一颗，手感沉实微凉，像石蜡一样滑溜。',
+        shape: '一头尖一头圆还带纹路，猛一看像厨房里滚出来的蔬菜。',
+        smell: '凑近闻不是葱味，是雪松配柑橘的冬日暖香！',
+      },
+      callbackLine: '【拆箱回访】大仙！我妈刚才差点把这颗【紫洋葱香薰蜡烛】🕯️拿去炒菜了！点起来雪松橘子味超好闻！',
+    },
+  ];
+  return { ...pool[Math.floor(Math.random() * pool.length)] };
+}
+
+export function rollChoiceDivineSecret(): LockedChoiceDivineSecret {
+  const pool: LockedChoiceDivineSecret[] = [
+    {
+      variantId: 'hotpot_vs_dumpling',
+      dilemma: '圣诞夜宵纠结死了：出门排一小时队吃热辣火锅，还是在家煮一锅三鲜热饺子配直播？',
+      optionA: {
+        key: 'A',
+        label: '出门吃热辣火锅',
+        keywords: ['火锅', '出门', '排队', '辣', '热辣'],
+        callback: '【二选一回访】大仙神了！我听你的出门冲火锅，结果前面突然空出一桌免排队🍲，还白蹭了份圣诞小甜品！',
+      },
+      optionB: {
+        key: 'B',
+        label: '在家煮热饺子配直播',
+        keywords: ['饺子', '在家', '煮', '回家', '宅'],
+        callback: '【二选一回访】大仙英明！我听你的在家煮热饺子🥟，刚下锅外面雨就下大了，窝被窝吃饺子看播简直天堂！',
+      },
+    },
+    {
+      variantId: 'movie_vs_market',
+      dilemma: '平安夜下半场二选一：窝沙发重温一部老圣诞电影，还是去广场圣诞市集逛逛凑热闹？',
+      optionA: {
+        key: 'A',
+        label: '窝沙发看老圣诞电影',
+        keywords: ['电影', '沙发', '重温', '老片', '看片'],
+        callback: '【二选一回访】大仙选得太对了！窝沙发泡热可可看老电影🎬，整个人松弛下来，今年最舒服的一晚！',
+      },
+      optionB: {
+        key: 'B',
+        label: '去圣诞市集凑热闹',
+        keywords: ['市集', '广场', '逛', '热闹', '出门'],
+        callback: '【二选一回访】大仙！我去圣诞市集刚好撞上整点人工飘雪和免费热红酒试喝🍷，幸好听你出门了！',
+      },
+    },
+    {
+      variantId: 'save_vs_beach',
+      dilemma: '攒了一小笔圣诞奖金：老老实实全存起来安心，还是抽一小部分订周末看海车票奖励自己？',
+      optionA: {
+        key: 'A',
+        label: '先稳稳存起来',
+        keywords: ['存', '存钱', '攒', '稳', '留着'],
+        callback: '【二选一回访】大仙说得稳！我刚把钱转进定期存款，心里瞬间踏实了，准备先买杯热奶茶庆祝💰！',
+      },
+      optionB: {
+        key: 'B',
+        label: '订票去看一次海',
+        keywords: ['海', '看海', '订票', '旅游', '车票', '奖励'],
+        callback: '【二选一回访】大仙！我刷到一张特价海边往返票直接下单了🌊，感觉整个人都活过来了，谢大仙推一把！',
+      },
+    },
+    {
+      variantId: 'orange_cat_vs_ragdoll',
+      dilemma: '准备明年领养小猫二选一：挑那只见人就贴贴的干饭橘猫，还是高冷仙气的蓝眼布偶猫？',
+      optionA: {
+        key: 'A',
+        label: '粘人干饭大橘猫',
+        keywords: ['橘猫', '大橘', '粘人', '干饭'],
+        callback: '【二选一回访】大仙！我跟救助站敲定那只干饭橘猫啦🐱，视频里它听见塑料袋响直接翻肚皮，太招人喜欢了！',
+      },
+      optionB: {
+        key: 'B',
+        label: '高冷仙气蓝眼布偶',
+        keywords: ['布偶', '高冷', '蓝眼', '仙气'],
+        callback: '【二选一回访】大仙！去见那只布偶猫，它居然主动蹭了我裤脚🐱，外表高冷内心粘人，大仙眼光绝了！',
+      },
+    },
+  ];
+  return { ...pool[Math.floor(Math.random() * pool.length)] };
+}
+
+export function rollReverseQuizSecret(): LockedReverseQuizSecret {
+  return {
+    prompt: '大仙！总看你猜别人，这回换你偷偷从桌上选一样藏背后，由我来猜你拿的是啥！',
+    options: [
+      {
+        id: 'dumpling',
+        label: '热腾腾圣诞饺子',
+        emoji: '🥟',
+        hints: ['热乎的、能吃，桌角小红猪盯着它流口水', '白白胖胖弯弯的，刚出锅冒热气'],
+      },
+      {
+        id: 'red_piggy',
+        label: '墨镜小红猪摆件',
+        emoji: '🐷',
+        hints: ['圆滚滚粉红粉红的，戴着一副小墨镜', '不能吃，还会趁你不注意偷饺子'],
+      },
+      {
+        id: 'lucky_stick',
+        label: '上上签竹签',
+        emoji: '🎋',
+        hints: ['细细长长木头/竹子做的，摇签筒里刚跳出来的', '不能吃，上面刻着四个吉利大字'],
+      },
+      {
+        id: 'sweet_potato',
+        label: '香甜烤红薯',
+        emoji: '🍠',
+        hints: ['烫手又甜香，谭道友熬夜看播最爱偷啃的同款', '热乎能吃，剥开皮黄澄澄的'],
+      },
+    ],
+  };
 }
 
 export function rollSkepticSecret(): LockedSkepticSecret {

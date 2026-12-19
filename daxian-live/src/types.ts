@@ -84,6 +84,9 @@ export type CallerId =
   | 'skeptic'
   | 'bicker'
   | 'veteran'
+  | 'gift_box'
+  | 'choice_divine'
+  | 'reverse_quiz'
   | 'tan_blind_test'
   | 'tan_piggy_duel'
   | 'tandaoyou';
@@ -104,13 +107,23 @@ export interface LockedFishSecret {
   colorCanon: FishColorCanon;
   outfitCanon: FishOutfitCanon;
   colorHex: string;
+  gesture?: string;
+  backdrop?: string;
+  promptQuestion?: string;
+  clues?: {
+    clothes: string;
+    posture: string;
+    light: string;
+    colorTone: string;
+  };
 }
 
-export type TanPostureCanon = 'crossleg' | 'crossed_knee' | 'leaning' | 'standing';
-export type TanFacingCanon = 'north' | 'south' | 'east' | 'west';
-export type TanActivityCanon = 'sweet_potato' | 'spin_pen' | 'milk_tea' | 'screenshot';
+export type TanPostureCanon = 'crossleg' | 'crossed_knee' | 'leaning' | 'standing' | 'upright';
+export type TanFacingCanon = 'north' | 'south' | 'east' | 'west' | 'window' | 'lamp' | 'bookshelf' | 'monitor';
+export type TanActivityCanon = 'sweet_potato' | 'spin_pen' | 'milk_tea' | 'coffee_mug' | 'screenshot';
 
 export interface LockedTanBlindSecret {
+  photoKey: 'sweet_potato' | 'spin_pen' | 'milk_tea' | 'coffee_mug';
   posture: string;
   postureCanon: TanPostureCanon;
   facing: string;
@@ -118,6 +131,46 @@ export interface LockedTanBlindSecret {
   activity: string;
   activityCanon: TanActivityCanon;
   activityEmoji: string;
+  clues?: {
+    posture: string;
+    facing: string;
+    activity: string;
+    sound: string;
+  };
+}
+
+export type GiftBoxItemCanon =
+  | 'hot_water_bag'
+  | 'mini_cymbal'
+  | 'cat_socks'
+  | 'brick_pillow'
+  | 'onion_candle';
+
+export interface LockedGiftBoxSecret {
+  canon: GiftBoxItemCanon;
+  item: string;
+  emoji: string;
+  wrapperDesc: string;
+  senderNote: string;
+  clues: {
+    sound: string;
+    weight: string;
+    shape: string;
+    smell: string;
+  };
+  callbackLine: string;
+}
+
+export interface LockedChoiceDivineSecret {
+  variantId: string;
+  dilemma: string;
+  optionA: { key: 'A'; label: string; keywords: string[]; callback: string };
+  optionB: { key: 'B'; label: string; keywords: string[]; callback: string };
+}
+
+export interface LockedReverseQuizSecret {
+  prompt: string;
+  options: Array<{ id: string; label: string; emoji: string; hints: string[] }>;
 }
 
 export interface LockedWorkerSecret {
@@ -201,7 +254,7 @@ export interface CallerRevealResult {
 }
 
 export interface WorkingGuess {
-  posture?: FishPostureCanon;
+  posture?: FishPostureCanon | TanPostureCanon;
   postureLabel?: string;
   facing?: FishFacingCanon | TanFacingCanon;
   facingLabel?: string;
@@ -214,6 +267,8 @@ export interface WorkingGuess {
   item?: SkepticItemCanon;
   itemLabel?: string;
   freeItemText?: string;
+  giftItem?: GiftBoxItemCanon;
+  giftItemLabel?: string;
   culprit?: BickerCulpritCanon;
   culpritLabel?: string;
   freeGuessText?: string;
@@ -230,12 +285,15 @@ export interface ActiveCallerState {
   secretRevealed: boolean;
   talismanSlappedUrl?: string;
   speakingUntil: number;
+  roommateSpeakingUntil?: number;
   lastLine: string;
   turns: number;
   probesUsed: number;
   maxProbeTurns?: number;
   resolved: boolean;
   skipped?: boolean;
+  hasAttempted?: boolean;
+  guessCount?: number;
   workingGuess: WorkingGuess;
   eliminated: string[];
   discoveredClues: ClueRecord[];
@@ -253,8 +311,15 @@ export interface ActiveCallerState {
   workerSecret?: LockedWorkerSecret;
   skepticSecret?: LockedSkepticSecret;
   bickerSecret?: LockedBickerSecret;
+  giftBoxSecret?: LockedGiftBoxSecret;
+  choiceDivineSecret?: LockedChoiceDivineSecret;
+  reverseQuizSecret?: LockedReverseQuizSecret;
   chosenDestination?: string;
   namedCat?: string;
+  chosenChoice?: 'A' | 'B';
+  reverseHiddenItem?: string;
+  reverseCallerGuesses?: string[];
+  reverseCallerWon?: boolean;
   redHerringDropped?: boolean;
   finaleStep?: 'recap' | 'wish' | 'done';
 }
@@ -273,12 +338,18 @@ export interface PiggyBoxSlot {
 
 export interface ActivePiggyState {
   active: boolean;
+  mode?: 'normal' | 'reverse';
   round: 1 | 2;
   targetName: '小红猪' | '柠檬猪';
   slots: PiggyBoxSlot[];
   misses: number;
   finishedRound: boolean;
   avoidedFive: boolean;
+  reverseHiddenIndex?: number | null;
+  reverseTanTried?: number[];
+  reverseTanLine?: string;
+  reverseOutcome?: 'tan_won' | 'daxian_won' | null;
+  reverseRoundCount?: number;
 }
 
 export interface FortuneStick {
@@ -390,6 +461,7 @@ export type PropChainEventId =
   | 'rocket_hit_tree'
   | 'tree_fixed'
   | 'piggy_stole_dumpling'
+  | 'piggy_sealed'
   | 'fee_storm'
   | 'rain_stopped'
   | 'easter_0617'
@@ -596,6 +668,14 @@ export interface BroadcastChronicle {
     avoidedFive: boolean;
     timestamp: number;
   }>;
+  reversePiggyRecords?: Array<{
+    target: '小红猪' | '柠檬猪';
+    hiddenIndex?: number;
+    tanTries: number;
+    tanWon: boolean;
+    timestamp: number;
+  }>;
+  piggySealedCount?: number;
   rulesCreated: string[];
   tanActions: ChronicleTanAction[];
   tanRuleOutcome?: 'forgiven' | 'reminded' | 'muted';
@@ -642,6 +722,7 @@ export interface V4PermanentWorldArchive {
 }
 
 export interface BroadcastStats {
+  oracle?: import('./game/oracle').Ledger;
   startedAt: number;
   phase: BroadcastPhase;
   heat: number; // 0..100 live entertainment momentum
@@ -683,12 +764,69 @@ export interface EmptyRevealPromptData {
   blindOptions: Array<{ label: string; say: string }>;
 }
 
+export type SchedulerBeatId =
+  | 'opening_shaker'
+  | 'fish_call'
+  | 'skeptic_call'
+  | 'tan_blind_test'
+  | 'piggy_daily'
+  | 'bicker_case'
+  | 'rules_and_talisman'
+  | 'rain_to_snow'
+  | 'self_divination';
+
+export type SchedulerBeatStatus =
+  | 'pending'
+  | 'offered'
+  | 'accepted'
+  | 'active'
+  | 'resolved'
+  | 'deferred';
+
+export interface SchedulerBeatRecord {
+  status: SchedulerBeatStatus;
+  offeredAt?: number;
+  nudgedAt?: number;
+  guidedAt?: number;
+  deferredAt?: number;
+  resolvedAt?: number;
+}
+
+export interface NaturalSchedulerState {
+  beats: Record<SchedulerBeatId, SchedulerBeatRecord>;
+  lastPlayerActionAt: number;
+  lastNudgeAt: number;
+  lastSideOfferAt: number;
+  snowArrivedAt?: number;
+}
+
+export interface PendingCallbackEvent {
+  id: string;
+  callerId: CallerId;
+  sender: string;
+  badge?: string;
+  text: string;
+  giftType?: GiftType;
+  giftName?: string;
+  giftNote?: string;
+  giftBoost?: number;
+  recordPrediction?: { hit: boolean; topic: string };
+  chronicleRecord?: ChronicleCallerRecord;
+  addTitle?: string;
+  daxianReact?: { mood: DaxianMood; caption: string; duration?: number };
+  dueAt: number;
+  fired?: boolean;
+}
+
 export interface DirectorMilestoneFlags {
   act1ShookStick: boolean;
   act2FirstCallDone: boolean;
   act3SkepticDone: boolean;
   act4TanExposed: boolean;
   act5PiggyDone: boolean;
+  act5RedPiggyDone?: boolean;
+  act5LemonPiggyDone?: boolean;
+  reversePiggyDone?: boolean;
   act6BickerDone: boolean;
   act6RuleStormDone: boolean;
   act7TalismanDone: boolean;
@@ -725,5 +863,9 @@ export interface PersistedLiveSave {
   chronicle: BroadcastChronicle;
   recentChats: ChatMessage[];
   flags: DirectorMilestoneFlags;
+  scheduler?: NaturalSchedulerState;
+  pendingCallbacks?: PendingCallbackEvent[];
+  firedCallbackIds?: string[];
+  /** @deprecated Legacy pre-VNext save field kept solely for silent migration */
   studioPaused?: boolean;
 }

@@ -3,13 +3,13 @@
   inset: 0;
   z-index: 85;
   animation: none;
-  background: #1b3154 url('/assets/v56b/tallSnow.webp') center/cover;
+  background: #1b3154 var(--bg-alpine-snow-tall, url('/assets/v56b/tallSnow.webp')) center/cover;
   color: white;
   touch-action: none;
 }
 @media (orientation: landscape) {
   .alpineView.v4-overlay {
-    background-image: url('/assets/v56b/wideSnow.webp');
+    background-image: var(--bg-alpine-snow-wide, url('/assets/v56b/wideSnow.webp'));
   }
 }
 .alpineView [hidden] {
@@ -286,7 +286,7 @@ body:has(.debug-chapter-panel) .a5-step-dots {
     height: 13%;
   }
   .v4-act5-overlay .a5-bottom-panel {
-    margin-bottom: 4vh;
+    margin-bottom: 4dvh;
   }
   .valleyCaption {
     top: max(17%, 56px);
@@ -325,11 +325,11 @@ body:has(.debug-chapter-panel) .a5-step-dots {
 }
 
 .alpineView.sanctuary {
-  background-image: url('/assets/v56b/tall.webp');
+  background-image: var(--bg-alpine-tall, url('/assets/v56b/tall.webp'));
 }
 @media (orientation: landscape) {
   .alpineView.sanctuary {
-    background-image: url('/assets/v56b/wide.webp');
+    background-image: var(--bg-alpine-wide, url('/assets/v56b/wide.webp'));
   }
 }
 .v4-act5-overlay .watchers,

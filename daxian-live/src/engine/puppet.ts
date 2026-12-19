@@ -63,28 +63,50 @@ const SIGN_LABELS: Record<SignMode, [string, string]> = {
   2: ['开玩笑的', '大仙要吃饭'],
 };
 
-// Desk prop hitboxes strictly inside mobile-safe horizontal band (x=126..642) & above live chat!
+// Desk prop hitboxes seated physically ON the wooden altar desk (y=1016..1028) inside mobile-safe horizontal band!
 const PROP_LAYOUT: Record<PropId, { x: number; y: number; r: number; label: string }> = {
-  shaker: { x: 128, y: 896, r: 55, label: '摇签筒' },
-  brush: { x: 256, y: 908, r: 52, label: '写符' },
-  sign: { x: 384, y: 912, r: 60, label: '翻牌' },
-  crystal: { x: 512, y: 904, r: 54, label: '水晶球' },
-  piggy: { x: 636, y: 896, r: 55, label: '猜猪猪' },
+  shaker: { x: 138, y: 1018, r: 52, label: '摇签筒' },
+  brush: { x: 260, y: 1026, r: 50, label: '写符' },
+  sign: { x: 384, y: 1028, r: 58, label: '翻牌' },
+  crystal: { x: 508, y: 1024, r: 52, label: '水晶球' },
+  piggy: { x: 630, y: 1018, r: 54, label: '猜猪猪' },
 };
+
+interface FlyingTalismanAnim {
+  img: HTMLImageElement;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  t: number;
+  duration: number;
+  target: 'tan' | 'piggy' | 'caller';
+}
 
 export class LiveStudioRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private images: Record<string, HTMLImageElement> = {};
-  private loaded = false;
+  private failedAssetKeys = new Set<string>();
+  private pendingAssetFailures: string[] = [];
+  private coreAssetsDone = false;
   private rafId = 0;
   private lastTime = 0;
   private elapsed = 0;
 
-  // Viewport transform from screen CSS px -> virtual 768x1376 stage
+  // Viewport transform from screen CSS px -> virtual 768x1376 stage (cached in resize — zero 60fps reflow!)
+  private viewportW = 390;
+  private viewportH = 844;
+  private reservedBottomPx = 200;
   private scale = 1;
   private offsetX = 0;
   private offsetY = 0;
+
+  // Bound listeners for clean destroy()
+  private onPointerMoveBound?: (e: PointerEvent) => void;
+  private onPointerDownBound?: (e: PointerEvent) => void;
+  private onPointerUpBound?: (e: PointerEvent) => void;
+  private onPointerCancelBound?: () => void;
 
   // Broadcast & studio state
   private isLive = false;
@@ -92,18 +114,22 @@ export class LiveStudioRenderer {
   private windowScene: WindowScene = 'rain';
   private sceneBlend = 1;
   private prevWindowScene: WindowScene = 'rain';
+  private snowLightBlend = 0; // 0 = warm rainy room; 1 = crisp moonlit snow-night contrast
   private signMode: SignMode = 0;
   private finaleCakeActive = false;
   private cakeCut = false;
   private cakeSliceAnim = 0;
   private callerPiPActive = false;
 
-  // Canvas-native prop chain reactions (Rocket hits Christmas tree, Piggy steals dumpling!)
+  // Canvas-native prop chain reactions (Rocket hits real 3D Christmas tree, Piggy steals dumpling!)
   private treeTilted = false;
   private treeTiltAngle = 0;
   private treeTiltVel = 0;
   private treeHover = false;
-  private dumplingHeistTimer = 0; // 0..1 animation progress
+  private dumplingHeistTimer = 0; // 1 -> 0 animation progress
+  private piggySealedImg: HTMLImageElement | null = null;
+  private piggySealedUntil = 0;
+  private flyingTalismans: FlyingTalismanAnim[] = [];
 
   // Living Daxian Puppet state
   private mood: DaxianMood = 'idle';
@@ -171,6 +197,7 @@ export class LiveStudioRenderer {
   public onInteraction?: (hit: PuppetInteractionHit) => void;
   public onCrystalCharged?: () => void;
   public onRocketHitTree?: () => void;
+  public onAssetFailure?: (failedKeys: string[]) => void;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -201,10 +228,17 @@ export class LiveStudioRenderer {
     this.loadAssets();
   }
 
+  private isImgReady(key: string): boolean {
+    const img = this.images[key];
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  }
+
   private loadAssets(): void {
     const base = './assets/';
-    const files: Record<string, string> = {
+    const coreFiles: Record<string, string> = {
       studio_cutout: 'studio_bg_cutout.png',
+      studio_notree: 'studio_bg_notree.png',
+      studio_tree: 'studio_tree_cutout.png',
       studio_desk: 'studio_desk_fg.png',
       ear_l: 'daxian_ear_l.png',
       ear_r: 'daxian_ear_r.png',
@@ -214,27 +248,64 @@ export class LiveStudioRenderer {
       arm_l: 'daxian_arm_l.png',
       arm_r: 'daxian_arm_r.png',
       tongue: 'daxian_tongue.png',
-      shock: 'daxian_shock.png',
       piggy_red: 'prop_piggy_red.png',
+    };
+    const optionalFiles: Record<string, string> = {
+      shock: 'daxian_shock.png',
       piggy_lemon: 'prop_piggy_lemon.png',
+      rocket_3d: 'prop_rocket_3d.png',
+      cake_whole: 'alps/cake_whole.png',
       journey_la: 'journey_la.jpg',
       journey_london: 'journey_london.jpg',
       journey_alps: 'journey_alps.jpg',
+      pig_run_0: 'v54/pig_run/01.webp',
+      pig_run_1: 'v54/pig_run/03.webp',
+      pig_run_2: 'v54/pig_run/05.webp',
+      pig_run_3: 'v54/pig_run/07.webp',
+      pig_food_0: 'v54/pig_food/01.webp',
+      pig_food_1: 'v54/pig_food/03.webp',
+      pig_food_2: 'v54/pig_food/05.webp',
+      pig_food_3: 'v54/pig_food/07.webp',
     };
 
-    let remaining = Object.keys(files).length;
-    for (const [key, filename] of Object.entries(files)) {
-      const img = new Image();
-      img.onload = () => {
-        remaining--;
-        if (remaining === 0) this.loaded = true;
-      };
-      img.onerror = () => {
-        remaining--;
-        if (remaining === 0) this.loaded = true;
-      };
-      img.src = base + filename;
-      this.images[key] = img;
+    let coreRemaining = Object.keys(coreFiles).length;
+    const finishCoreCheck = () => {
+      this.coreAssetsDone = true;
+      const coreFails = Object.keys(coreFiles).filter((k) => this.failedAssetKeys.has(k));
+      if (coreFails.length > 0) {
+        this.pendingAssetFailures = coreFails;
+        this.onAssetFailure?.(coreFails);
+      }
+    };
+    const loadMap = (map: Record<string, string>, isCore: boolean) => {
+      for (const [key, filename] of Object.entries(map)) {
+        const img = new Image();
+        img.onload = () => {
+          if (isCore) {
+            coreRemaining--;
+            if (coreRemaining <= 0) finishCoreCheck();
+          }
+        };
+        img.onerror = () => {
+          this.failedAssetKeys.add(key);
+          if (isCore) {
+            coreRemaining--;
+            if (coreRemaining <= 0) finishCoreCheck();
+          }
+        };
+        img.src = base + filename;
+        this.images[key] = img;
+      }
+    };
+
+    loadMap(coreFiles, true);
+    loadMap(optionalFiles, false);
+  }
+
+  public setOnAssetFailure(cb: (failedKeys: string[]) => void): void {
+    this.onAssetFailure = cb;
+    if (this.pendingAssetFailures.length > 0) {
+      cb(this.pendingAssetFailures);
     }
   }
 
@@ -255,25 +326,51 @@ export class LiveStudioRenderer {
   public destroy(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.resize);
+    if (this.onPointerMoveBound) this.canvas.removeEventListener('pointermove', this.onPointerMoveBound);
+    if (this.onPointerDownBound) this.canvas.removeEventListener('pointerdown', this.onPointerDownBound);
+    if (this.onPointerUpBound) window.removeEventListener('pointerup', this.onPointerUpBound);
+    if (this.onPointerCancelBound) window.removeEventListener('pointercancel', this.onPointerCancelBound);
+  }
+
+  public setReservedBottom(px: number): void {
+    const clamped = Math.max(140, Math.min(420, Math.round(px)));
+    if (Math.abs(clamped - this.reservedBottomPx) > 2) {
+      this.reservedBottomPx = clamped;
+      this.resize();
+    }
   }
 
   public resize = (): void => {
     const rect = this.canvas.getBoundingClientRect();
+    const cssW = Math.max(240, rect.width || window.innerWidth || 390);
+    const cssH = Math.max(320, rect.height || window.innerHeight || 844);
+    this.viewportW = cssW;
+    this.viewportH = cssH;
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    this.canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    this.canvas.width = Math.max(1, Math.round(cssW * dpr));
+    this.canvas.height = Math.max(1, Math.round(cssH * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Cover cleanly while guaranteeing desk props + badges (stage y <= 972) stay above bottom chat area
-    const sx = rect.width / STAGE_W;
-    const sy = rect.height / STAGE_H;
-    this.scale = Math.max(sx, sy);
-    this.offsetX = (rect.width - STAGE_W * this.scale) * 0.5;
-    let rawOffsetY = (rect.height - STAGE_H * this.scale) * 0.42;
-    // On shorter mobile viewports (e.g., 390x664 / 375x667), bias upward slightly so desk badges never collide with chat
-    const desiredPropBottom = rect.height - Math.max(198, rect.height * 0.285);
-    const maxOffsetForProps = desiredPropBottom - 968 * this.scale;
-    const minOffsetForHat = 56 - 210 * this.scale; // Keep Daxian's ears/hat safely below top HUD
+    // Cover stage cleanly while guaranteeing BOTH:
+    // 1. All 5 desk props (x = 84..684) stay inside horizontal bounds even on 360px phones
+    // 2. Desk props + badges (y <= 1094) stay strictly ABOVE .chat-zone / caller dialogue / soft keyboard!
+    const sx = cssW / STAGE_W;
+    const sy = cssH / STAGE_H;
+    // Slight width clamp on very tall narrow phones so left/right desk props never clip off screen
+    const maxScaleForPropsX = cssW / 636;
+    this.scale = Math.min(maxScaleForPropsX, Math.max(sx, sy));
+    if (this.scale * STAGE_W < cssW) this.scale = sx;
+    if (this.scale * STAGE_H < cssH) this.scale = sy;
+
+    this.offsetX = (cssW - STAGE_W * this.scale) * 0.5;
+    let rawOffsetY = (cssH - STAGE_H * this.scale) * 0.42;
+
+    const desiredPropBottom = cssH - Math.max(this.reservedBottomPx, cssH * 0.235);
+    const maxOffsetForProps = desiredPropBottom - 1094 * this.scale;
+    // Keep Daxian's ears/hat cleanly below top HUD (or gracefully higher when soft keyboard is open)
+    const topSafe = cssH < 560 ? 34 : 54;
+    const minOffsetForHat = topSafe - 210 * this.scale;
     if (rawOffsetY > maxOffsetForProps) {
       rawOffsetY = Math.max(minOffsetForHat, maxOffsetForProps);
     }
@@ -436,6 +533,11 @@ export class LiveStudioRenderer {
       this.crystalRubbing = false;
       this.pendingTap = null;
     };
+
+    this.onPointerMoveBound = onMove;
+    this.onPointerDownBound = onDown;
+    this.onPointerUpBound = onUp;
+    this.onPointerCancelBound = onCancel;
 
     this.canvas.addEventListener('pointermove', onMove);
     this.canvas.addEventListener('pointerdown', onDown);
@@ -683,6 +785,42 @@ export class LiveStudioRenderer {
     img.src = dataUrl;
   }
 
+  public triggerTalismanFly(target: 'tan' | 'piggy' | 'caller', dataUrl: string): void {
+    const img = new Image();
+    img.onload = () => {
+      const dest =
+        target === 'piggy'
+          ? { x: PROP_LAYOUT.piggy.x, y: PROP_LAYOUT.piggy.y - 12 }
+          : target === 'caller'
+          ? { x: 585, y: 295 }
+          : { x: 590, y: 270 };
+      this.flyingTalismans.push({
+        img,
+        fromX: 245,
+        fromY: 700,
+        toX: dest.x,
+        toY: dest.y,
+        t: 0,
+        duration: 0.72,
+        target,
+      });
+      this.triggerMood('divine', 2.4);
+      this.spawnSparkles(250, 680, '#ffd86b', 14);
+    };
+    img.src = dataUrl;
+  }
+
+  public sealDeskPiggy(dataUrl: string, durationSec = 26): void {
+    const img = new Image();
+    img.onload = () => {
+      this.piggySealedImg = img;
+      this.piggySealedUntil = this.elapsed + durationSec;
+      this.piggyBounce = 1.0;
+      this.spawnSparkles(PROP_LAYOUT.piggy.x, PROP_LAYOUT.piggy.y - 16, '#ffd86b', 18);
+    };
+    img.src = dataUrl;
+  }
+
   public spawnLikeHeart(count = 1): void {
     const colors = ['#ff5964', '#ff9f1c', '#ffd166', '#ff70a6', '#ff477e'];
     for (let i = 0; i < count; i++) {
@@ -830,9 +968,30 @@ export class LiveStudioRenderer {
     const targetZoom = this.isLive ? 1 : 0;
     this.liveZoom += (targetZoom - this.liveZoom) * Math.min(1, dt * 4.5);
 
-    // Scene blend
+    // Scene blend & smooth ambient room light transition (rainy warm -> moonlit snow contrast)
     if (this.sceneBlend < 1) {
       this.sceneBlend = Math.min(1, this.sceneBlend + dt * 0.55);
+    }
+    const targetSnowLight =
+      this.windowScene === 'snow' || this.windowScene === 'alps_finale'
+        ? 1
+        : this.windowScene === 'clearing' || this.windowScene === 'london_lights'
+        ? 0.45
+        : 0;
+    this.snowLightBlend += (targetSnowLight - this.snowLightBlend) * Math.min(1, dt * 1.4);
+
+    // Update flying talismans
+    for (let i = this.flyingTalismans.length - 1; i >= 0; i--) {
+      const ft = this.flyingTalismans[i];
+      ft.t += dt;
+      if (ft.t >= ft.duration) {
+        this.spawnSparkles(ft.toX, ft.toY, '#ffd86b', 18);
+        this.spawnRipple(ft.toX, ft.toY, '#ffd166');
+        if (ft.target === 'piggy') {
+          this.piggyBounce = 1.0;
+        }
+        this.flyingTalismans.splice(i, 1);
+      }
     }
 
     // Reset expired mood
@@ -1000,7 +1159,7 @@ export class LiveStudioRenderer {
         }
         if (g.t < g.duration * 0.75 && Math.random() < dt * 42) {
           const rx = -60 + p * (STAGE_W + 180);
-          const ry = STAGE_H * 0.78 - p * STAGE_H * 0.72;
+          const ry = STAGE_H * 0.78 - p * STAGE_H * 0.52;
           this.particles.push({
             x: rx - 24,
             y: ry + 20,
@@ -1027,8 +1186,7 @@ export class LiveStudioRenderer {
 
   private render(): void {
     const ctx = this.ctx;
-    const rect = this.canvas.getBoundingClientRect();
-    ctx.clearRect(0, 0, rect.width, rect.height);
+    ctx.clearRect(0, 0, this.viewportW, this.viewportH);
 
     ctx.save();
     // Subtle camera shake on shock/rocket
@@ -1050,18 +1208,60 @@ export class LiveStudioRenderer {
     // 1. Dynamic Window Sky behind mullions
     this.renderWindowSky(ctx);
 
-    // 2. Studio room cutout (lanterns, arched mullions, shelves, chair, Christmas tree)
-    if (this.images.studio_cutout?.complete) {
+    // 2. Studio room cutout (switches cleanly to separable real 3D rotating Christmas tree when tilted!)
+    const useDynamicTree =
+      (Math.abs(this.treeTiltAngle) > 0.008 || this.treeTilted) &&
+      this.isImgReady('studio_notree') &&
+      this.isImgReady('studio_tree');
+    if (useDynamicTree) {
+      ctx.drawImage(this.images.studio_notree, 0, 0, STAGE_W, STAGE_H);
+      ctx.save();
+      const pivotX = 710;
+      const pivotY = 910;
+      ctx.translate(pivotX, pivotY);
+      ctx.rotate(-this.treeTiltAngle);
+      ctx.translate(-pivotX, -pivotY);
+      ctx.drawImage(this.images.studio_tree, 0, 0, STAGE_W, STAGE_H);
+      ctx.restore();
+    } else if (this.isImgReady('studio_cutout')) {
       ctx.drawImage(this.images.studio_cutout, 0, 0, STAGE_W, STAGE_H);
     } else {
-      ctx.fillStyle = '#1b0f0a';
+      const fb = ctx.createLinearGradient(0, 0, 0, STAGE_H);
+      fb.addColorStop(0, '#2a160e');
+      fb.addColorStop(0.55, '#1d0f0a');
+      fb.addColorStop(1, '#120805');
+      ctx.fillStyle = fb;
       ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    }
+
+    // Subtle cool moonlit winter contrast wash when rain turns to snow!
+    if (this.snowLightBlend > 0.02) {
+      ctx.save();
+      const moonWash = ctx.createRadialGradient(255, 360, 40, 320, 520, 620);
+      moonWash.addColorStop(0, `rgba(175, 220, 255, ${0.15 * this.snowLightBlend})`);
+      moonWash.addColorStop(0.55, `rgba(110, 165, 235, ${0.08 * this.snowLightBlend})`);
+      moonWash.addColorStop(1, 'rgba(60, 95, 160, 0)');
+      ctx.fillStyle = moonWash;
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      ctx.restore();
     }
 
     // 3. Ambient live studio lighting (flickering candles, twinkling Christmas tree, glowing lanterns)
     this.renderStudioAmbientFX(ctx);
 
-    // 4. Mystic aura behind Daxian when divining or celebrating
+    const oracleTop = Number(this.canvas.parentElement?.dataset.oracleTop)
+    if (oracleTop && this.canvas.parentElement?.classList.contains('casting')) {
+      const k = Math.max(.12, (oracleTop - 40) / (540 * this.scale))
+      ctx.save()
+      ctx.translate(384, (oracleTop - this.offsetY) / this.scale)
+      ctx.scale(k,k)
+      ctx.translate(-384,-805)
+      this.renderDaxianPuppet(ctx)
+      ctx.restore()
+      ctx.restore()
+      return
+    }
+    // 4. Soft volumetric aura behind Daxian when divining or celebrating
     if (this.mood === 'divine' || this.mood === 'celebrate' || this.mood === 'smug') {
       this.renderDaxianAura(ctx);
     }
@@ -1070,11 +1270,17 @@ export class LiveStudioRenderer {
     this.renderDaxianPuppet(ctx);
 
     // 6. Foreground wooden altar desk (Daxian sits organically BEHIND it!)
-    if (this.images.studio_desk?.complete) {
+    if (this.isImgReady('studio_desk')) {
       ctx.drawImage(this.images.studio_desk, 0, 0, STAGE_W, STAGE_H);
+    } else {
+      const deskGrad = ctx.createLinearGradient(0, 985, 0, STAGE_H);
+      deskGrad.addColorStop(0, '#5a321a');
+      deskGrad.addColorStop(1, '#2a1409');
+      ctx.fillStyle = deskGrad;
+      ctx.fillRect(0, 988, STAGE_W, STAGE_H - 988);
     }
 
-    // 7. Interactive Direct-Manipulation Altar Props right on the desk!
+    // 7. Interactive Direct-Manipulation Altar Props seated physically on the wooden desk!
     if (this.liveZoom > 0.45) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, (this.liveZoom - 0.45) / 0.55);
@@ -1082,9 +1288,12 @@ export class LiveStudioRenderer {
       ctx.restore();
     }
 
-    // 8. Daxian's held hand-drawn talisman (in front of desk!)
+    // 8. Daxian's held hand-drawn talisman & flying talisman choreography
     if (this.heldTalismanImg && this.elapsed < this.heldTalismanUntil) {
       this.renderHeldTalisman(ctx);
+    }
+    if (this.flyingTalismans.length > 0) {
+      this.renderFlyingTalismans(ctx);
     }
 
     // 9. Drawn Fortune Stick reveal banner
@@ -1102,6 +1311,25 @@ export class LiveStudioRenderer {
     this.renderParticles(ctx);
 
     ctx.restore();
+  }
+
+  private renderFlyingTalismans(ctx: CanvasRenderingContext2D): void {
+    for (const ft of this.flyingTalismans) {
+      const p = Math.min(1, ft.t / ft.duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const arcY = Math.sin(p * Math.PI) * -130;
+      const x = ft.fromX + (ft.toX - ft.fromX) * ease;
+      const y = ft.fromY + (ft.toY - ft.fromY) * ease + arcY;
+      const sc = 0.86 - p * 0.28;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.35 + p * 6.5);
+      ctx.scale(sc, sc);
+      ctx.shadowColor = 'rgba(255, 208, 82, 0.85)';
+      ctx.shadowBlur = 22;
+      ctx.drawImage(ft.img, -56, -84, 112, 168);
+      ctx.restore();
+    }
   }
 
   private renderWindowSky(ctx: CanvasRenderingContext2D): void {
@@ -1373,92 +1601,59 @@ export class LiveStudioRenderer {
     drawGlow(26, 912, 65, `rgba(255, 196, 86, ${candleFlicker})`);
     drawGlow(75, 938, 52, `rgba(255, 180, 72, ${candleFlicker * 0.9})`);
 
-    // Twinkling Christmas tree baubles & fairy lights on the right!
+    // Ambient shelf & window fairy lights
+    const roomLights = [
+      [530, 320], [532, 460], [534, 600], [108, 360], [112, 510],
+    ];
+    for (let i = 0; i < roomLights.length; i++) {
+      const [lx, ly] = roomLights[i];
+      const tw = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(this.elapsed * (2.6 + (i % 4) * 0.5) + i * 1.5));
+      drawGlow(lx, ly, 16, i % 2 === 0 ? `rgba(255, 224, 130, ${tw * 0.42})` : `rgba(255, 168, 92, ${tw * 0.34})`);
+    }
+
+    // Twinkling Christmas tree baubles & fairy lights (follows real 3D tree rotation when tilted!)
     const treeLights = [
       [718, 410], [670, 505], [730, 535], [648, 590], [705, 620],
       [625, 690], [685, 725], [740, 710], [610, 780], [665, 815],
-      [530, 320], [532, 460], [534, 600], [108, 360], [112, 510],
     ];
+    ctx.save();
+    if (Math.abs(this.treeTiltAngle) > 0.008) {
+      ctx.translate(710, 910);
+      ctx.rotate(-this.treeTiltAngle);
+      ctx.translate(-710, -910);
+    }
     for (let i = 0; i < treeLights.length; i++) {
       const [lx, ly] = treeLights[i];
       const tw = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(this.elapsed * (2.6 + (i % 5) * 0.5) + i * 1.3));
       drawGlow(lx, ly, 16, i % 3 === 0 ? `rgba(255, 224, 130, ${tw * 0.45})` : `rgba(255, 168, 92, ${tw * 0.35})`);
     }
+    ctx.restore();
+    ctx.restore();
 
-    // Chain Reaction #1: Rocket hits & tilts the Christmas tree on the right!
-    if (Math.abs(this.treeTiltAngle) > 0.015 || this.treeTilted) {
+    // Crisp source-over prompt badge when the real 3D Christmas tree is tilted by a rocket!
+    if (this.treeTilted && this.isLive) {
       ctx.save();
-      const pivotX = 682;
-      const pivotY = 805;
-      ctx.translate(pivotX, pivotY);
-      ctx.rotate(-this.treeTiltAngle);
-
-      // Layered crooked pine silhouette & star topper leaning toward Daxian
-      const layers = [
-        { y: -320, w: 62, h: 95 },
-        { y: -245, w: 88, h: 105 },
-        { y: -158, w: 112, h: 118 },
-      ];
-      for (const l of layers) {
-        ctx.fillStyle = 'rgba(20, 66, 44, 0.92)';
-        ctx.strokeStyle = 'rgba(255, 224, 140, 0.35)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, l.y);
-        ctx.lineTo(l.w, l.y + l.h);
-        ctx.lineTo(-l.w, l.y + l.h);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      // Crooked glowing star topper!
-      ctx.fillStyle = '#ffe066';
-      ctx.shadowColor = '#ffd166';
-      ctx.shadowBlur = 16;
-      ctx.font = 'bold 42px sans-serif';
+      const bx = 610;
+      const by = 598 + Math.sin(this.elapsed * 3) * 4;
+      ctx.font = '800 16px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+      const label = '树歪了·点扶正';
+      const bw = ctx.measureText(label).width + 24;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = this.treeHover ? 'rgba(245, 196, 81, 0.98)' : 'rgba(150, 24, 30, 0.94)';
+      ctx.strokeStyle = '#ffe082';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx - bw / 2, by - 16, bw, 32, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = this.treeHover ? '#241008' : '#fff5d6';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('★', 0, -335);
-      ctx.shadowBlur = 0;
-
-      // Dangling baubles
-      const ornaments: Array<[number, number, string]> = [
-        [-22, -255, '#e63946'],
-        [24, -225, '#ffd166'],
-        [-42, -165, '#ff9f1c'],
-        [36, -145, '#e63946'],
-        [-12, -105, '#ffe066'],
-      ];
-      for (const [ox, oy, col] of ornaments) {
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(ox, oy, 8, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.fillText(label, bx, by + 1);
       ctx.restore();
-
-      if (this.treeTilted && this.isLive) {
-        ctx.save();
-        const bx = 602;
-        const by = 605 + Math.sin(this.elapsed * 3) * 4;
-        ctx.font = '800 16px "Noto Sans SC", sans-serif';
-        const label = '🎄 撞歪了·点扶正';
-        const bw = ctx.measureText(label).width + 18;
-        ctx.fillStyle = this.treeHover ? 'rgba(245, 196, 81, 0.96)' : 'rgba(145, 24, 30, 0.9)';
-        ctx.strokeStyle = '#ffe082';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.roundRect(bx - bw / 2, by - 16, bw, 32, 16);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = this.treeHover ? '#241008' : '#fff5d6';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, bx, by + 1);
-        ctx.restore();
-      }
     }
-    ctx.restore();
   }
 
   private renderDaxianAura(ctx: CanvasRenderingContext2D): void {
@@ -1466,48 +1661,78 @@ export class LiveStudioRenderer {
     const cx = 392;
     const cy = 540;
     ctx.translate(cx, cy);
-    ctx.rotate(this.elapsed * 0.55);
 
-    const grad = ctx.createRadialGradient(0, 0, 55, 0, 0, 290);
+    // Soft volumetric backlight behind Daxian (no sharp wireframe circles crossing his face!)
+    const pulse = 1 + Math.sin(this.elapsed * 2.4) * 0.05;
+    const grad = ctx.createRadialGradient(0, 0, 48, 0, 0, 285 * pulse);
     if (this.mood === 'divine') {
-      grad.addColorStop(0, 'rgba(245, 196, 81, 0.34)');
-      grad.addColorStop(0.6, 'rgba(176, 120, 255, 0.16)');
+      grad.addColorStop(0, 'rgba(245, 196, 81, 0.30)');
+      grad.addColorStop(0.55, 'rgba(176, 120, 255, 0.14)');
       grad.addColorStop(1, 'rgba(245, 196, 81, 0)');
     } else {
-      grad.addColorStop(0, 'rgba(255, 220, 110, 0.44)');
-      grad.addColorStop(0.65, 'rgba(255, 145, 66, 0.18)');
+      grad.addColorStop(0, 'rgba(255, 220, 110, 0.36)');
+      grad.addColorStop(0.6, 'rgba(255, 145, 66, 0.14)');
       grad.addColorStop(1, 'rgba(255, 145, 66, 0)');
     }
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(0, 0, 290, 0, Math.PI * 2);
+    ctx.arc(0, 0, 285 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle rotating Bagua / celestial compass ring
-    ctx.strokeStyle = 'rgba(255, 224, 132, 0.32)';
-    ctx.shadowColor = '#ffd580';
-    ctx.shadowBlur = 12;
-    ctx.lineWidth = 1.25;
-    for (let k = 0; k < 3; k++) {
-      const start = k * Math.PI * 2 / 3;
+    // Gentle floating golden dust motes behind shoulder silhouette
+    for (let k = 0; k < 7; k++) {
+      const a = this.elapsed * (0.45 + (k % 3) * 0.12) + k * 0.92;
+      const rr = 148 + (k % 3) * 38;
+      const mx = Math.cos(a) * rr;
+      const my = Math.sin(a * 0.9) * rr * 0.72;
+      const alpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.elapsed * 3.1 + k));
+      ctx.fillStyle = `rgba(255, 232, 168, ${alpha})`;
       ctx.beginPath();
-      ctx.arc(0, 0, 225, start, start + 1.54);
-      ctx.stroke();
-      ctx.fillStyle = '#ffdfa7';
-      ctx.beginPath();
-      ctx.arc(225 * Math.cos(start), 225 * Math.sin(start), 2.8, 0, Math.PI * 2);
+      ctx.arc(mx, my, 2.4 + (k % 2) * 1.2, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
   private renderDaxianPuppet(ctx: CanvasRenderingContext2D): void {
-    if (!this.loaded) return;
+    // Progressive safe rendering: draw parts as soon as each asset is ready (never all-or-nothing blank!)
+    const hasCoreHead = this.isImgReady('head');
+    if (!hasCoreHead && !this.isImgReady('torso')) {
+      if (this.coreAssetsDone) {
+        // Offline / broken-asset graceful fallback avatar so stage is never blank
+        ctx.save();
+        ctx.translate(392, 660);
+        const bg = ctx.createRadialGradient(0, -40, 20, 0, -40, 180);
+        bg.addColorStop(0, 'rgba(255, 220, 130, 0.35)');
+        bg.addColorStop(1, 'rgba(255, 220, 130, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(0, -40, 180, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#2d1a10';
+        ctx.strokeStyle = '#f5c451';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(-118, -110, 236, 148, 28);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffe59c';
+        ctx.font = '800 28px "PingFang SC", "Noto Sans CJK SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('笑死了大仙', 0, -56);
+        ctx.fillStyle = '#f5d7b0';
+        ctx.font = '600 18px "PingFang SC", "Noto Sans CJK SC", sans-serif';
+        ctx.fillText('直播间画面加载降级中', 0, -14);
+        ctx.restore();
+      }
+      return;
+    }
 
-    // Daxian source plates are 896x1200; place him grandly behind the altar desk!
-    const pScale = 0.65; // ~582px wide x 780px tall on 768x1376 stage!
+    // Daxian source plates are 896x1200; frame cleanly above wooden desk props!
+    const pScale = 0.62;
     const anchorX = 392;
-    const anchorY = 1018; // Bottom of waist tucks seamlessly right behind desk edge (y=996)!
+    const anchorY = 1006;
 
     const breath = Math.sin(this.elapsed * 2.4);
     const sway = Math.sin(this.elapsed * 1.15) * 0.018;
@@ -1529,7 +1754,7 @@ export class LiveStudioRenderer {
     ctx.translate(-448, -1185);
 
     // --- SHOCK MODE: Dedicated full 3D shocked plate with live frantic eyes! ---
-    if (this.mood === 'shock' && this.images.shock?.complete) {
+    if (this.mood === 'shock' && this.isImgReady('shock')) {
       ctx.save();
       ctx.translate(448, 860);
       ctx.rotate(Math.sin(this.elapsed * 32) * 0.03);
@@ -1560,7 +1785,7 @@ export class LiveStudioRenderer {
         ? 0.45 - Math.sin(this.elapsed * 16) * 0.22
         : -Math.sin(this.elapsed * 1.8) * 0.04;
 
-    if (this.images.arm_l?.complete) {
+    if (this.isImgReady('arm_l')) {
       ctx.save();
       ctx.translate(250, 895);
       ctx.rotate(leftArmLift);
@@ -1569,7 +1794,7 @@ export class LiveStudioRenderer {
       ctx.restore();
     }
 
-    if (this.images.arm_r?.complete) {
+    if (this.isImgReady('arm_r')) {
       ctx.save();
       ctx.translate(648, 895);
       ctx.rotate(rightArmLift);
@@ -1579,7 +1804,7 @@ export class LiveStudioRenderer {
     }
 
     // 2. Torso (black-gold robe + prayer beads + taiji pendant)
-    if (this.images.torso?.complete) {
+    if (this.isImgReady('torso')) {
       ctx.save();
       ctx.translate(448, 1020);
       ctx.scale(1 + breath * 0.012, 1 - breath * 0.008);
@@ -1609,7 +1834,7 @@ export class LiveStudioRenderer {
     const earIdleL = Math.sin(this.elapsed * 2.1) * 0.035 + (this.mood === 'divine' ? -0.1 : 0);
     const earIdleR = Math.sin(this.elapsed * 2.1 + 0.9) * 0.035 + (this.mood === 'divine' ? 0.1 : 0);
 
-    if (this.images.ear_l?.complete) {
+    if (this.isImgReady('ear_l')) {
       ctx.save();
       ctx.translate(348, 392);
       ctx.rotate(this.earLAng * 0.055 + earIdleL);
@@ -1617,7 +1842,7 @@ export class LiveStudioRenderer {
       ctx.drawImage(this.images.ear_l, 0, 0);
       ctx.restore();
     }
-    if (this.images.ear_r?.complete) {
+    if (this.isImgReady('ear_r')) {
       ctx.save();
       ctx.translate(566, 396);
       ctx.rotate(this.earRAng * 0.055 + earIdleR);
@@ -1633,19 +1858,17 @@ export class LiveStudioRenderer {
       ctx.rotate(this.glassesCrook * 0.25);
       ctx.translate(-454, -535);
     }
-    if (this.images.head?.complete) {
+    if (hasCoreHead) {
       ctx.drawImage(this.images.head, 0, 0);
+      // 3c. REAL-TIME LIVING 3D EYES & EYELIDS & GLASSES GLARE!
+      this.renderLiveEyes(ctx, false);
+      // 3d. REAL-TIME LIP-SYNC MOUTH & WIGGLING TONGUE!
+      this.renderLiveMouth(ctx, isSpeaking);
     }
-
-    // 3c. REAL-TIME LIVING 3D EYES & EYELIDS & GLASSES GLARE!
-    this.renderLiveEyes(ctx, false);
-
-    // 3d. REAL-TIME LIP-SYNC MOUTH & WIGGLING TONGUE!
-    this.renderLiveMouth(ctx, isSpeaking);
     ctx.restore();
 
-    // 3e. Embroidered Taoist Hat (independent bounce & tiny festive holly accent!)
-    if (this.images.hat?.complete) {
+    // 3e. Embroidered Taoist Hat (independent bounce!)
+    if (this.isImgReady('hat')) {
       ctx.save();
       ctx.translate(456, 392 + this.hatBounce * 1.4);
       ctx.rotate(this.hatBounce * 0.008 - headTilt * 0.25);
@@ -1809,11 +2032,11 @@ export class LiveStudioRenderer {
         ctx.closePath();
         ctx.fill();
 
-        // Spherical plush-fur upper lid volume
-        const lidGrad = ctx.createRadialGradient(eye.cx - 8, eye.cy - eye.ry + 6, 6, eye.cx, lidY + sag, eye.rx * 1.15);
-        lidGrad.addColorStop(0, '#f5ebe1');
-        lidGrad.addColorStop(0.68, '#e2d2c4');
-        lidGrad.addColorStop(1, '#b79c8b');
+        // Spherical plush-fur upper lid volume (linear gradient avoids radial cone degeneracy at full blink!)
+        const lidGrad = ctx.createLinearGradient(0, eye.cy - eye.ry - 4, 0, lidY + sag + 6);
+        lidGrad.addColorStop(0, '#f7eee5');
+        lidGrad.addColorStop(0.65, '#e4d4c6');
+        lidGrad.addColorStop(1, '#baa08e');
         ctx.fillStyle = lidGrad;
         ctx.beginPath();
         ctx.moveTo(eye.cx - eye.rx - 4, eye.cy - eye.ry - 4);
@@ -1926,7 +2149,7 @@ export class LiveStudioRenderer {
     }
 
     // Playful independent animated tongue overlay (bounces & wiggles vividly while talking or laughing!)
-    if (this.images.tongue?.complete) {
+    if (this.isImgReady('tongue')) {
       const wiggle = isSpeaking
         ? Math.sin(this.elapsed * 26) * 0.13
         : this.mood === 'laugh'
@@ -1944,7 +2167,41 @@ export class LiveStudioRenderer {
     }
   }
 
+  private drawSteamedDumpling(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    // Warm shaded crescent dumpling body
+    const dg = ctx.createRadialGradient(-3, -4, 1, 0, 1, 14);
+    dg.addColorStop(0, '#fffdf5');
+    dg.addColorStop(0.62, '#f5e6c8');
+    dg.addColorStop(1, '#d7b98b');
+    ctx.fillStyle = dg;
+    ctx.strokeStyle = 'rgba(138, 98, 56, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, 4);
+    ctx.quadraticCurveTo(0, -11, 12, 4);
+    ctx.quadraticCurveTo(0, 9, -12, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Pleated top ridge
+    ctx.strokeStyle = 'rgba(176, 134, 86, 0.55)';
+    ctx.lineWidth = 1.1;
+    for (let px = -7; px <= 7; px += 3.5) {
+      ctx.beginPath();
+      ctx.moveTo(px, -3.5 + Math.abs(px) * 0.22);
+      ctx.lineTo(px * 0.72, 1.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   private renderAltarProps(ctx: CanvasRenderingContext2D): void {
+    const uiSans = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+    const uiBrush = '"STKaiti", "Kaiti SC", "KaiTi", "Noto Serif CJK SC", serif';
+
     // Organic zero-clutter story cue: calm, gentle golden breathing aura behind the relevant prop
     if (this.highlightedProp && this.isLive) {
       const hp = PROP_LAYOUT[this.highlightedProp];
@@ -1968,21 +2225,21 @@ export class LiveStudioRenderer {
 
     const drawPropBadge = (x: number, y: number, label: string, hovered: boolean) => {
       ctx.save();
-      ctx.font = '700 18px "Noto Sans SC", sans-serif';
-      const w = ctx.measureText(label).width + 22;
+      ctx.font = `700 17px ${uiSans}`;
+      const w = ctx.measureText(label).width + 20;
       const bx = x - w / 2;
-      const by = y + 40;
-      ctx.fillStyle = hovered ? 'rgba(245, 196, 81, 0.94)' : 'rgba(20, 11, 8, 0.72)';
-      ctx.strokeStyle = hovered ? '#fff3cc' : 'rgba(245, 196, 81, 0.48)';
+      const by = y + 39;
+      ctx.fillStyle = hovered ? 'rgba(245, 196, 81, 0.96)' : 'rgba(20, 11, 8, 0.78)';
+      ctx.strokeStyle = hovered ? '#fff3cc' : 'rgba(245, 196, 81, 0.52)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.roundRect(bx, by, w, 28, 14);
+      ctx.roundRect(bx, by, w, 27, 13.5);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = hovered ? '#231108' : '#ffe8b0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, x, by + 14.5);
+      ctx.fillText(label, x, by + 14);
       ctx.restore();
     };
 
@@ -1998,9 +2255,9 @@ export class LiveStudioRenderer {
       ctx.rotate(shakeRot);
 
       // Soft contact shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillStyle = 'rgba(0,0,0,0.48)';
       ctx.beginPath();
-      ctx.ellipse(0, 34, 34, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 34, 34, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Fortune sticks poking out of bamboo cup!
@@ -2015,10 +2272,10 @@ export class LiveStudioRenderer {
       }
       // Bamboo cylinder
       const bg = ctx.createLinearGradient(-28, 0, 28, 0);
-      bg.addColorStop(0, '#5a3216');
-      bg.addColorStop(0.35, '#9d6233');
-      bg.addColorStop(0.7, '#75421f');
-      bg.addColorStop(1, '#3d1e0c');
+      bg.addColorStop(0, '#502a12');
+      bg.addColorStop(0.32, '#a76a38');
+      bg.addColorStop(0.68, '#75421f');
+      bg.addColorStop(1, '#34190a');
       ctx.fillStyle = bg;
       ctx.beginPath();
       ctx.roundRect(-27, -22, 54, 58, 8);
@@ -2026,8 +2283,14 @@ export class LiveStudioRenderer {
       ctx.strokeStyle = hov ? '#ffe17d' : '#c98e4b';
       ctx.lineWidth = hov ? 2.5 : 1.5;
       ctx.stroke();
+
+      // Specular vertical wood sheen
+      ctx.fillStyle = 'rgba(255, 240, 200, 0.14)';
+      ctx.fillRect(-13, -18, 7, 50);
+
+      // Brass rims
       const rim = ctx.createLinearGradient(-27, 0, 27, 0);
-      for (const [offset, tone] of [[0, '#613209'], [.23, '#d99337'], [.4, '#ffedb2'], [.65, '#ce8831'], [.94, '#80501e'], [1, '#ffcb71']] as const) {
+      for (const [offset, tone] of [[0, '#613209'], [0.23, '#d99337'], [0.4, '#ffedb2'], [0.65, '#ce8831'], [0.94, '#80501e'], [1, '#ffcb71']] as const) {
         rim.addColorStop(offset, tone);
       }
       ctx.fillStyle = rim;
@@ -2036,12 +2299,19 @@ export class LiveStudioRenderer {
         ctx.roundRect(-28, y, 56, 5, 2);
         ctx.fill();
       }
-      // Gold band + 签 character
-      ctx.fillStyle = '#f5c451';
-      ctx.font = '700 22px "Ma Shan Zheng", serif';
+      // Crimson lacquer plaque + gold 签 character
+      ctx.fillStyle = '#7e171b';
+      ctx.beginPath();
+      ctx.roundRect(-14, -7, 28, 28, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#e2b254';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#f9d66b';
+      ctx.font = `700 20px ${uiBrush}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('签', 0, 8);
+      ctx.fillText('签', 0, 7.5);
       ctx.restore();
       drawPropBadge(p.x, p.y, p.label, hov);
     }
@@ -2052,18 +2322,27 @@ export class LiveStudioRenderer {
       const hov = this.propHover === 'brush';
       ctx.save();
       ctx.translate(p.x, p.y + (hov ? -6 : 0));
-      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      ctx.fillStyle = 'rgba(0,0,0,0.44)';
       ctx.beginPath();
-      ctx.ellipse(0, 32, 42, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 32, 42, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Yellow talisman parchment stack
+      // Underlying sheet for stack depth
       ctx.save();
-      ctx.rotate(-0.08);
+      ctx.rotate(-0.16);
+      ctx.fillStyle = '#d1983a';
+      ctx.beginPath();
+      ctx.roundRect(-28, -22, 54, 50, 5);
+      ctx.fill();
+      ctx.restore();
+
+      // Top yellow talisman parchment
+      ctx.save();
+      ctx.rotate(-0.07);
       const paper = ctx.createLinearGradient(-24, -24, 28, 30);
-      paper.addColorStop(0, '#fff1ae');
-      paper.addColorStop(.5, '#ffcf56');
-      paper.addColorStop(1, '#a9611c');
+      paper.addColorStop(0, '#fff3b8');
+      paper.addColorStop(0.5, '#ffcf56');
+      paper.addColorStop(1, '#b86c20');
       ctx.fillStyle = paper;
       ctx.strokeStyle = hov ? '#fff2b2' : '#9c6615';
       ctx.lineWidth = hov ? 2.5 : 1.8;
@@ -2074,6 +2353,7 @@ export class LiveStudioRenderer {
       // Red cinnabar brush strokes preview
       ctx.strokeStyle = '#c81d25';
       ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-14, -12);
       ctx.lineTo(12, -12);
@@ -2089,11 +2369,13 @@ export class LiveStudioRenderer {
       ctx.rotate(0.58);
       const handle = ctx.createLinearGradient(-4, 0, 4, 0);
       handle.addColorStop(0, '#321306');
-      handle.addColorStop(.33, '#cb8450');
-      handle.addColorStop(.8, '#612817');
+      handle.addColorStop(0.33, '#cb8450');
+      handle.addColorStop(0.8, '#612817');
       handle.addColorStop(1, '#26130a');
       ctx.fillStyle = handle;
-      ctx.fillRect(-4, -44, 8, 66);
+      ctx.beginPath();
+      ctx.roundRect(-4, -44, 8, 66, 3);
+      ctx.fill();
       ctx.fillStyle = '#edb85d';
       ctx.fillRect(-4, 16, 8, 5);
       ctx.fillStyle = '#d62828';
@@ -2109,7 +2391,7 @@ export class LiveStudioRenderer {
       drawPropBadge(p.x, p.y, p.label, hov);
     }
 
-    // 3. Flippable Wooden Sign (不准不要钱 / 俗钱退散 / 仙家也要吃饭)
+    // 3. Flippable Carved Wooden Sign (不准不要钱 / 俗钱退散 / 仙家也要吃饭)
     {
       const p = PROP_LAYOUT.sign;
       const hov = this.propHover === 'sign';
@@ -2118,30 +2400,49 @@ export class LiveStudioRenderer {
       const scaleX = this.signFlipAnim > 0 ? Math.abs(Math.cos(this.signFlipAnim * Math.PI)) : 1;
       ctx.scale(Math.max(0.08, scaleX), 1);
 
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillStyle = 'rgba(0,0,0,0.48)';
       ctx.beginPath();
-      ctx.ellipse(0, 32, 48, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 33, 50, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Small dark wood pedestal feet
+      ctx.fillStyle = '#3b1c0b';
+      ctx.fillRect(-34, 26, 12, 8);
+      ctx.fillRect(22, 26, 12, 8);
+
+      // Carved wooden board with bevel & brass corner studs
       const sg = ctx.createLinearGradient(-48, -28, 48, 28);
       sg.addColorStop(0, '#c89b62');
-      sg.addColorStop(0.5, '#e8c284');
-      sg.addColorStop(1, '#a97740');
+      sg.addColorStop(0.45, '#ecd09a');
+      sg.addColorStop(1, '#9d6b36');
       ctx.fillStyle = sg;
       ctx.strokeStyle = hov ? '#fff0a8' : '#4a2811';
       ctx.lineWidth = hov ? 3.5 : 3;
       ctx.beginPath();
-      ctx.roundRect(-50, -28, 100, 58, 7);
+      ctx.roundRect(-51, -28, 102, 58, 7);
       ctx.fill();
       ctx.stroke();
 
+      ctx.strokeStyle = 'rgba(92, 48, 16, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-45, -22, 90, 46, 4);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f4c85d';
+      for (const [cx, cy] of [[-44, -21], [44, -21], [-44, 23], [44, 23]]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       const [line1, line2] = SIGN_LABELS[this.signMode];
       ctx.fillStyle = this.signMode === 2 ? '#b5171e' : '#2e1608';
-      ctx.font = '900 17px "Noto Sans SC", sans-serif';
+      ctx.font = `900 16px ${uiSans}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(line1, 0, -9);
-      ctx.font = '700 16px "Noto Sans SC", sans-serif';
+      ctx.font = `700 15px ${uiSans}`;
       ctx.fillText(line2, 0, 12);
 
       ctx.restore();
@@ -2154,17 +2455,21 @@ export class LiveStudioRenderer {
       const hov = this.propHover === 'crystal';
       ctx.save();
       ctx.translate(p.x, p.y + (hov ? -6 : 0));
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillStyle = 'rgba(0,0,0,0.46)';
       ctx.beginPath();
       ctx.ellipse(0, 33, 36, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Ornate bronze stand
-      ctx.fillStyle = '#4e311d';
+      const standG = ctx.createLinearGradient(-24, 16, 24, 32);
+      standG.addColorStop(0, '#3e2313');
+      standG.addColorStop(0.5, '#7a4d28');
+      standG.addColorStop(1, '#2b160b');
+      ctx.fillStyle = standG;
       ctx.beginPath();
       ctx.roundRect(-24, 16, 48, 16, 6);
       ctx.fill();
-      ctx.strokeStyle = '#d4a24c';
+      ctx.strokeStyle = '#e2b254';
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
@@ -2192,8 +2497,9 @@ export class LiveStudioRenderer {
       ctx.strokeStyle = 'rgba(250,226,255,.76)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(0, -8, 29, -.5, 1.28);
+      ctx.arc(0, -8, 29, -0.5, 1.28);
       ctx.stroke();
+
       // Internal swirling golden nebula dots
       for (let i = 0; i < 6; i++) {
         const a = this.elapsed * (1.8 + this.crystalCharge * 5) + i * 1.05;
@@ -2204,7 +2510,7 @@ export class LiveStudioRenderer {
         ctx.fill();
       }
       // Specular glass highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
       ctx.beginPath();
       ctx.ellipse(-11, -21, 9, 5, -0.5, 0, Math.PI * 2);
       ctx.fill();
@@ -2212,38 +2518,59 @@ export class LiveStudioRenderer {
       drawPropBadge(p.x, p.y, this.crystalCharge > 0.1 ? '揉搓起卦中…' : p.label, hov);
     }
 
-    // 5. Daily Piggy Mascot (小红猪 + 偷饺子彩蛋) OR Interactive Christmas Cake in Finale!
+    // 5. Daily Piggy Mascot (小红猪 + 动画偷饺子 + 符箓封印) OR Real 3D Christmas Cake in Finale!
     {
       const p = PROP_LAYOUT.piggy;
       const hov = this.propHover === 'piggy';
       const hop = this.piggyBounce > 0 ? Math.sin(this.piggyBounce * Math.PI) * -22 : 0;
 
-      // Chain Reaction #2: Piggy darts over and steals a steaming dumpling!
+      // Chain Reaction #2: Piggy trots across desk to a porcelain plate & steals a steaming dumpling!
       let heistOffsetX = 0;
       let heistOffsetY = 0;
-      if (!this.finaleCakeActive && this.dumplingHeistTimer > 0) {
-        const prog = 1 - this.dumplingHeistTimer; // 0 -> 1
-        const dash = Math.sin(prog * Math.PI);
-        heistOffsetX = -dash * 74;
-        heistOffsetY = -Math.abs(Math.sin(prog * Math.PI * 3)) * 18;
-        // Draw steaming dumpling plate on desk
+      let heistFacingLeft = false;
+      const heistActive = !this.finaleCakeActive && this.dumplingHeistTimer > 0;
+      const heistProg = heistActive ? 1 - this.dumplingHeistTimer : 0; // 0 -> 1
+      if (heistActive) {
+        const dash = Math.sin(heistProg * Math.PI);
+        heistOffsetX = -dash * 84;
+        heistOffsetY = -Math.abs(Math.sin(heistProg * Math.PI * 3.5)) * 12;
+        heistFacingLeft = heistProg < 0.5;
+
+        // Draw shaded 3D porcelain dumpling plate + gentle rising steam curls
         ctx.save();
-        ctx.translate(p.x - 76, p.y + 8);
-        ctx.fillStyle = '#fff3d6';
-        ctx.strokeStyle = '#d4a359';
-        ctx.lineWidth = 2;
+        ctx.translate(p.x - 86, p.y + 10);
+        ctx.fillStyle = 'rgba(0,0,0,0.36)';
         ctx.beginPath();
-        ctx.ellipse(0, 12, 30, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 15, 34, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const plateG = ctx.createRadialGradient(-6, 6, 4, 0, 11, 34);
+        plateG.addColorStop(0, '#fffdf7');
+        plateG.addColorStop(0.75, '#f0e2c8');
+        plateG.addColorStop(1, '#c5ae86');
+        ctx.fillStyle = plateG;
+        ctx.strokeStyle = '#d4a359';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 11, 32, 11, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.font = '26px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        if (prog < 0.48) {
-          ctx.fillText('🥟', -8, 2);
-          ctx.fillText('🥟', 10, 4);
+
+        // Steamed dumplings on plate (one disappears once Piggy grabs it at prog >= 0.48!)
+        if (heistProg < 0.48) {
+          this.drawSteamedDumpling(ctx, -10, 4, 0.92);
+          this.drawSteamedDumpling(ctx, 10, 5, 0.95);
         } else {
-          ctx.fillText('🥟', 10, 4);
+          this.drawSteamedDumpling(ctx, 10, 5, 0.95);
+        }
+        // Subtle rising steam wisps
+        ctx.strokeStyle = 'rgba(255, 250, 240, 0.45)';
+        ctx.lineWidth = 1.6;
+        for (let s = -1; s <= 1; s += 2) {
+          const sy = -6 - ((this.elapsed * 22 + (s > 0 ? 10 : 0)) % 18);
+          ctx.beginPath();
+          ctx.moveTo(s * 8, sy + 10);
+          ctx.quadraticCurveTo(s * 8 + Math.sin(this.elapsed * 5 + s) * 4, sy + 4, s * 8, sy - 2);
+          ctx.stroke();
         }
         ctx.restore();
       }
@@ -2251,77 +2578,90 @@ export class LiveStudioRenderer {
       ctx.save();
       ctx.translate(p.x + heistOffsetX, p.y + (hov ? -6 : 0) + hop + heistOffsetY);
 
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillStyle = 'rgba(0,0,0,0.46)';
       ctx.beginPath();
-      ctx.ellipse(0, 32 - hop * 0.4, 42, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 32 - hop * 0.4, 42, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (this.finaleCakeActive) {
-        // Warm glowing Christmas Cake on the altar (supports interactive slicing!)
-        ctx.fillStyle = '#fff5e4';
-        ctx.beginPath();
-        ctx.roundRect(-36, -10, 72, 40, 10);
-        ctx.fill();
-        ctx.fillStyle = '#e63946';
-        ctx.beginPath();
-        ctx.roundRect(-38, -14, 76, 15, 8);
-        ctx.fill();
-        // Cream dots
-        ctx.fillStyle = '#fffdf7';
-        for (let d = -26; d <= 26; d += 13) {
-          ctx.beginPath();
-          ctx.arc(d, -14, 4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        if (this.cakeCut) {
-          // Cut slice gently lifted to the side for "免费一对一吃蛋糕"!
-          const lift = Math.sin(this.cakeSliceAnim * Math.PI) * 14;
-          ctx.fillStyle = '#3b1c12';
-          ctx.beginPath();
-          ctx.moveTo(8, -10);
-          ctx.lineTo(28, -10);
-          ctx.lineTo(28, 30);
-          ctx.lineTo(8, 30);
-          ctx.closePath();
-          ctx.fill();
-          ctx.save();
-          ctx.translate(22, -18 - lift);
-          ctx.rotate(0.14);
+        if (this.isImgReady('cake_whole')) {
+          const cw = 96;
+          const ch = 88;
+          ctx.drawImage(this.images.cake_whole, -cw / 2, -ch / 2 - 8, cw, ch);
+          if (this.cakeCut) {
+            const lift = Math.sin(this.cakeSliceAnim * Math.PI) * 12;
+            ctx.save();
+            ctx.translate(28, -14 - lift);
+            ctx.rotate(0.16);
+            ctx.fillStyle = '#fff5e4';
+            ctx.strokeStyle = '#c83e4d';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.roundRect(-13, -8, 26, 20, 4);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#e63946';
+            ctx.fillRect(-13, -10, 26, 5);
+            ctx.restore();
+          } else {
+            // Warm glowing candle flame atop the 3D cake!
+            const fSize = 7 + Math.sin(this.elapsed * 18) * 1.5;
+            ctx.fillStyle = 'rgba(255, 205, 92, 0.35)';
+            ctx.beginPath();
+            ctx.arc(0, -46, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ff9f1c';
+            ctx.beginPath();
+            ctx.ellipse(0, -46, fSize * 0.6, fSize, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff3b0';
+            ctx.beginPath();
+            ctx.arc(0, -44, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Graceful vector fallback cake
           ctx.fillStyle = '#fff5e4';
           ctx.beginPath();
-          ctx.roundRect(-12, -8, 24, 20, 4);
+          ctx.roundRect(-36, -10, 72, 40, 10);
           ctx.fill();
           ctx.fillStyle = '#e63946';
-          ctx.fillRect(-12, -10, 24, 6);
-          ctx.fillStyle = '#ffd166';
-          ctx.font = '15px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('🍓', 0, -14);
-          ctx.restore();
-        } else {
-          // Candle & flickering flame
-          ctx.fillStyle = '#ffd166';
-          ctx.fillRect(-3.5, -38, 7, 24);
-          const fSize = 7 + Math.sin(this.elapsed * 18) * 1.5;
-          ctx.fillStyle = '#ff9f1c';
           ctx.beginPath();
-          ctx.ellipse(0, -45, fSize * 0.65, fSize, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fff3b0';
-          ctx.beginPath();
-          ctx.arc(0, -43, 3, 0, Math.PI * 2);
+          ctx.roundRect(-38, -14, 76, 15, 8);
           ctx.fill();
         }
-      } else if (this.images.piggy_red?.complete) {
-        const w = 104;
-        const h = 76;
-        ctx.drawImage(this.images.piggy_red, -w / 2, -h / 2 - 2, w, h);
-        // Dumpling in piggy's mouth on the dash back!
-        if (this.dumplingHeistTimer > 0 && this.dumplingHeistTimer < 0.52) {
-          ctx.font = '24px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('🥟', -26, 6);
+      } else {
+        // Choose animated pig_run / pig_food sprite during dumpling heist, or crisp upgraded prop_piggy_red
+        const frameIdx = Math.floor(this.elapsed * 10) % 4;
+        const heistKey =
+          heistActive && heistProg >= 0.45
+            ? `pig_food_${frameIdx}`
+            : heistActive
+            ? `pig_run_${frameIdx}`
+            : 'piggy_red';
+        const drawKey = this.isImgReady(heistKey) ? heistKey : 'piggy_red';
+        if (this.isImgReady(drawKey)) {
+          ctx.save();
+          if (heistFacingLeft) ctx.scale(-1, 1);
+          const w = 96;
+          const h = 92;
+          ctx.drawImage(this.images[drawKey], -w / 2, -h / 2 - 6, w, h);
+          ctx.restore();
+          // Hand-drawn dumpling in Piggy's mouth on the dash back!
+          if (heistActive && heistProg >= 0.48) {
+            this.drawSteamedDumpling(ctx, 26, 2, 0.78);
+          }
+        }
+
+        // Miniature player-drawn talisman slapped onto desk Red Piggy when sealed!
+        if (this.piggySealedImg && this.elapsed < this.piggySealedUntil) {
+          ctx.save();
+          ctx.translate(4, -8);
+          ctx.rotate(0.18 + Math.sin(this.elapsed * 5) * 0.04);
+          ctx.shadowColor = 'rgba(255, 208, 82, 0.75)';
+          ctx.shadowBlur = 10;
+          ctx.drawImage(this.piggySealedImg, -17, -25, 34, 50);
+          ctx.restore();
         }
       }
       ctx.restore();
@@ -2329,6 +2669,8 @@ export class LiveStudioRenderer {
         ? this.cakeCut
           ? '再切一口蛋糕'
           : '切圣诞蛋糕'
+        : this.piggySealedImg && this.elapsed < this.piggySealedUntil
+        ? '已贴符·小红猪'
         : p.label;
       drawPropBadge(p.x, p.y, badgeLabel, hov);
     }
@@ -2377,12 +2719,12 @@ export class LiveStudioRenderer {
 
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#b5171e';
-    ctx.font = '900 26px "ZCOOL KuaiLe", "Noto Sans SC", sans-serif';
+    ctx.font = '900 26px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(st.rank, 0, -48);
 
     ctx.fillStyle = '#2d1407';
-    ctx.font = '700 20px "Noto Sans SC", sans-serif';
+    ctx.font = '700 20px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
     const chars = st.title;
     // Wrap into two lines if needed
     if (chars.length > 5) {
@@ -2400,7 +2742,7 @@ export class LiveStudioRenderer {
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    ctx.font = '700 20px "PingFang SC", "Noto Sans CJK SC", sans-serif';
+    ctx.font = '700 20px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
     const maxW = this.callerPiPActive ? 355 : 410;
     const noLineStart = /^[，。！？、；：）》】”’…~—.,!?;:]/;
     const words = Array.from(this.hostCaption);
@@ -2476,60 +2818,48 @@ export class LiveStudioRenderer {
     for (const g of this.giftEffects) {
       const p = g.t / g.duration;
       if (g.type === 'rocket') {
-        // Giant Golden Rocket blazing diagonally across screen!
+        // Giant 3D Golden Rocket blazing diagonally across screen toward the studio tree!
         const fp = Math.min(1, p / 0.68);
         const rx = -80 + fp * (STAGE_W + 220);
-        const ry = STAGE_H * 0.8 - fp * STAGE_H * 0.78;
+        const ry = STAGE_H * 0.78 - fp * STAGE_H * 0.52;
         ctx.save();
         ctx.translate(rx, ry);
-        ctx.rotate(-0.72);
-        // Flame
-        const fl = 44 + Math.sin(this.elapsed * 45) * 14;
+        ctx.rotate(0.76);
+        // Thruster flame plume
+        const fl = 48 + Math.sin(this.elapsed * 45) * 14;
         ctx.fillStyle = '#ff9f1c';
         ctx.beginPath();
-        ctx.moveTo(-18, 35);
-        ctx.lineTo(18, 35);
-        ctx.lineTo(0, 35 + fl);
+        ctx.moveTo(-20, 46);
+        ctx.lineTo(20, 46);
+        ctx.lineTo(0, 46 + fl);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = '#fff3b0';
         ctx.beginPath();
-        ctx.moveTo(-9, 35);
-        ctx.lineTo(9, 35);
-        ctx.lineTo(0, 35 + fl * 0.6);
+        ctx.moveTo(-10, 46);
+        ctx.lineTo(10, 46);
+        ctx.lineTo(0, 46 + fl * 0.62);
         ctx.closePath();
         ctx.fill();
-        // Rocket body
-        const rg = ctx.createLinearGradient(-28, 0, 28, 0);
-        rg.addColorStop(0, '#c1121f');
-        rg.addColorStop(0.5, '#ffd166');
-        rg.addColorStop(1, '#c1121f');
-        ctx.fillStyle = rg;
-        ctx.beginPath();
-        ctx.moveTo(0, -68);
-        ctx.quadraticCurveTo(32, -20, 26, 36);
-        ctx.lineTo(-26, 36);
-        ctx.quadraticCurveTo(-32, -20, 0, -68);
-        ctx.fill();
-        // Fins
-        ctx.fillStyle = '#e63946';
-        ctx.beginPath();
-        ctx.moveTo(-24, 12);
-        ctx.lineTo(-46, 44);
-        ctx.lineTo(-20, 36);
-        ctx.moveTo(24, 12);
-        ctx.lineTo(46, 44);
-        ctx.lineTo(20, 36);
-        ctx.fill();
-        // Taiji porthole!
-        ctx.fillStyle = '#141414';
-        ctx.beginPath();
-        ctx.arc(0, -8, 13, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fff9e6';
-        ctx.beginPath();
-        ctx.arc(0, -8, 10, -Math.PI / 2, Math.PI / 2);
-        ctx.fill();
+
+        if (this.isImgReady('rocket_3d')) {
+          ctx.shadowColor = 'rgba(255, 200, 90, 0.55)';
+          ctx.shadowBlur = 18;
+          ctx.drawImage(this.images.rocket_3d, -60, -76, 120, 146);
+        } else {
+          // Vector fallback rocket
+          const rg = ctx.createLinearGradient(-28, 0, 28, 0);
+          rg.addColorStop(0, '#c1121f');
+          rg.addColorStop(0.5, '#ffd166');
+          rg.addColorStop(1, '#c1121f');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.moveTo(0, -68);
+          ctx.quadraticCurveTo(32, -20, 26, 36);
+          ctx.lineTo(-26, 36);
+          ctx.quadraticCurveTo(-32, -20, 0, -68);
+          ctx.fill();
+        }
         ctx.restore();
       } else if (g.type === 'koi') {
         // Shimmering Lucky Koi leaping in a golden arc across the studio!
@@ -2561,13 +2891,13 @@ export class LiveStudioRenderer {
         ctx.arc(35, -5, 2.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-      } else if (g.type === 'piggy_balloon' && this.images.piggy_red?.complete) {
+      } else if (g.type === 'piggy_balloon' && this.isImgReady('piggy_red')) {
         const x = STAGE_W * 0.25 + Math.sin(p * Math.PI * 2) * 120;
         const y = STAGE_H * 0.85 - p * (STAGE_H * 0.9);
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(Math.sin(this.elapsed * 4) * 0.08);
-        ctx.drawImage(this.images.piggy_red, -76, -56, 152, 112);
+        ctx.drawImage(this.images.piggy_red, -72, -68, 144, 136);
         ctx.restore();
       }
     }

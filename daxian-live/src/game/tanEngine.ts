@@ -68,12 +68,86 @@ export class TanDaoyouEngine {
   public state: TanState;
   private hooks: TanEngineHostHooks;
   private usedViolations = new Set<TanViolationKind>();
+  private variantCursor = new Map<string, number>();
   private muteCheckTimer = 0;
   private protestStep = 0;
 
   constructor(hooks: TanEngineHostHooks, restored?: TanState) {
     this.hooks = hooks;
     this.state = restored ? structuredClone(restored) : createInitialTanState();
+  }
+
+  private pickVariant(key: string, options: string[]): string {
+    const idx = this.variantCursor.get(key) ?? 0;
+    this.variantCursor.set(key, (idx + 1) % options.length);
+    return options[idx % options.length];
+  }
+
+  private classifyCustomRule(
+    rule: string
+  ): { family: 'daoyou' | 'piggy' | 'praise' | 'food' | 'talisman' | 'unknown'; react: string; loophole: string } {
+    if (/(道友|称呼|叫我|叫大仙|怎么叫)/.test(rule)) {
+      return {
+        family: 'daoyou',
+        react: `行，「${rule}」我记住了，以后绝不顺嘴喊错……拆两个字应该不算吧？开玩笑的。`,
+        loophole: `行规「${rule}」我背熟了，那我叫你“笑死了高人”不算擦边吧？`,
+      };
+    }
+    if (/(小红猪|柠檬猪|猜猪|黑历史|六选五|猪)/.test(rule)) {
+      return {
+        family: 'piggy',
+        react: `行，不提那三个字了。我只默默回忆一下某只圆鼻子戴墨镜的红色小动物，不算犯规吧？`,
+        loophole: `新行规「${rule}」看懂了。所以我只说“某种圆鼻子红色小动物”，不算犯规吧？`,
+      };
+    }
+    if (/(夸|英明|帅|准|嘴硬|拆台)/.test(rule)) {
+      return {
+        family: 'praise',
+        react: `收到，「${rule}」！那我先夸一句${this.callDaxian()}英明神武，回头再客观记个战绩不算拆台吧？`,
+        loophole: `${this.callDaxian()}英明！（好了按「${rule}」夸完了，下面我只做数据播报。）`,
+      };
+    }
+    if (/(奶茶|饺子|吃|喝|红薯|咖啡)/.test(rule)) {
+      return {
+        family: 'food',
+        react: `「${rule}」？行，我不提奶茶，改捧烤红薯暖手总不违背行规吧。`,
+        loophole: `按「${rule}」我没点奶茶啊，手边就一杯白开水配烤红薯。`,
+      };
+    }
+    if (/(字|笔迹|画符|密码|贴符)/.test(rule)) {
+      return {
+        family: 'talisman',
+        react: `懂了「${rule}」，以后不提密码，改夸大仙狂草防伪等级极高！`,
+        loophole: `遵循「${rule}」，我没说像密码，我只是在欣赏大仙的抽象书法。`,
+      };
+    }
+    return {
+      family: 'unknown',
+      react: `行，这条「${rule}」我原封不动记进直播间行规本里了，绝不胡乱曲解。`,
+      loophole: `刚翻了眼行规本，那条「${rule}」我还记着呢，绝不敢随便钻空子。`,
+    };
+  }
+
+  /** Supportive partner moments — Tan maintains chat order instead of only roasting. */
+  public keepOrder(context: 'miss' | 'heckle' | 'quiet' = 'miss'): boolean {
+    if (this.isMuted()) return false;
+    const lines =
+      context === 'miss'
+        ? [
+            '大伙别起哄，刚那把明明是信号延迟，大仙下一把准回来。',
+            '别急着刷问号啊，不准不要钱嘛，看下一位怎么翻盘。',
+            '我先帮大仙维护下秩序，刚那局算热身，真本事在后头。',
+          ]
+        : context === 'heckle'
+        ? [
+            '前排吃瓜稍微收收味儿，给大仙留点发挥空间。',
+            '新进来的别带节奏，大仙推眼镜的时候最稳了。',
+          ]
+        : [
+            '场控巡逻中——直播间秩序不错，想连麦的观众右上角排队哈。',
+            '桌上签筒、木牌、水晶球都能随时玩，大伙别客气。',
+          ];
+    return this.say(this.pickVariant(`order_${context}`, lines));
   }
 
   public startWatchers(): void {
@@ -262,7 +336,13 @@ export class TanDaoyouEngine {
       const piggyLine = this.state.memory.piggyHistory.some((p) => p.avoidedFive)
         ? '算上六选五避开小红猪那把，'
         : '';
-      this.say(`${piggyLine}${this.callDaxian()}今晚已经精准绕开答案 ${misses} 次了，挺稳定的。`, true);
+      this.say(
+        this.pickVariant('miss_roast', [
+          `${piggyLine}${this.callDaxian()}今晚已经精准绕开答案 ${misses} 次了，挺稳定的。`,
+          `${piggyLine}客观汇报战绩：今晚已经成功排除 ${misses} 个错误答案，稳得一批。`,
+        ]),
+        true
+      );
       this.hooks.schedule(1100, () => {
         this.hooks.pushViewer(14, '房管带头拆台，快撤了他');
         this.hooks.bumpHeat(13, 640, 160);
@@ -289,15 +369,24 @@ export class TanDaoyouEngine {
       };
     } else if (kind === 'rule_loophole' && this.state.customRules.length > 0) {
       const latestRule = this.state.customRules[this.state.customRules.length - 1];
-      this.say(`新行规「${latestRule}」看懂了。所以我只说“某种圆鼻子红色小动物”，不算犯规吧？`, true);
+      const classified = this.classifyCustomRule(latestRule);
+      this.say(classified.loophole, true);
       this.hooks.schedule(1000, () => {
-        this.hooks.pushViewer(3, '刚定完行规三秒就开始钻空子');
+        this.hooks.pushViewer(
+          3,
+          classified.family === 'unknown'
+            ? '这条行规谭道友居然没敢乱改哈哈'
+            : '刚定完行规三秒就开始钻空子'
+        );
         this.hooks.bumpHeat(15, 760, 190);
       });
       ev = {
         id: `v-${Date.now()}`,
         kind,
-        summary: `刚定「${latestRule}」就开始钻空子`,
+        summary:
+          classified.family === 'unknown'
+            ? `拿新行规「${latestRule}」当场试探`
+            : `刚定「${latestRule}」就开始钻空子`,
         excuse: '没踩线，我帮你试试这条行规严不严。',
         createdAt: Date.now(),
       };
@@ -338,7 +427,11 @@ export class TanDaoyouEngine {
 
       this.hooks.sound('stamp');
       this.hooks.addTitle('行规执法大仙');
-      this.hooks.reactDaxian('smug', '先禁言 30 秒冷静一下。', 3.0);
+      this.hooks.reactDaxian(
+        'smug',
+        this.pickVariant('mute_react', ['先禁言 30 秒冷静一下。', '闭麦 30 秒，好好反思行规。']),
+        3.0
+      );
       this.hooks.pushChat({
         sender: '系统',
         badge: '禁言',
@@ -466,9 +559,15 @@ export class TanDaoyouEngine {
       this.hooks.sendGift('谭道友', 'ingot', `被没收的俗钱×${amt}`, '手真快，没捂住口袋。', 520);
       this.hooks.schedule(950, () => {
         if (!this.isMuted()) {
-          this.say(`不是说莫着俗钱吗${this.callDaxian()}，没收起来倒挺顺手。`);
+          this.say(
+            this.pickVariant('confiscate_bargain', [
+              `扣 888 也太狠了吧${this.callDaxian()}，圣诞节打个折 666 行不？`,
+              `不是说莫着俗钱吗${this.callDaxian()}，没收起来倒挺顺手，给我留点买烤红薯的钱啊。`,
+              `行行行，${amt} 俗钱先记账上，回头买热奶茶可不许说我没预算了。`,
+            ])
+          );
         }
-        this.hooks.pushViewer(2, '嘴上不要，没收得比谁都快');
+        this.hooks.pushViewer(2, '嘴上不要，没收得比谁都快，榜一还在讨价还价哈哈');
       });
       this.hooks.bumpHeat(14, 720, 200);
       this.hooks.onTanActionRecorded?.('confiscate', `没收谭道友 ${amt} 俗钱`);
@@ -482,29 +581,44 @@ export class TanDaoyouEngine {
       action === 'fine_rocket' ||
       action === 'fine_cake'
     ) {
+      // Milk tea fine can playfully haggle to pay with hot dumplings instead (triggering real piggy heist!)
+      const barterDumpling =
+        action === 'fine_milktea' && (this.variantCursor.get('milktea_barter') ?? 0) % 2 === 1;
+      if (action === 'fine_milktea') {
+        this.variantCursor.set('milktea_barter', ((this.variantCursor.get('milktea_barter') ?? 0) + 1) % 2);
+      }
+
       const fineMap: Record<
         'fine_milktea' | 'fine_dumpling' | 'fine_rocket' | 'fine_cake',
         { label: string; giftType: GiftType; giftName: string; haggle: string; deliverNote: string }
       > = {
-        fine_milktea: {
-          label: '三分糖热奶茶',
-          giftType: 'ingot',
-          giftName: '赔罪热奶茶',
-          haggle: '行，三分糖去冰，换我免一回禁言怎么样？',
-          deliverNote: '热奶茶到了，润润嗓子。',
-        },
+        fine_milktea: barterDumpling
+          ? {
+              label: '热饺子抵奶茶债',
+              giftType: 'koi',
+              giftName: '抵债圣诞热饺子',
+              haggle: '三分糖奶茶刚卖完，我拿一盘刚出锅的圣诞热饺子抵债行不行？管饱！',
+              deliverNote: '热饺子抵债，先垫垫肚子。',
+            }
+          : {
+              label: '三分糖热奶茶',
+              giftType: 'ingot',
+              giftName: '赔罪热奶茶',
+              haggle: '行，三分糖去冰，换我免一回禁言怎么样？',
+              deliverNote: '热奶茶到了，润润嗓子。',
+            },
         fine_dumpling: {
           label: '圣诞热饺子',
           giftType: 'koi',
           giftName: '圣诞热饺子',
-          haggle: '大晚上罚饺子？刚煮好的，给你端上来了。',
+          haggle: '大晚上罚饺子？刚煮好的，给你端上来了，小心桌角那只猪！',
           deliverNote: '热饺子趁热吃。',
         },
         fine_rocket: {
           label: '赔罪火箭',
           giftType: 'rocket',
           giftName: '赔罪火箭',
-          haggle: '开口就要火箭，行行行我认罚。',
+          haggle: '开口就要火箭，行行行我认罚，别撞歪圣诞树就行。',
           deliverNote: '愿赌服输，火箭到了。',
         },
         fine_cake: {
@@ -518,7 +632,11 @@ export class TanDaoyouEngine {
       const f = fineMap[action];
       s.activeViolation = null;
       s.giftsSentCount++;
-      this.hooks.reactDaxian('smug', `罚你交一份${f.label}，快点。`, 3.0);
+      this.hooks.reactDaxian(
+        'smug',
+        action === 'fine_milktea' ? '罚你交一份三分糖热奶茶，快点。' : `罚你交一份${f.label}，快点。`,
+        3.0
+      );
       this.hooks.schedule(700, () => {
         if (!this.isMuted()) this.say(f.haggle);
       });
@@ -530,8 +648,11 @@ export class TanDaoyouEngine {
           f.deliverNote,
           action === 'fine_rocket' ? 1200 : 620
         );
-        this.hooks.pushViewer(14, `还真老实交了${f.label}`);
-        if (action === 'fine_dumpling') {
+        this.hooks.pushViewer(
+          14,
+          barterDumpling ? '哈哈哈还真拿饺子把奶茶债给抵了' : `还真老实交了${f.label}`
+        );
+        if (action === 'fine_dumpling' || barterDumpling) {
           this.hooks.onDumplingFine?.();
         }
       });
@@ -584,6 +705,7 @@ export class TanDaoyouEngine {
         s.customRules.push(rule);
       }
       s.activeViolation = null;
+      const classified = this.classifyCustomRule(rule);
       this.hooks.sound('glint');
       this.hooks.addTitle('行规制定者');
       this.hooks.reactDaxian('smug', `新行规生效：${rule}。`, 3.4);
@@ -598,7 +720,7 @@ export class TanDaoyouEngine {
       });
       this.hooks.schedule(2200, () => {
         if (!this.isMuted()) {
-          this.say(`行，那我把「${rule}」倒着念不算擦边吧？开玩笑的，记小本本了。`);
+          this.say(classified.react);
         }
       });
       this.hooks.bumpHeat(16, 860, 240);
@@ -615,7 +737,12 @@ export class TanDaoyouEngine {
       this.hooks.reactDaxian('laugh', '算了，过节饶你一回。', 2.8);
       this.hooks.schedule(800, () => {
         if (!this.isMuted()) {
-          this.say(`哟，${this.callDaxian()}今晚这么大度？那我主动上交个元宝。`);
+          this.say(
+            this.pickVariant('forgive_reply', [
+              `哟，${this.callDaxian()}今晚这么大度？那我主动上交个元宝。`,
+              `多谢${this.callDaxian()}圣诞夜高抬贵手，元宝送上，下不为例。`,
+            ])
+          );
         }
         this.hooks.sendGift('谭道友', 'ingot', '谢恩元宝', '谢谢高抬贵手。', 450);
       });

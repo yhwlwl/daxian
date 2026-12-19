@@ -12,6 +12,8 @@ import { resolveCallerArtUrl } from '../game/assets';
 export class CallerCamRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private logicalW = 272;
+  private logicalH = 292;
   private rafId = 0;
   private elapsed = 0;
   private lastTime = 0;
@@ -24,12 +26,27 @@ export class CallerCamRenderer {
   private lastTalismanUrl = '';
   private portraitImg: HTMLImageElement | null = null;
   private lastPortraitUrl = '';
+  private roommateImg: HTMLImageElement | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('CallerCam 2D context unavailable');
     this.ctx = ctx;
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.logicalW = 272;
+    this.logicalH = 292;
+    this.canvas.width = Math.round(this.logicalW * dpr);
+    this.canvas.height = Math.round(this.logicalH * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Preload spoiler-free roommate live-cam frame for Bicker dual-speaker argument
+    const rm = new Image();
+    rm.onload = () => {
+      if (rm.naturalWidth > 0) this.roommateImg = rm;
+    };
+    rm.src = './assets/callers/bicker_roommate_cam.jpg';
   }
 
   public setCaller(caller: ActiveCallerState | null, tanState?: TanState | null): void {
@@ -42,15 +59,20 @@ export class CallerCamRenderer {
     }
     this.wasRevealed = !!caller && (caller.secretRevealed || !caller.blurred);
 
+    const prevId = this.caller?.id;
     this.caller = caller;
     if (tanState !== undefined) this.tanState = tanState;
 
     const artUrl = resolveCallerArtUrl(caller);
     if (artUrl && artUrl !== this.lastPortraitUrl) {
       this.lastPortraitUrl = artUrl;
+      // Clear stale portrait when switching between different callers so old caller never flashes
+      if (prevId !== caller?.id) {
+        this.portraitImg = null;
+      }
       const img = new Image();
       img.onload = () => {
-        if (this.lastPortraitUrl === artUrl) {
+        if (this.lastPortraitUrl === artUrl && img.naturalWidth > 0) {
           this.portraitImg = img;
         }
       };
@@ -77,7 +99,7 @@ export class CallerCamRenderer {
       this.lastTalismanUrl = effectiveSealUrl;
       const img = new Image();
       img.onload = () => {
-        this.talismanImg = img;
+        if (img.naturalWidth > 0) this.talismanImg = img;
       };
       img.src = effectiveSealUrl;
     } else if (!effectiveSealUrl) {
@@ -139,15 +161,77 @@ export class CallerCamRenderer {
     ctx.drawImage(img, dx, dy, dw, dh);
 
     if (c.id === 'tan_blind_test' && c.tanBlindSecret && c.secretRevealed) {
-      const dirMap = { north: '🧭 朝北', south: '🧭 朝南', east: '🧭 朝东', west: '🧭 朝西' };
-      this.drawCornerTag(ctx, w - 70, 34, `${dirMap[c.tanBlindSecret.facingCanon]} ${c.tanBlindSecret.activityEmoji}`);
+      const dirMap: Record<string, string> = {
+        north: '朝北',
+        south: '朝南',
+        east: '朝东',
+        west: '朝西',
+        window: '靠雪窗',
+        lamp: '对台灯',
+        bookshelf: '对书架',
+        monitor: '对屏幕',
+      };
+      const tag = dirMap[c.tanBlindSecret.facingCanon] || c.tanBlindSecret.facing;
+      this.drawCornerTag(ctx, w - 74, 34, `${tag} ${c.tanBlindSecret.activityEmoji}`);
     }
+  }
+
+  /**
+   * Spoiler-proof frosted privacy lens: NEVER leaks outfit color (red/green/blue/white)
+   * or Tan's hidden posture/prop through a thin blur! Renders warm atmospheric silhouette
+   * + moving light bokeh behind frosted glass until officially unblurred.
+   */
+  private renderPrivacyFrostScene(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    isTan: boolean,
+    isSpeaking: boolean
+  ): void {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    if (isTan) {
+      g.addColorStop(0, '#201815');
+      g.addColorStop(0.55, '#3b2b20');
+      g.addColorStop(1, '#1a1210');
+    } else {
+      g.addColorStop(0, '#241b26');
+      g.addColorStop(0.55, '#3e2d34');
+      g.addColorStop(1, '#1c141c');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Warm neutral fairy-light bokeh behind frosted glass (zero secret color leakage!)
+    for (let i = 0; i < 9; i++) {
+      const bx = ((i * 53 + 22) % (w - 20)) + 10 + Math.sin(this.elapsed * 0.8 + i) * 6;
+      const by = ((i * 41 + 28) % (h * 0.7)) + 16;
+      const rad = 18 + (i % 3) * 10;
+      const bg = ctx.createRadialGradient(bx, by, 2, bx, by, rad);
+      bg.addColorStop(0, i % 2 === 0 ? 'rgba(255, 224, 165, 0.28)' : 'rgba(180, 210, 255, 0.20)');
+      bg.addColorStop(1, 'rgba(255, 224, 165, 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(bx, by, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft neutral mystery silhouette breathing/bobbing when speaking
+    const pulse = isSpeaking ? Math.sin(this.elapsed * 14) * 3 : Math.sin(this.elapsed * 2) * 1.5;
+    ctx.save();
+    ctx.fillStyle = 'rgba(24, 15, 14, 0.56)';
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.41 + pulse, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5, h * 0.82 + pulse * 0.5, 76, 68, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   private render(dt: number): void {
     const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
+    const w = this.logicalW;
+    const h = this.logicalH;
     ctx.clearRect(0, 0, w, h);
     if (!this.caller) return;
 
@@ -156,7 +240,7 @@ export class CallerCamRenderer {
     const tanMuted = isTan && !!this.tanState && Date.now() < this.tanState.mutedUntil;
 
     const targetBlur = c.blurred ? 1 : 0;
-    this.blurAmount += (targetBlur - this.blurAmount) * Math.min(1, dt * 4.5);
+    this.blurAmount += (targetBlur - this.blurAmount) * Math.min(1, dt * 4.8);
     this.revealFlash = Math.max(0, this.revealFlash - dt * 1.9);
 
     const isSpeaking = !tanMuted && Date.now() < c.speakingUntil;
@@ -164,19 +248,24 @@ export class CallerCamRenderer {
     const bob = isSpeaking ? Math.abs(Math.sin(this.elapsed * 15)) * -3.0 : breath * 1.4;
     const blink = Math.sin(this.elapsed * 1.35) > 0.965 ? 1 : 0;
 
-    ctx.save();
-    if (this.blurAmount > 0.02) {
-      ctx.filter = `blur(${(this.blurAmount * 15).toFixed(1)}px)`;
-    }
-
-    if (this.portraitImg && this.portraitImg.complete && this.portraitImg.naturalWidth > 0) {
-      this.renderIllustratedPortrait(ctx, w, h, this.portraitImg, c, isSpeaking, bob);
+    // When privacy-blurred, render neutral frosted silhouette so outfit colors/postures NEVER leak!
+    if (this.blurAmount > 0.45 && c.blurred) {
+      this.renderPrivacyFrostScene(ctx, w, h, isTan, isSpeaking);
     } else {
-      this.renderRoomBackdrop(ctx, w, h, c, isTan);
-      this.renderFullSceneCharacter(ctx, w, h, c, isTan, isSpeaking, blink, tanMuted, bob);
-    }
+      ctx.save();
+      if (this.blurAmount > 0.02) {
+        ctx.filter = `blur(${(this.blurAmount * 14).toFixed(1)}px)`;
+      }
 
-    ctx.restore(); // end blur filter
+      if (this.portraitImg && this.portraitImg.complete && this.portraitImg.naturalWidth > 0) {
+        this.renderIllustratedPortrait(ctx, w, h, this.portraitImg, c, isSpeaking, bob);
+      } else {
+        this.renderRoomBackdrop(ctx, w, h, c, isTan);
+        this.renderFullSceneCharacter(ctx, w, h, c, isTan, isSpeaking, blink, tanMuted, bob);
+      }
+
+      ctx.restore(); // end blur filter
+    }
 
     // Warm cinematic vignette for cohesive 3D studio feel
     const vig = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.25, w * 0.5, h * 0.5, w * 0.78);
@@ -185,10 +274,50 @@ export class CallerCamRenderer {
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
 
+    // Lightweight dual-cam roommate inset during Orange Case (bicker) when roommate chimes in!
+    const roommateActive =
+      c.id === 'bicker' &&
+      !c.secretRevealed &&
+      this.roommateImg &&
+      this.roommateImg.naturalWidth > 0 &&
+      (c.turns > 0 || (c.discoveredClues && c.discoveredClues.length > 0) || c.roommateSpeakingUntil);
+    if (roommateActive && this.roommateImg) {
+      const speakingNow = Boolean(c.roommateSpeakingUntil && Date.now() < c.roommateSpeakingUntil);
+      const rw = speakingNow ? 94 : 72;
+      const rh = speakingNow ? 112 : 86;
+      const rx = w - rw - 8;
+      const ry = h - rh - 54;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, rw, rh, 12);
+      ctx.save();
+      ctx.clip();
+      ctx.drawImage(this.roommateImg, rx, ry, rw, rh);
+      ctx.restore();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = speakingNow ? '#ffd166' : 'rgba(255, 224, 150, 0.55)';
+      ctx.lineWidth = speakingNow ? 2.6 : 1.5;
+      ctx.stroke();
+
+      // Tiny roommate label pill
+      ctx.fillStyle = speakingNow ? 'rgba(181, 23, 30, 0.92)' : 'rgba(18, 10, 8, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(rx + 4, ry + rh - 20, rw - 8, 16, 8);
+      ctx.fill();
+      ctx.fillStyle = '#fff3d6';
+      ctx.font = '800 10px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(speakingNow ? '🗣️ 室友插嘴' : '室友在旁', rx + rw * 0.5, ry + rh - 12);
+      ctx.restore();
+    }
+
     // Dramatic Frosted Privacy Curtain when blurred
     if (this.blurAmount > 0.12) {
       ctx.save();
-      ctx.fillStyle = `rgba(255, 246, 232, ${this.blurAmount * 0.14})`;
+      ctx.fillStyle = `rgba(255, 246, 232, ${this.blurAmount * 0.12})`;
       ctx.fillRect(0, 0, w, h);
       // Soft diagonal frost sheen
       const sheenX = ((this.elapsed * 55) % (w + 120)) - 60;
@@ -199,8 +328,8 @@ export class CallerCamRenderer {
       ctx.fillStyle = sg;
       ctx.fillRect(0, 0, w, h);
 
-      ctx.fillStyle = `rgba(18, 10, 8, ${this.blurAmount * 0.72})`;
-      ctx.strokeStyle = `rgba(245, 196, 81, ${this.blurAmount * 0.65})`;
+      ctx.fillStyle = `rgba(18, 10, 8, ${this.blurAmount * 0.78})`;
+      ctx.strokeStyle = `rgba(245, 196, 81, ${this.blurAmount * 0.68})`;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(w * 0.1, h * 0.41, w * 0.8, 36, 18);
@@ -414,8 +543,17 @@ export class CallerCamRenderer {
       ctx.fill();
 
       if (c.id === 'tan_blind_test' && c.tanBlindSecret) {
-        const dirMap = { north: '🧭 朝北', south: '🧭 朝南', east: '🧭 朝东', west: '🧭 朝西' };
-        this.drawCornerTag(ctx, w - 70, 34, dirMap[c.tanBlindSecret.facingCanon]);
+        const dirMap: Record<string, string> = {
+          north: '朝北',
+          south: '朝南',
+          east: '朝东',
+          west: '朝西',
+          window: '靠雪窗',
+          lamp: '对台灯',
+          bookshelf: '对书架',
+          monitor: '对屏幕',
+        };
+        this.drawCornerTag(ctx, w - 70, 34, dirMap[c.tanBlindSecret.facingCanon] || c.tanBlindSecret.facing);
       }
     } else if (c.id === 'bicker' && c.bickerSecret) {
       // Dormitory window behind desk (cracked open if cat!)
