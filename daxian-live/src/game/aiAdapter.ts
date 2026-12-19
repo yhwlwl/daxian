@@ -92,7 +92,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   }
 
   public isEnabled(): boolean {
-    return !this.disabledForSession && Date.now() >= this.retryAfter;
+    return import.meta.env.VITE_DAXIAN_ENABLE_AI === 'true' && !this.disabledForSession && Date.now() >= this.retryAfter;
   }
 
   public async assistTurn(req: VirtualCallerAIRequest): Promise<LLMStructuredAssist | null> {
