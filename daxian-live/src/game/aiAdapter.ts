@@ -18,7 +18,7 @@ import { UtteranceIntent } from './nlp';
  * 1. NEVER stores API keys on the client; calls same-origin /api/chat proxy.
  * 2. NEVER uses AI to simulate Tan Daoyou or any real person, nor fabricates shared memories.
  * 3. NEVER mutates pre-locked game secrets/outcomes.
- * 4. Enforces 3.5s hard timeout and instantaneously caches unconfigured/offline state so
+ * 4. Enforces 5.5s hard timeout and instantaneously caches unconfigured/offline state so
  *    local development & offline play experience ZERO latency penalty.
  */
 
@@ -33,6 +33,7 @@ export interface VirtualCallerAIRequest {
   discoveredClues?: string[];
   probesLeft?: number;
   resolved?: boolean;
+  history?: string[];
 }
 
 export interface LLMStructuredAssist {
@@ -62,28 +63,54 @@ const DISALLOWED_FOR_AI_REPLY: Set<ActiveCallerState['id']> = new Set([
   'tan_piggy_duel',
 ]);
 
+// Works both at the Pages root and in a password-protected subpath preview.
+function chatEndpoint(): string {
+  return typeof document === 'undefined' ? '/api/chat' : new URL('./api/chat', document.baseURI).pathname;
+}
+
 class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
   private disabledForSession = false;
+  private retryAfter = 0;
+  private sessionId = '';
+
+  private getSessionId(): string {
+    if (!this.sessionId) {
+      try {
+        this.sessionId = sessionStorage.getItem('daxian-ai-session') || '';
+      } catch { /* private browsing / storage blocked */ }
+      if (!/^[a-f0-9-]{36}$/i.test(this.sessionId)) {
+        this.sessionId = crypto.randomUUID();
+        try { sessionStorage.setItem('daxian-ai-session', this.sessionId); } catch { /* in-memory fallback */ }
+      }
+    }
+    return this.sessionId;
+  }
+
+  private markFailure(reason = ''): void {
+    if (reason === 'unconfigured') this.disabledForSession = true;
+    else this.retryAfter = Date.now() + (reason === 'upstream_403' || reason === 'upstream_401' ? 120000 : 30000);
+  }
 
   public isEnabled(): boolean {
-    return !this.disabledForSession;
+    return import.meta.env.VITE_DAXIAN_ENABLE_AI === 'true' && !this.disabledForSession && Date.now() >= this.retryAfter;
   }
 
   public async assistTurn(req: VirtualCallerAIRequest): Promise<LLMStructuredAssist | null> {
-    if (this.disabledForSession) return null;
+    if (!this.isEnabled()) return null;
 
     const isTanCaller = DISALLOWED_FOR_AI_REPLY.has(req.callerId);
     const mode = isTanCaller ? 'parse_only' : req.mode || 'parse_and_reply';
 
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3500);
+    const timer = window.setTimeout(() => controller.abort(), 5500);
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch(chatEndpoint(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode,
+          sessionId: this.getSessionId(),
           callerId: req.callerId,
           callerName: req.callerName,
           scenarioHint: req.lockedSummaryHint,
@@ -92,6 +119,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
           discoveredClues: req.discoveredClues || [],
           probesLeft: req.probesLeft,
           resolved: req.resolved,
+          history: req.history?.slice(-6),
         }),
         signal: controller.signal,
       });
@@ -101,7 +129,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
         this.disabledForSession = true;
         return null;
       }
-      if (!res.ok) return null;
+      if (!res.ok) { this.markFailure(); return null; }
 
       const payload = (await res.json()) as {
         ok?: boolean;
@@ -109,9 +137,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
         data?: LLMStructuredAssist;
       };
       if (!payload.ok) {
-        if (payload.reason === 'unconfigured') {
-          this.disabledForSession = true;
-        }
+        this.markFailure(payload.reason);
         return null;
       }
       const data = payload.data || null;
@@ -120,6 +146,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
       }
       return data;
     } catch {
+      this.markFailure();
       return null;
     } finally {
       window.clearTimeout(timer);
@@ -134,19 +161,22 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
 
   public async generateAmbientDanmaku(
     roomContext: string,
-    playerMessage = ''
+    playerMessage = '',
+    history: string[] = []
   ): Promise<string[] | null> {
-    if (this.disabledForSession) return null;
+    if (!this.isEnabled()) return null;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3200);
+    const timer = window.setTimeout(() => controller.abort(), 5500);
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch(chatEndpoint(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'ambient_danmaku',
+          sessionId: this.getSessionId(),
           roomContext,
           playerMessage,
+          history: history.slice(-6),
         }),
         signal: controller.signal,
       });
@@ -154,20 +184,21 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
         this.disabledForSession = true;
         return null;
       }
-      if (!res.ok) return null;
+      if (!res.ok) { this.markFailure(); return null; }
       const payload = (await res.json()) as {
         ok?: boolean;
         reason?: string;
         data?: { lines?: string[] };
       };
       if (!payload.ok) {
-        if (payload.reason === 'unconfigured') this.disabledForSession = true;
+        this.markFailure(payload.reason);
         return null;
       }
       return Array.isArray(payload.data?.lines) && payload.data!.lines.length > 0
         ? payload.data!.lines
         : null;
     } catch {
+      this.markFailure();
       return null;
     } finally {
       window.clearTimeout(timer);
@@ -176,7 +207,7 @@ class CloudflareProxyAIAdapter implements VirtualCallerAIAdapter {
 }
 
 let activeAdapter: VirtualCallerAIAdapter & {
-  generateAmbientDanmaku?: (roomContext: string, playerMessage?: string) => Promise<string[] | null>;
+  generateAmbientDanmaku?: (roomContext: string, playerMessage?: string, history?: string[]) => Promise<string[] | null>;
 } = new CloudflareProxyAIAdapter();
 
 export function registerOptionalCallerAI(adapter: VirtualCallerAIAdapter): void {
@@ -192,15 +223,16 @@ export async function tryOptionalStructuredAssist(
 
 export async function tryOptionalAmbientDanmaku(
   roomContext: string,
-  playerMessage = ''
+  playerMessage = '',
+  history: string[] = []
 ): Promise<string[] | null> {
   if (!activeAdapter.isEnabled() || !activeAdapter.generateAmbientDanmaku) return null;
-  return activeAdapter.generateAmbientDanmaku(roomContext, playerMessage);
+  return activeAdapter.generateAmbientDanmaku(roomContext, playerMessage, history);
 }
 
 export async function tryOptionalVirtualCallerReply(
   req: VirtualCallerAIRequest,
-  timeoutMs = 3500
+  timeoutMs = 5500
 ): Promise<string | null> {
   // Hard boundary: NEVER use generative AI for Tan Daoyou or real people!
   if (DISALLOWED_FOR_AI_REPLY.has(req.callerId)) return null;

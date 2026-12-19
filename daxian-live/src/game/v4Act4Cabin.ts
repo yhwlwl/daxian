@@ -1,3 +1,4 @@
+import type { MiracleParticles3DEngine } from '../engine/miracleParticles3D';
 import {
   BroadcastChronicle,
   BroadcastStats,
@@ -20,7 +21,7 @@ export interface V4Act4Callbacks {
   onCakeShared?: (slices: number) => void;
   onAddCoins?: (delta: number, note: string) => void;
   onMoment: (moment: string) => void;
-  onComplete: () => void;
+  onComplete: (stars?:MiracleParticles3DEngine) => void;
 }
 
 export interface V4Act4Options {
@@ -90,10 +91,10 @@ export class V4Act4CabinOverlay {
       onProgressChange: (patch) => this.cb.onProgressChange(patch),
       onChroniclePatch: (patch) => this.cb.onChroniclePatch?.(patch),
       onMoment: (moment) => this.cb.onMoment(moment),
-      onComplete: () => {
+      onComplete: (stars) => {
         if (this.destroyed) return;
         this.cb.onAmbience?.('none');
-        this.cb.onComplete();
+        this.cb.onComplete(stars);
       },
     });
 
