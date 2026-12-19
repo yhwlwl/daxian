@@ -16,6 +16,7 @@
 
 interface Env {
   LLM_API_BASE?: string;
+  DAXIAN_ENABLE_AI?: string;
   LLM_API_KEY?: string;
   LLM_MODEL?: string;
 }
@@ -114,7 +115,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   const apiBase = (env.LLM_API_BASE || '').trim().replace(/\/+$/, '');
   const model = (env.LLM_MODEL || '').trim();
 
-  if (!apiKey || !apiBase || !model) {
+  if (env.DAXIAN_ENABLE_AI !== 'true' || !apiKey || !apiBase || !model) {
     return jsonResponse({ ok: false, reason: 'unconfigured' }, 200);
   }
 
@@ -284,6 +285,6 @@ ${ANTI_AI_STYLE_RULES}
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const { env } = context;
-  const configured = Boolean(env.LLM_API_KEY?.trim() && env.LLM_API_BASE?.trim() && env.LLM_MODEL?.trim());
+  const configured = Boolean(env.DAXIAN_ENABLE_AI === 'true' && env.LLM_API_KEY?.trim() && env.LLM_API_BASE?.trim() && env.LLM_MODEL?.trim());
   return jsonResponse({ ok: true, configured }, 200);
 }
