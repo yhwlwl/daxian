@@ -4899,6 +4899,7 @@ export class BroadcastSimulation {
     c.revealResult = revealResult;
     this.callerSpeak(reaction, hitC ? 'shocked' : hits >= 1 ? 'happy' : 'laughing');
     this.cb.onCallerReveal({ ...c }, revealResult);
+    this.maybeEmitStreakDialogue(hits >= 1);
     this.saveSnapshot();
   }
 
@@ -4978,6 +4979,7 @@ export class BroadcastSimulation {
     c.revealResult = revealResult;
     this.callerSpeak(reaction, hits >= 2 ? 'shocked' : hits === 1 ? 'happy' : 'laughing');
     this.cb.onCallerReveal({ ...c }, revealResult);
+    this.maybeEmitStreakDialogue(hits >= 1);
     this.saveSnapshot();
   }
 
@@ -5075,6 +5077,7 @@ export class BroadcastSimulation {
     c.revealResult = revealResult;
     this.callerSpeak(reaction, hit ? 'shocked' : 'laughing');
     this.cb.onCallerReveal({ ...c }, revealResult);
+    this.maybeEmitStreakDialogue(hit);
     this.saveSnapshot();
   }
 
@@ -5180,6 +5183,7 @@ export class BroadcastSimulation {
     c.revealResult = revealResult;
     this.callerSpeak(reaction, hit ? 'shocked' : 'laughing');
     this.cb.onCallerReveal({ ...c }, revealResult);
+    this.maybeEmitStreakDialogue(hit);
     this.saveSnapshot();
   }
 
@@ -5255,7 +5259,53 @@ export class BroadcastSimulation {
     c.revealResult = revealResult;
     this.callerSpeak(reaction, hit ? 'shocked' : 'laughing');
     this.cb.onCallerReveal({ ...c }, revealResult);
+    this.maybeEmitStreakDialogue(hit);
     this.saveSnapshot();
+  }
+
+  /**
+   * Event-driven multi-viewer dialogue chains on prediction streaks (Phase 4 §4.3).
+   * Responds honestly to real hit/miss streaks and blends Tan's deadpan teasing with supportive order-keeping.
+   */
+  private maybeEmitStreakDialogue(hit: boolean): void {
+    const m = this.tan.state.memory;
+    if (!hit && m.consecutiveMisses >= 2) {
+      const missCount = m.consecutiveMisses;
+      this.schedule(1350, () => {
+        this.pushViewerChat(15, `连偏 ${missCount} 回了，我开始怀疑大仙的专业性了。`);
+      });
+      this.schedule(2450, () => {
+        this.pushViewerChat(14, '懂啥，这叫高阶排除法！');
+      });
+      this.schedule(3550, () => {
+        if (!this.tan.isMuted()) {
+          if (missCount % 2 === 0) {
+            this.tan.say('大仙别急，我先把「不准不要钱」的牌子摆好了。');
+          } else {
+            this.tan.keepOrder('miss');
+          }
+        }
+      });
+    } else if (hit && m.consecutiveHits >= 2) {
+      const hitCount = m.consecutiveHits;
+      this.schedule(1300, () => {
+        this.pushViewerChat(16, `连中 ${hitCount} 回！大仙今晚真开天眼了？`);
+      });
+      this.schedule(2400, () => {
+        this.pushViewerChat(15, '等下，我作为物理课代表再观察一局，万一是巧合呢。');
+      });
+      this.schedule(3400, () => {
+        if (!this.tan.isMuted()) {
+          this.tan.say(`行吧，连准 ${hitCount} 回我先记账上，这波算你稳。`);
+        }
+      });
+    } else if (!hit && m.daxianMisses === 1) {
+      this.schedule(2200, () => {
+        if (!this.tan.isMuted() && !this.activeCaller?.id?.startsWith('tan')) {
+          this.tan.keepOrder('miss');
+        }
+      });
+    }
   }
 
   // --- Launch Interactive Christmas Journey ---

@@ -174,6 +174,13 @@ export class SoundEngine {
     }
   }
 
+  public softenRainAmbience(): void {
+    if (!this.ctx || !this.rainGain || !this.rainPlaying || this.muted) return;
+    try {
+      this.rainGain.gain.setTargetAtTime(0.014, this.ctx.currentTime, 0.45);
+    } catch {}
+  }
+
   public stopRainAmbience(): void {
     if (!this.ctx || !this.rainGain || !this.rainPlaying) return;
     try {

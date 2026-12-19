@@ -1,0 +1,218 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "笑死了大仙 · 2026 圣诞特别直播间 (VNext 阶段 1–4)",
+  "generatedAt": "2026-12-19",
+  "characterReferences": {
+    "daxian": {
+      "sheet": "Google Drive 1d7YxuWG-7dmSg9tSrMX_yckTQ6Y46M6I (大仙兔角色标准设定图.png)",
+      "poster": "Google Drive 184QFtbkz3MHMUSwV1W1rlhecgYttzlg6 (宣传海报.jpeg)",
+      "inRepoBase": "public/assets/daxian_cutout.png"
+    },
+    "tan_live": {
+      "inRepoBase": "public/assets/tan_placeholder.jpg"
+    },
+    "tan_penguin_v4": {
+      "inRepoBase": "public/assets/v4/ref_penguin.png"
+    },
+    "piggy": {
+      "inRepoBase": "public/assets/v4/ref_piggy.png"
+    }
+  },
+  "integratedAssets": [
+    {
+      "filename": "public/assets/callers/tan_blind_sweet_potato.jpg",
+      "purpose": "第四幕谭道友正面盲猜揭晓图：盘腿缩在转椅上、侧对暖黄台灯、偷偷啃热烤红薯",
+      "sourceMethod": "AI 图像生成 (gemini-nano-banana-3, 3:4 竖图，基于 tan_placeholder.jpg 角色一致性生成并缩放至 720x960)",
+      "characterRef": "public/assets/tan_placeholder.jpg",
+      "transparent": false,
+      "dimensions": "720x960",
+      "bytes": 126635,
+      "integratedIn": [
+        "src/game/assets.ts (ASSETS.tan.blindScenes.sweet_potato)",
+        "src/game/content.ts (rollTanBlindSecret -> sweet_potato)",
+        "src/engine/callerCam.ts (resolveCallerArtUrl)"
+      ],
+      "status": "generated_and_integrated"
+    },
+    {
+      "filename": "public/assets/callers/tan_blind_spin_pen.jpg",
+      "purpose": "第四幕谭道友正面盲猜揭晓图：趴桌单手托腮、半转身靠雪夜窗边、右手转黑笔",
+      "sourceMethod": "AI 图像生成 (gemini-nano-banana-3, 3:4 竖图，基于 tan_placeholder.jpg 角色一致性生成并缩放至 720x960)",
+      "characterRef": "public/assets/tan_placeholder.jpg",
+      "transparent": false,
+      "dimensions": "720x960",
+      "bytes": 136835,
+      "integratedIn": [
+        "src/game/assets.ts (ASSETS.tan.blindScenes.spin_pen)",
+        "src/game/content.ts (rollTanBlindSecret -> spin_pen)",
+        "src/engine/callerCam.ts (resolveCallerArtUrl)"
+      ],
+      "status": "generated_and_integrated"
+    },
+    {
+      "filename": "public/assets/callers/tan_blind_milk_tea.jpg",
+      "purpose": "第四幕谭道友正面盲猜揭晓图：翘二郎腿靠椅、侧身对书架、双手捧热珍珠奶茶",
+      "sourceMethod": "AI 图像生成 (gemini-nano-banana-3, 3:4 竖图，基于 tan_placeholder.jpg 角色一致性生成并缩放至 720x960)",
+      "characterRef": "public/assets/tan_placeholder.jpg",
+      "transparent": false,
+      "dimensions": "720x960",
+      "bytes": 125954,
+      "integratedIn": [
+        "src/game/assets.ts (ASSETS.tan.blindScenes.milk_tea)",
+        "src/game/content.ts (rollTanBlindSecret -> milk_tea)",
+        "src/engine/callerCam.ts (resolveCallerArtUrl)"
+      ],
+      "status": "generated_and_integrated"
+    },
+    {
+      "filename": "public/assets/tan_placeholder.jpg",
+      "purpose": "第四幕谭道友正面盲猜第四组揭晓图（端坐电脑前、正对显示器、端热咖啡杯）及榜一常规连麦立绘",
+      "sourceMethod": "既有高质量 3D 原画复用与真相字段 1:1 像素对齐",
+      "characterRef": "public/assets/tan_placeholder.jpg",
+      "transparent": false,
+      "dimensions": "896x1200",
+      "bytes": 749901,
+      "integratedIn": [
+        "src/game/assets.ts (ASSETS.tan.studyPortrait / blindScenes.coffee_mug)",
+        "src/game/content.ts (rollTanBlindSecret -> coffee_mug)"
+      ],
+      "status": "existing_reused_and_verified"
+    },
+    {
+      "filename": "public/assets/callers/bicker_roommate_cam.jpg",
+      "purpose": "宿舍橘子断案连麦期间：不剧透的室友画中画副镜头（辩解/抢麦高亮）",
+      "sourceMethod": "tools/prepare_vnext_assets.py 从既有 3D 宿舍室友构图裁切重光，去除偷吃剧透元素",
+      "characterRef": "public/assets/callers/bicker_dorm.jpg",
+      "transparent": false,
+      "dimensions": "720x960",
+      "bytes": 103863,
+      "integratedIn": [
+        "src/engine/callerCam.ts (roommateImg inset when caller.id === 'bicker')"
+      ],
+      "status": "processed_and_integrated"
+    },
+    {
+      "filename": "public/assets/prop_piggy_red.png",
+      "purpose": "桌面小红猪道具与猜猪盲盒（小红猪模式/反向藏猪）高质感透明 3D 精灵",
+      "sourceMethod": "tools/prepare_vnext_assets.py 基于原版 3D ref_piggy.png 升级（墨镜+暖光轮廓+透明抠图）",
+      "characterRef": "public/assets/v4/ref_piggy.png",
+      "transparent": true,
+      "dimensions": "320x320",
+      "bytes": 76890,
+      "integratedIn": [
+        "src/engine/puppet.ts (desk piggy prop)",
+        "src/game/piggyGame.ts (red piggy reveal & reverse hide)"
+      ],
+      "status": "processed_and_integrated"
+    },
+    {
+      "filename": "public/assets/prop_piggy_lemon.png",
+      "purpose": "猜猪盲盒（柠檬猪模式/反向藏猪）高质感透明 3D 柠檬猪精灵",
+      "sourceMethod": "tools/prepare_vnext_assets.py 基于原版 3D ref_piggy.png 柠檬配色调色与透明抠图",
+      "characterRef": "public/assets/v4/ref_piggy.png",
+      "transparent": true,
+      "dimensions": "305x320",
+      "bytes": 134628,
+      "integratedIn": [
+        "src/game/piggyGame.ts (lemon piggy reveal & reverse hide)"
+      ],
+      "status": "processed_and_integrated"
+    },
+    {
+      "filename": "public/assets/prop_rocket_3d.png",
+      "purpose": "超级火箭打赏飞行碰撞圣诞树特效 3D 透明精灵（替代原简陋矢量三角形）",
+      "sourceMethod": "tools/prepare_vnext_assets.py 从高质量 3D 材质合成透明火箭精灵",
+      "characterRef": "N/A (Studio Prop)",
+      "transparent": true,
+      "dimensions": "191x235",
+      "bytes": 64874,
+      "integratedIn": [
+        "src/engine/puppet.ts (triggerGiftEffect rocket trajectory & collision)"
+      ],
+      "status": "processed_and_integrated"
+    },
+    {
+      "filename": "public/assets/studio_tree_cutout.png",
+      "purpose": "可独立旋转倾斜与扶正的真实 3D 圣诞树透明前景层（替代原平面绿色三角形）",
+      "sourceMethod": "tools/prepare_vnext_assets.py 从 studio_bg_cutout.png 分离圣诞树透明前景图层",
+      "characterRef": "public/assets/studio_bg_cutout.png",
+      "transparent": true,
+      "dimensions": "768x1376",
+      "bytes": 180179,
+      "integratedIn": [
+        "src/engine/puppet.ts (renderChristmasTree with physics tilt/recovery)"
+      ],
+      "status": "processed_and_integrated"
+    },
+    {
+      "filename": "public/assets/studio_bg_notree.png",
+      "purpose": "去除静态树影后的直播间背景图层，使 3D 圣诞树倾斜时不露重影",
+      "sourceMethod": "tools/prepare_vnext_assets.py 对原背景树区做无缝暖墙面与窗框修复",
+      "characterRef": "public/assets/studio_bg_cutout.png",
+      "transparent": true,
+      "dimensions": "768x1376",
+      "bytes": 1389938,
+      "integratedIn": [
+        "src/engine/puppet.ts (studio background layer)"
+      ],
+      "status": "processed_and_integrated"
+    },
+    {
+      "filename": "public/assets/callers/fish_{red,white,green,blue}.jpg",
+      "purpose": "小鱼干不加辣 4 组完整解锁的隔屏盲猜揭晓图（全部经过逐图核对与线索 1:1 对齐）",
+      "sourceMethod": "既有高质量 3D 原画核验并全面解锁（BASE 中误锁了 red）",
+      "characterRef": "public/assets/callers/fish_*.jpg",
+      "transparent": false,
+      "dimensions": "720x960",
+      "integratedIn": [
+        "src/game/content.ts (rollFishSecret)",
+        "src/game/assets.ts (ASSETS.callers.fish)"
+      ],
+      "status": "existing_reused_and_verified"
+    }
+  ],
+  "quotaDeferredOptionalEnhancements": [
+    {
+      "id": "opt_caller_gift_box",
+      "targetPath": "public/assets/callers/gift_box_caller.jpg",
+      "purpose": "新增支线「拆礼物犹豫症·阿琳」专属 3D 连麦立绘（当前复用高质量既有连麦角色图 + 完整拆箱机制）",
+      "status": "prompt_prepared_quota_exceeded",
+      "promptRef": "docs/VNEXT_IMAGE_PROMPTS.md#1-奇怪礼物盲猜支线立绘"
+    },
+    {
+      "id": "opt_caller_choice_divine",
+      "targetPath": "public/assets/callers/choice_divine_caller.jpg",
+      "purpose": "新增支线「纠结星人小周」专属 3D 连麦立绘（当前复用高质量既有连麦角色图）",
+      "status": "prompt_prepared_quota_exceeded",
+      "promptRef": "docs/VNEXT_IMAGE_PROMPTS.md#2-二选一占卜支线立绘"
+    },
+    {
+      "id": "opt_caller_reverse_quiz",
+      "targetPath": "public/assets/callers/reverse_quiz_caller.jpg",
+      "purpose": "新增支线「脑洞观众大白」专属 3D 连麦立绘（当前复用高质量既有连麦角色图）",
+      "status": "prompt_prepared_quota_exceeded",
+      "promptRef": "docs/VNEXT_IMAGE_PROMPTS.md#3-反向猜大仙支线立绘"
+    },
+    {
+      "id": "opt_daxian_expression_pack",
+      "targetPath": "public/assets/daxian_expr_{smug,shock,divine,laugh}.png",
+      "purpose": "大仙兔高精独立表情差分（当前由原版 3D cutout + 独立动态眼眉嘴眼镜/耳朵物理骨骼驱动）",
+      "status": "prompt_prepared_quota_exceeded",
+      "promptRef": "docs/VNEXT_IMAGE_PROMPTS.md#4-大仙兔表情差分立绘可选升级"
+    },
+    {
+      "id": "opt_piggy_steal_dumpling_frames",
+      "targetPath": "public/assets/prop_piggy_dumpling_bite.png",
+      "purpose": "小红猪叼着热饺子奔跑的特写透明精灵（当前复用 v54/pig_run.png + 饺子组合渲染）",
+      "status": "prompt_prepared_quota_exceeded",
+      "promptRef": "docs/VNEXT_IMAGE_PROMPTS.md#5-小红猪叼饺子透明特写可选升级"
+    },
+    {
+      "id": "opt_tan_sealed_shocked",
+      "targetPath": "public/assets/callers/tan_shocked_bargain.jpg",
+      "purpose": "谭道友震惊/讨价还价连麦表情变体（当前用贴符图层 + 情绪动态微缩放表现）",
+      "status": "prompt_prepared_quota_exceeded",
+      "promptRef": "docs/VNEXT_IMAGE_PROMPTS.md#6-谭道友震惊讨价还价变体可选升级"
+    }
+  ]
+}

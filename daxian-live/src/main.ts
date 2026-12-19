@@ -591,7 +591,9 @@ class DaxianLiveApp {
       },
       onWindowChange: (scene, instant) => {
         this.studio.setWindowScene(scene, instant);
-        if (scene === 'snow' || scene === 'alps_finale' || scene === 'la_sunset') {
+        if (scene === 'clearing') {
+          this.sound.softenRainAmbience();
+        } else if (scene === 'snow' || scene === 'alps_finale' || scene === 'la_sunset') {
           this.sound.stopRainAmbience();
         }
       },
